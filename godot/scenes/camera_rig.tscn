@@ -1,0 +1,21 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/camera_rig.gd" id="1_rig"]
+
+[node name="CameraRig" type="Node3D"]
+script = ExtResource("1_rig")
+
+[node name="Top" type="Camera3D" parent="."]
+fov = 65.0
+near = 0.1
+far = 2500.0
+
+[node name="Chase" type="Camera3D" parent="."]
+fov = 70.0
+near = 0.1
+far = 2500.0
+
+[node name="Cockpit" type="Camera3D" parent="."]
+fov = 75.0
+near = 0.05
+far = 2500.0

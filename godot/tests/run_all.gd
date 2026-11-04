@@ -1,0 +1,43 @@
+extends SceneTree
+
+const Helpers = preload("res://tests/test_helpers.gd")
+const SUITES := {"import": "res://tests/test_import.gd", "vehicle": "res://tests/test_vehicle.gd", "cameras": "res://tests/test_cameras.gd", "integration": "res://tests/test_integration.gd"}
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var t := Helpers.new()
+	var args := OS.get_cmdline_user_args()
+	var selected := "all"
+	var index := args.find("--suite")
+	if index >= 0 and index + 1 < args.size():
+		selected = args[index + 1]
+	var names: Array = SUITES.keys() if selected == "all" else [selected]
+	for suite_name in names:
+		print("SUITE ", suite_name, ": RUNNING")
+		t.expect(SUITES.has(suite_name), "known test suite: " + str(suite_name))
+		if not SUITES.has(suite_name):
+			continue
+		var script := load(SUITES[suite_name]) as Script
+		var runnable := script != null and script.can_instantiate()
+		t.expect(runnable, "suite script loaded: " + str(suite_name))
+		if not runnable:
+			continue
+		var suite: RefCounted = script.new()
+		var before_checks: int = t.check_count
+		var before_failures: int = t.failure_count
+		await suite.call("run", self, t)
+		var count: int = t.check_count - before_checks
+		t.expect(count > 0, "suite " + str(suite_name) + " has zero checks")
+		print("SUITE %s: %s (%d checks)" % [suite_name,
+			"PASSED" if count > 0 and t.failure_count == before_failures else "FAILED", count])
+	if t.check_count == 0:
+		print("GODOT TESTS: FAILED (zero checks)")
+		quit(1)
+	elif t.failure_count > 0:
+		print("GODOT TESTS: FAILED (%d failures / %d checks)" % [t.failure_count, t.check_count])
+		quit(1)
+	else:
+		print("GODOT TESTS: PASSED (%d checks)" % t.check_count)
+		quit(0)

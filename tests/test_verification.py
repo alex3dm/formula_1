@@ -1,0 +1,92 @@
+import unittest
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+from tests.support import require_module
+
+
+class VerificationTests(unittest.TestCase):
+    def test_process_timeout_preserves_partial_diagnostics(self):
+        run=getattr(require_module('tools.verify'),'run_logged_process',None)
+        self.assertTrue(callable(run),'logged process runner is missing')
+        with tempfile.TemporaryDirectory() as directory:
+            log=Path(directory)/'partial.log'
+            result=run([os.sys.executable,'-c','import time; print("CURRENT SUITE: fixture",flush=True); time.sleep(5)'],
+                       cwd=directory,log=log,timeout=1.0)
+            self.assertNotEqual(result.returncode,0)
+            self.assertIn('CURRENT SUITE: fixture',log.read_text())
+            self.assertIn('timeout',log.read_text().lower())
+
+    def test_verifier_rejects_zero_checks_and_error_logs(self):
+        validator=getattr(require_module('tools.verify'),'check_test_result',None)
+        self.assertTrue(callable(validator),'test-result validator is missing')
+        for text in ('GODOT TESTS: PASSED (0 checks)','no suites ran',
+                     'GODOT TESTS: PASSED (12 checks)\nSCRIPT ERROR: fixture',
+                     'GODOT TESTS: FAILED (1 failures / 12 checks)'):
+            self.assertTrue(validator('godot',0,text,''),text)
+        self.assertEqual(validator('godot',0,'GODOT TESTS: PASSED (12 checks)',''),[])
+        self.assertEqual(validator('python',0,'','Ran 2 tests in 0.1s\n\nOK\n'),[])
+        self.assertTrue(validator('python',0,'','Ran 0 tests in 0.1s\n\nOK\n'))
+        self.assertEqual(validator('blender',0,'BLENDER TESTS: PASSED (3 tests)',''),[])
+        self.assertTrue(validator('godot',0,'GODOT TESTS: PASSED (12 checks)','',required_suites=['integration']))
+
+    def test_cli_all_cannot_succeed_when_engine_is_missing(self):
+        root=Path(__file__).resolve().parents[1]
+        env=dict(os.environ,BLENDER=str(root/'nonexistent-blender-fixture'),GODOT=str(root/'nonexistent-godot-fixture'))
+        result=subprocess.run([os.sys.executable,'tools/verify.py','--all'],cwd=root,env=env,capture_output=True,text=True,timeout=10)
+        self.assertNotEqual(result.returncode,0,'--all did nothing and falsely returned success')
+
+    def test_zero_exit_with_script_error_is_failure(self):
+        checker=require_module('tools.verify').check_process
+        for stdout,stderr in (('SCRIPT ERROR: fixture',''),('','Parse Error: fixture'),
+                              ('','ERROR: Failed loading resource: fixture'),('Import failed','')):
+            with self.subTest(stdout=stdout,stderr=stderr):
+                self.assertTrue(checker(0,stdout,stderr))
+
+    def test_nonzero_exit_and_clean_success_are_distinguished(self):
+        checker=require_module('tools.verify').check_process
+        self.assertTrue(checker(1,'',''))
+        self.assertEqual(checker(0,'GODOT TESTS: PASSED (12 checks)',''),[])
+
+    def test_broken_suite_exits_failure_instead_of_hanging(self):
+        godot=os.environ.get('GODOT') or shutil.which('godot')
+        if not godot and Path('/Applications/Godot.app/Contents/MacOS/Godot').is_file():
+            godot='/Applications/Godot.app/Contents/MacOS/Godot'
+        if not godot:
+            self.skipTest('Godot executable unavailable for runner integration characterization')
+        root=Path(__file__).resolve().parents[1]
+        preferred=Path(tempfile.gettempdir())/'opencode'
+        with tempfile.TemporaryDirectory(prefix='sochi-bad-suite-',dir=preferred if preferred.is_dir() else None) as directory:
+            project=Path(directory)
+            (project/'tests').mkdir()
+            for relative in ('project.godot','tests/run_all.gd','tests/test_helpers.gd'):
+                shutil.copy2(root/'godot'/relative,project/relative)
+            (project/'tests/test_import.gd').write_text('extends RefCounted\nfunc run(:\n')
+            try:
+                result=subprocess.run([godot,'--headless','--path',str(project),'--script','res://tests/run_all.gd','--','--suite','import'],
+                                      capture_output=True,text=True,timeout=8)
+            except subprocess.TimeoutExpired:
+                self.fail('Broken suite hung instead of returning a nonzero test result')
+            self.assertNotEqual(result.returncode,0)
+            self.assertIn('GODOT TESTS: FAILED',result.stdout)
+            self.assertNotIn('GODOT TESTS: PASSED',result.stdout)
+
+    def test_empty_registered_godot_suite_is_not_counted_as_a_pass(self):
+        godot=os.environ.get('GODOT') or shutil.which('godot')
+        if not godot and Path('/Applications/Godot.app/Contents/MacOS/Godot').is_file():
+            godot='/Applications/Godot.app/Contents/MacOS/Godot'
+        if not godot:
+            self.skipTest('Godot unavailable')
+        root=Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            project=Path(directory)
+            (project/'tests').mkdir()
+            for relative in ('project.godot','tests/run_all.gd','tests/test_helpers.gd'):
+                shutil.copy2(root/'godot'/relative,project/relative)
+            (project/'tests/test_import.gd').write_text('extends RefCounted\nfunc run(_tree, _t):\n\tpass\n')
+            result=subprocess.run([godot,'--headless','--path',str(project),'--script','res://tests/run_all.gd','--','--suite','import'],
+                                  capture_output=True,text=True,timeout=8)
+            self.assertNotEqual(result.returncode,0,'known+loaded bookkeeping is not a real test')
+            self.assertIn('zero checks',result.stdout)

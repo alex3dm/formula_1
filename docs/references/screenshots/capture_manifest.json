@@ -1,0 +1,90 @@
+{
+	"captures": [
+		{
+			"file": "start-top.png",
+			"height": 1080,
+			"mode": "Сверху",
+			"speed_kph": 12.8384488105774,
+			"width": 1920
+		},
+		{
+			"file": "start-chase.png",
+			"height": 1080,
+			"mode": "Сзади",
+			"speed_kph": 15.8506776809692,
+			"width": 1920
+		},
+		{
+			"file": "start-cockpit.png",
+			"height": 1080,
+			"mode": "Из машины",
+			"speed_kph": 18.8575395584106,
+			"width": 1920
+		},
+		{
+			"file": "turn3-top.png",
+			"height": 1080,
+			"mode": "Сверху",
+			"speed_kph": 12.838436794281,
+			"width": 1920
+		},
+		{
+			"file": "turn3-chase.png",
+			"height": 1080,
+			"mode": "Сзади",
+			"speed_kph": 15.8506622314453,
+			"width": 1920
+		},
+		{
+			"file": "turn3-cockpit.png",
+			"height": 1080,
+			"mode": "Из машины",
+			"speed_kph": 18.8575241088867,
+			"width": 1920
+		},
+		{
+			"file": "pit-top.png",
+			"height": 1080,
+			"mode": "Сверху",
+			"speed_kph": 12.8384616851807,
+			"width": 1920
+		},
+		{
+			"file": "pit-chase.png",
+			"height": 1080,
+			"mode": "Сзади",
+			"speed_kph": 15.8506965637207,
+			"width": 1920
+		},
+		{
+			"file": "pit-cockpit.png",
+			"height": 1080,
+			"mode": "Из машины",
+			"speed_kph": 18.857567024231,
+			"width": 1920
+		},
+		{
+			"file": "final-top.png",
+			"height": 1080,
+			"mode": "Сверху",
+			"speed_kph": 12.8384582519531,
+			"width": 1920
+		},
+		{
+			"file": "final-chase.png",
+			"height": 1080,
+			"mode": "Сзади",
+			"speed_kph": 15.8506914138794,
+			"width": 1920
+		},
+		{
+			"file": "final-cockpit.png",
+			"height": 1080,
+			"mode": "Из машины",
+			"speed_kph": 18.8575618743896,
+			"width": 1920
+		}
+	],
+	"generator_owner": "sochi_2021",
+	"setup": "zone repositioning for views only, not lap QA"
+}

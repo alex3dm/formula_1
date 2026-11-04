@@ -1,0 +1,615 @@
+{
+  "version": "0.6",
+  "generator": "OSM way-and-node historical version reconstruction",
+  "historical_epoch": "2021-09-26T00:00:00Z",
+  "copyright": "OpenStreetMap contributors",
+  "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "source_way_url": "https://api.openstreetmap.org/api/0.6/way/54521223/history.json",
+  "elements": [
+    {
+      "type": "node",
+      "id": 686707958,
+      "lat": 43.4089397,
+      "lon": 39.95116,
+      "timestamp": "2015-10-05T15:23:18Z",
+      "version": 10,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2805698213,
+      "lat": 43.4088688,
+      "lon": 39.9511274,
+      "timestamp": "2015-10-05T15:23:14Z",
+      "version": 2,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178438640,
+      "lat": 43.4087832,
+      "lon": 39.9511396,
+      "timestamp": "2015-10-05T15:23:01Z",
+      "version": 7,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2805698214,
+      "lat": 43.4086029,
+      "lon": 39.9512037,
+      "timestamp": "2015-10-05T15:23:00Z",
+      "version": 4,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125,
+      "tags": {
+        "emergency": "fire_hydrant",
+        "fire_hydrant:diameter": "К-200",
+        "fire_hydrant:position": "sidewalk",
+        "fire_hydrant:type": "underground",
+        "fire_operator": "RU-KDA-10-19",
+        "name": "К-200",
+        "ref": "Арена-10"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2178438637,
+      "lat": 43.4084805,
+      "lon": 39.9512454,
+      "timestamp": "2015-10-05T15:23:00Z",
+      "version": 7,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2805698215,
+      "lat": 43.4082707,
+      "lon": 39.9513439,
+      "timestamp": "2015-10-05T15:23:14Z",
+      "version": 2,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178438633,
+      "lat": 43.4080702,
+      "lon": 39.9514607,
+      "timestamp": "2015-10-05T15:23:00Z",
+      "version": 7,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2805698216,
+      "lat": 43.4079365,
+      "lon": 39.9515598,
+      "timestamp": "2015-10-05T15:23:14Z",
+      "version": 2,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2284377362,
+      "lat": 43.4078879,
+      "lon": 39.9516133,
+      "timestamp": "2015-10-05T15:23:00Z",
+      "version": 11,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125,
+      "tags": {
+        "emergency": "fire_hydrant",
+        "fire_hydrant:diameter": "К-200",
+        "fire_hydrant:position": "sidewalk",
+        "fire_hydrant:type": "underground",
+        "fire_operator": "RU-KDA-10-19",
+        "name": "К-200",
+        "ref": "Арена-10"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2178438631,
+      "lat": 43.4078516,
+      "lon": 39.9517084,
+      "timestamp": "2015-10-05T15:23:00Z",
+      "version": 7,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707952,
+      "lat": 43.407829,
+      "lon": 39.951844,
+      "timestamp": "2015-10-05T15:23:18Z",
+      "version": 9,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178438629,
+      "lat": 43.407813,
+      "lon": 39.952002,
+      "timestamp": "2015-10-05T15:23:00Z",
+      "version": 6,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178438630,
+      "lat": 43.4078388,
+      "lon": 39.9522605,
+      "timestamp": "2015-10-05T15:23:00Z",
+      "version": 7,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178438632,
+      "lat": 43.4079493,
+      "lon": 39.9528915,
+      "timestamp": "2015-10-05T15:23:00Z",
+      "version": 8,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2805698217,
+      "lat": 43.408065,
+      "lon": 39.9533577,
+      "timestamp": "2015-10-05T15:23:14Z",
+      "version": 2,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178438634,
+      "lat": 43.4082065,
+      "lon": 39.9538496,
+      "timestamp": "2015-10-05T15:23:00Z",
+      "version": 7,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178438636,
+      "lat": 43.4084157,
+      "lon": 39.9543827,
+      "timestamp": "2015-10-05T15:23:00Z",
+      "version": 7,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2805698209,
+      "lat": 43.4084801,
+      "lon": 39.9545134,
+      "timestamp": "2015-10-05T15:23:13Z",
+      "version": 2,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707967,
+      "lat": 43.4085616,
+      "lon": 39.9546255,
+      "timestamp": "2015-10-05T15:23:18Z",
+      "version": 10,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178438638,
+      "lat": 43.4086328,
+      "lon": 39.9546582,
+      "timestamp": "2015-10-05T15:23:00Z",
+      "version": 7,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178438639,
+      "lat": 43.4087346,
+      "lon": 39.9546722,
+      "timestamp": "2015-10-05T15:23:00Z",
+      "version": 7,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2805698210,
+      "lat": 43.4088974,
+      "lon": 39.9546348,
+      "timestamp": "2015-10-05T15:23:13Z",
+      "version": 2,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178438642,
+      "lat": 43.4090431,
+      "lon": 39.954575,
+      "timestamp": "2015-10-05T15:23:01Z",
+      "version": 7,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178438644,
+      "lat": 43.4092764,
+      "lon": 39.9544652,
+      "timestamp": "2015-10-05T15:23:01Z",
+      "version": 7,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178438647,
+      "lat": 43.4095452,
+      "lon": 39.9542904,
+      "timestamp": "2015-10-05T15:23:01Z",
+      "version": 7,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707973,
+      "lat": 43.4096545,
+      "lon": 39.9542009,
+      "timestamp": "2015-10-05T15:23:19Z",
+      "version": 10,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178438649,
+      "lat": 43.4097047,
+      "lon": 39.9541522,
+      "timestamp": "2015-10-05T15:23:01Z",
+      "version": 7,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2805698211,
+      "lat": 43.4097401,
+      "lon": 39.9540139,
+      "timestamp": "2015-10-05T15:23:14Z",
+      "version": 2,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178438648,
+      "lat": 43.4097312,
+      "lon": 39.9539164,
+      "timestamp": "2015-10-05T15:23:01Z",
+      "version": 7,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178438646,
+      "lat": 43.4095511,
+      "lon": 39.9530667,
+      "timestamp": "2015-10-05T15:23:01Z",
+      "version": 7,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178438645,
+      "lat": 43.4094005,
+      "lon": 39.9524731,
+      "timestamp": "2015-10-05T15:23:01Z",
+      "version": 7,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2805698212,
+      "lat": 43.409238,
+      "lon": 39.9519487,
+      "timestamp": "2015-10-05T15:23:14Z",
+      "version": 2,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178438643,
+      "lat": 43.4090638,
+      "lon": 39.9514039,
+      "timestamp": "2015-10-05T15:23:01Z",
+      "version": 7,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178438641,
+      "lat": 43.4089988,
+      "lon": 39.9512291,
+      "timestamp": "2015-10-05T15:23:01Z",
+      "version": 7,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "way",
+      "id": 54521223,
+      "timestamp": "2021-01-14T23:13:55Z",
+      "version": 19,
+      "changeset": 97519304,
+      "user": "WingardiumMapiosa",
+      "uid": 7526668,
+      "nodes": [
+        686707958,
+        2805698213,
+        2178438640,
+        2805698214,
+        2178438637,
+        2805698215,
+        2178438633,
+        2805698216,
+        2284377362,
+        2178438631,
+        686707952,
+        2178438629,
+        2178438630,
+        2178438632,
+        2805698217,
+        2178438634,
+        2178438636,
+        2805698209,
+        686707967,
+        2178438638,
+        2178438639,
+        2805698210,
+        2178438642,
+        2178438644,
+        2178438647,
+        686707973,
+        2178438649,
+        2805698211,
+        2178438648,
+        2178438646,
+        2178438645,
+        2805698212,
+        2178438643,
+        2178438641,
+        686707958
+      ],
+      "tags": {
+        "addr:country": "RU",
+        "addr:housenumber": "2",
+        "addr:street": "Стартовая улица",
+        "building": "yes",
+        "building:levels": "4",
+        "capacity": "8000",
+        "contact:phone": "+7 862 2454662",
+        "description": "Крытый конькобежный центр",
+        "ele": "13",
+        "fire_operator": "RU-KDA-10-19",
+        "fire_rank": "4",
+        "full_name": "Конькобежный центр «Адлер-Арена»",
+        "height": "25",
+        "leisure": "stadium",
+        "name": "Адлер-Арена",
+        "name:de": "Adler Arena",
+        "name:en": "Adler Arena",
+        "name:ru": "Адлер-Арена",
+        "name:tr": "Adler Arena",
+        "sport": "skating",
+        "start_date": "2012",
+        "wikidata": "Q1981080",
+        "wikipedia": "ru:Адлер-Арена"
+      },
+      "geometry": [
+        {
+          "lon": 39.95116,
+          "lat": 43.4089397
+        },
+        {
+          "lon": 39.9511274,
+          "lat": 43.4088688
+        },
+        {
+          "lon": 39.9511396,
+          "lat": 43.4087832
+        },
+        {
+          "lon": 39.9512037,
+          "lat": 43.4086029
+        },
+        {
+          "lon": 39.9512454,
+          "lat": 43.4084805
+        },
+        {
+          "lon": 39.9513439,
+          "lat": 43.4082707
+        },
+        {
+          "lon": 39.9514607,
+          "lat": 43.4080702
+        },
+        {
+          "lon": 39.9515598,
+          "lat": 43.4079365
+        },
+        {
+          "lon": 39.9516133,
+          "lat": 43.4078879
+        },
+        {
+          "lon": 39.9517084,
+          "lat": 43.4078516
+        },
+        {
+          "lon": 39.951844,
+          "lat": 43.407829
+        },
+        {
+          "lon": 39.952002,
+          "lat": 43.407813
+        },
+        {
+          "lon": 39.9522605,
+          "lat": 43.4078388
+        },
+        {
+          "lon": 39.9528915,
+          "lat": 43.4079493
+        },
+        {
+          "lon": 39.9533577,
+          "lat": 43.408065
+        },
+        {
+          "lon": 39.9538496,
+          "lat": 43.4082065
+        },
+        {
+          "lon": 39.9543827,
+          "lat": 43.4084157
+        },
+        {
+          "lon": 39.9545134,
+          "lat": 43.4084801
+        },
+        {
+          "lon": 39.9546255,
+          "lat": 43.4085616
+        },
+        {
+          "lon": 39.9546582,
+          "lat": 43.4086328
+        },
+        {
+          "lon": 39.9546722,
+          "lat": 43.4087346
+        },
+        {
+          "lon": 39.9546348,
+          "lat": 43.4088974
+        },
+        {
+          "lon": 39.954575,
+          "lat": 43.4090431
+        },
+        {
+          "lon": 39.9544652,
+          "lat": 43.4092764
+        },
+        {
+          "lon": 39.9542904,
+          "lat": 43.4095452
+        },
+        {
+          "lon": 39.9542009,
+          "lat": 43.4096545
+        },
+        {
+          "lon": 39.9541522,
+          "lat": 43.4097047
+        },
+        {
+          "lon": 39.9540139,
+          "lat": 43.4097401
+        },
+        {
+          "lon": 39.9539164,
+          "lat": 43.4097312
+        },
+        {
+          "lon": 39.9530667,
+          "lat": 43.4095511
+        },
+        {
+          "lon": 39.9524731,
+          "lat": 43.4094005
+        },
+        {
+          "lon": 39.9519487,
+          "lat": 43.409238
+        },
+        {
+          "lon": 39.9514039,
+          "lat": 43.4090638
+        },
+        {
+          "lon": 39.9512291,
+          "lat": 43.4089988
+        },
+        {
+          "lon": 39.95116,
+          "lat": 43.4089397
+        }
+      ]
+    }
+  ]
+}

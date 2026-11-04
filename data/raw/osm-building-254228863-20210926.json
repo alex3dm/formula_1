@@ -1,0 +1,119 @@
+{
+  "version": "0.6",
+  "generator": "OSM way-and-node historical version reconstruction",
+  "historical_epoch": "2021-09-26T00:00:00Z",
+  "copyright": "OpenStreetMap contributors",
+  "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "source_way_url": "https://api.openstreetmap.org/api/0.6/way/254228863/history.json",
+  "elements": [
+    {
+      "type": "node",
+      "id": 2600240292,
+      "lat": 43.400848,
+      "lon": 39.9560822,
+      "timestamp": "2014-02-02T19:49:14Z",
+      "version": 2,
+      "changeset": 20340835,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 7109869042,
+      "lat": 43.4008716,
+      "lon": 39.9562087,
+      "timestamp": "2020-01-05T16:17:23Z",
+      "version": 1,
+      "changeset": 79216580,
+      "user": "Vyacheslav 89",
+      "uid": 10200827
+    },
+    {
+      "type": "node",
+      "id": 7109869043,
+      "lat": 43.40046,
+      "lon": 39.9563527,
+      "timestamp": "2020-01-05T16:17:23Z",
+      "version": 1,
+      "changeset": 79216580,
+      "user": "Vyacheslav 89",
+      "uid": 10200827
+    },
+    {
+      "type": "node",
+      "id": 7109869045,
+      "lat": 43.4005038,
+      "lon": 39.9565857,
+      "timestamp": "2020-01-05T16:17:23Z",
+      "version": 1,
+      "changeset": 79216580,
+      "user": "Vyacheslav 89",
+      "uid": 10200827
+    },
+    {
+      "type": "node",
+      "id": 7109869044,
+      "lat": 43.4009218,
+      "lon": 39.9564496,
+      "timestamp": "2020-01-05T16:17:23Z",
+      "version": 1,
+      "changeset": 79216580,
+      "user": "Vyacheslav 89",
+      "uid": 10200827
+    },
+    {
+      "type": "node",
+      "id": 2600240294,
+      "lat": 43.4009578,
+      "lon": 39.9566015,
+      "timestamp": "2020-01-05T16:17:23Z",
+      "version": 3,
+      "changeset": 79216580,
+      "user": "Vyacheslav 89",
+      "uid": 10200827
+    },
+    {
+      "type": "way",
+      "id": 254228863,
+      "timestamp": "2020-01-05T16:17:23Z",
+      "version": 2,
+      "changeset": 79216580,
+      "user": "Vyacheslav 89",
+      "uid": 10200827,
+      "nodes": [
+        2600240292,
+        7109869042,
+        7109869043,
+        7109869045,
+        7109869044,
+        2600240294
+      ],
+      "geometry": [
+        {
+          "lon": 39.9560822,
+          "lat": 43.400848
+        },
+        {
+          "lon": 39.9562087,
+          "lat": 43.4008716
+        },
+        {
+          "lon": 39.9563527,
+          "lat": 43.40046
+        },
+        {
+          "lon": 39.9565857,
+          "lat": 43.4005038
+        },
+        {
+          "lon": 39.9564496,
+          "lat": 43.4009218
+        },
+        {
+          "lon": 39.9566015,
+          "lat": 43.4009578
+        }
+      ]
+    }
+  ]
+}

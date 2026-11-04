@@ -1,0 +1,66 @@
+# Сочи Автодром 2021
+
+**Проект ещё в разработке.** Полная историческая трасса, GLB-импорт и
+проверочный автомобиль и три камеры реализованы; полный физический круг и
+пит-путь проверены. Визуальная приёмка окружения и длительный замер ещё открыты.
+Это не лазерный скан и не законченная игра.
+
+- Исходная модель: `blender/sochi_2021.blend`.
+- Новый Godot-проект: `godot/project.godot`, Godot **4.7.2**, renderer Mobile.
+- Blender: **5.2.1 LTS**. Один метр равен одной игровой единице.
+- Официально 5848 м / 18 поворотов; измеренная реконструированная ось
+  **5850,911647 м**, без растягивания ради официальной длины.
+- W/S — газ / торможение, затем задний ход; A/D — поворот; R — сброс.
+- 1/2/3 — сверху / сзади / из машины; Tab — цикл камер во время движения.
+- Динамика и ограничения: [vehicle.md](docs/references/vehicle.md).
+- Источники, оценки и права: [sources.md](docs/references/sources.md),
+  [uncertainties.md](docs/references/uncertainties.md),
+  [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Запуск на текущем Mac из корня проекта:
+
+```sh
+"/Applications/Godot.app/Contents/MacOS/Godot" --path godot
+```
+
+Импорт/автоматические проверки:
+
+```sh
+"/Applications/Godot.app/Contents/MacOS/Godot" --headless --path godot --import
+"/Applications/Godot.app/Contents/MacOS/Godot" --headless --fixed-fps 60 --path godot --script res://tests/run_all.gd -- --suite all
+python3 tools/verify.py --all
+```
+
+`verify.py` отдельно запускает обычный Python, Blender-tests, импорт и все
+четыре Godot-suite. `BLENDER` и `GODOT` позволяют указать свои исполняемые
+файлы; иначе ищутся PATH и стандартные приложения macOS. Ничего не устанавливается.
+
+## Повторный экспорт
+
+Ручные игровые узлы добавляйте в `godot/scenes/track_root.tscn/CustomNodes`,
+не в импортированный GLB. Из корня проекта:
+
+```sh
+"/Applications/Blender.app/Contents/MacOS/Blender" --background blender/sochi_2021.blend --python-exit-code 1 --python tools/blender/export_track.py -- --track data/sochi_2021.json --landmarks data/landmarks_2021.json --sources data/sources.json --output-dir godot/assets/track
+"/Applications/Godot.app/Contents/MacOS/Godot" --headless --path godot --import
+python3 tools/verify.py --all
+```
+
+Экспортёр сохраняет резервную копию собственных прежних ассетов; чужой
+выходной файл без ownership-маркера не перезаписывается. Изменения геометрии
+должны согласовываться с данными в `data/` и реестром оценок.
+
+## Состав
+
+- `blender/` — редактируемый исходник и оригинальные PNG.
+- `godot/` — сцены, контроллер, камеры, явный GLB и метрический манифест.
+- `data/` — исторические исходные/производные геоданные и их лицензии.
+- `tools/`, `tests/` — воспроизводимая подготовка и проверки.
+- `docs/references/` — измерения, источники, ограничения, снимки и отчёты.
+- `.superpowers/`, `.verification/` и `.backups/` — рабочие материалы,
+  не игровые ресурсы. Частные видео-референсы не входят в игровые ассеты.
+
+Результаты и ограничения: [platforms.md](docs/references/platforms.md),
+[performance.md](docs/references/performance.md),
+[visual-audit.md](docs/references/visual-audit.md). Windows/Linux пока
+не проверены. Подписанные приложения не поставляются.

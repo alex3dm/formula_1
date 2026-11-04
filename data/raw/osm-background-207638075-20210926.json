@@ -1,0 +1,127 @@
+{
+  "version": "0.6",
+  "generator": "OSM way-and-node historical version reconstruction",
+  "historical_epoch": "2021-09-26T00:00:00Z",
+  "copyright": "OpenStreetMap contributors",
+  "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "source_way_url": "https://api.openstreetmap.org/api/0.6/way/207638075/history.json",
+  "elements": [
+    {
+      "type": "node",
+      "id": 2178885306,
+      "lat": 43.4126823,
+      "lon": 39.9664604,
+      "timestamp": "2015-10-12T09:45:42Z",
+      "version": 4,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 3783067854,
+      "lat": 43.412916,
+      "lon": 39.9666708,
+      "timestamp": "2015-10-12T09:45:41Z",
+      "version": 1,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 3783067853,
+      "lat": 43.4129005,
+      "lon": 39.9667033,
+      "timestamp": "2015-10-12T09:45:41Z",
+      "version": 1,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178885664,
+      "lat": 43.4130079,
+      "lon": 39.9668,
+      "timestamp": "2015-10-12T09:45:42Z",
+      "version": 4,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178885606,
+      "lat": 43.4129537,
+      "lon": 39.9669142,
+      "timestamp": "2015-10-12T09:45:42Z",
+      "version": 4,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178885235,
+      "lat": 43.4126127,
+      "lon": 39.9666069,
+      "timestamp": "2015-10-12T09:45:42Z",
+      "version": 4,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "way",
+      "id": 207638075,
+      "timestamp": "2015-10-12T09:45:42Z",
+      "version": 2,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125,
+      "nodes": [
+        2178885306,
+        3783067854,
+        3783067853,
+        2178885664,
+        2178885606,
+        2178885235,
+        2178885306
+      ],
+      "tags": {
+        "building": "yes"
+      },
+      "geometry": [
+        {
+          "lon": 39.9664604,
+          "lat": 43.4126823
+        },
+        {
+          "lon": 39.9666708,
+          "lat": 43.412916
+        },
+        {
+          "lon": 39.9667033,
+          "lat": 43.4129005
+        },
+        {
+          "lon": 39.9668,
+          "lat": 43.4130079
+        },
+        {
+          "lon": 39.9669142,
+          "lat": 43.4129537
+        },
+        {
+          "lon": 39.9666069,
+          "lat": 43.4126127
+        },
+        {
+          "lon": 39.9664604,
+          "lat": 43.4126823
+        }
+      ]
+    }
+  ]
+}

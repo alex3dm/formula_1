@@ -1,0 +1,129 @@
+{
+  "version": "0.6",
+  "generator": "OSM way-and-node historical version reconstruction",
+  "historical_epoch": "2021-09-26T00:00:00Z",
+  "copyright": "OpenStreetMap contributors",
+  "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "source_way_url": "https://api.openstreetmap.org/api/0.6/way/871060111/history.json",
+  "elements": [
+    {
+      "type": "node",
+      "id": 8113909784,
+      "lat": 43.4111842,
+      "lon": 39.9659368,
+      "timestamp": "2020-11-13T06:03:16Z",
+      "version": 1,
+      "changeset": 94036491,
+      "user": "Vyacheslav 89",
+      "uid": 10200827
+    },
+    {
+      "type": "node",
+      "id": 8113909785,
+      "lat": 43.4110969,
+      "lon": 39.9658638,
+      "timestamp": "2020-11-13T06:03:16Z",
+      "version": 1,
+      "changeset": 94036491,
+      "user": "Vyacheslav 89",
+      "uid": 10200827
+    },
+    {
+      "type": "node",
+      "id": 8113909786,
+      "lat": 43.4110715,
+      "lon": 39.9659212,
+      "timestamp": "2020-11-13T06:03:16Z",
+      "version": 1,
+      "changeset": 94036491,
+      "user": "Vyacheslav 89",
+      "uid": 10200827
+    },
+    {
+      "type": "node",
+      "id": 8113909787,
+      "lat": 43.4110551,
+      "lon": 39.9659075,
+      "timestamp": "2020-11-13T06:03:16Z",
+      "version": 1,
+      "changeset": 94036491,
+      "user": "Vyacheslav 89",
+      "uid": 10200827
+    },
+    {
+      "type": "node",
+      "id": 8113909788,
+      "lat": 43.4110275,
+      "lon": 39.9659702,
+      "timestamp": "2020-11-13T06:03:16Z",
+      "version": 1,
+      "changeset": 94036491,
+      "user": "Vyacheslav 89",
+      "uid": 10200827
+    },
+    {
+      "type": "node",
+      "id": 8113909789,
+      "lat": 43.4111311,
+      "lon": 39.9660569,
+      "timestamp": "2020-11-13T06:03:16Z",
+      "version": 1,
+      "changeset": 94036491,
+      "user": "Vyacheslav 89",
+      "uid": 10200827
+    },
+    {
+      "type": "way",
+      "id": 871060111,
+      "timestamp": "2020-11-13T06:03:16Z",
+      "version": 1,
+      "changeset": 94036491,
+      "user": "Vyacheslav 89",
+      "uid": 10200827,
+      "nodes": [
+        8113909784,
+        8113909785,
+        8113909786,
+        8113909787,
+        8113909788,
+        8113909789,
+        8113909784
+      ],
+      "tags": {
+        "addr:street": "Ружейная улица",
+        "building": "house",
+        "building:levels": "3"
+      },
+      "geometry": [
+        {
+          "lon": 39.9659368,
+          "lat": 43.4111842
+        },
+        {
+          "lon": 39.9658638,
+          "lat": 43.4110969
+        },
+        {
+          "lon": 39.9659212,
+          "lat": 43.4110715
+        },
+        {
+          "lon": 39.9659075,
+          "lat": 43.4110551
+        },
+        {
+          "lon": 39.9659702,
+          "lat": 43.4110275
+        },
+        {
+          "lon": 39.9660569,
+          "lat": 43.4111311
+        },
+        {
+          "lon": 39.9659368,
+          "lat": 43.4111842
+        }
+      ]
+    }
+  ]
+}

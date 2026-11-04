@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/track_loader.gd" id="1_loader"]
+
+[node name="TrackRoot" type="Node3D"]
+script = ExtResource("1_loader")
+
+[node name="CustomNodes" type="Node3D" parent="."]
+metadata/purpose = "Manual game-side additions survive every GLB re-export."

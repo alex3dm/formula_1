@@ -1,0 +1,48 @@
+{
+  "type": "relation",
+  "id": 3405854,
+  "timestamp": "2017-07-29T16:37:46Z",
+  "version": 8,
+  "changeset": 50675980,
+  "user": "tssst",
+  "uid": 1724658,
+  "members": [
+    {
+      "type": "way",
+      "ref": 254228869,
+      "role": "outer"
+    },
+    {
+      "type": "way",
+      "ref": 254228865,
+      "role": "outer"
+    },
+    {
+      "type": "way",
+      "ref": 254228868,
+      "role": "outer"
+    },
+    {
+      "type": "way",
+      "ref": 254228863,
+      "role": "outer"
+    }
+  ],
+  "tags": {
+    "addr:country": "RU",
+    "capacity": "47659",
+    "fire_operator": "RU-KDA-10-19",
+    "fire_rank": "4",
+    "full_name": "Олимпийский стадион \"Фишт\"",
+    "leisure": "stadium",
+    "name": "Стадион \"Фишт\"",
+    "name:de": "Olympiastadion Sotschi",
+    "name:en": "Fisht Olympic Stadium",
+    "name:ru": "Стадион \"Фишт\"",
+    "name:tr": "Fişt Olimpiyat Stadyumu",
+    "start_date": "2013",
+    "type": "multipolygon",
+    "wikidata": "Q1149601",
+    "wikipedia": "ru:Фишт (стадион)"
+  }
+}

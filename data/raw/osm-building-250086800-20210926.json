@@ -1,0 +1,146 @@
+{
+  "version": "0.6",
+  "generator": "OSM way-and-node historical version reconstruction",
+  "historical_epoch": "2021-09-26T00:00:00Z",
+  "copyright": "OpenStreetMap contributors",
+  "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "source_way_url": "https://api.openstreetmap.org/api/0.6/way/250086800/history.json",
+  "elements": [
+    {
+      "type": "node",
+      "id": 2565985834,
+      "lat": 43.4095156,
+      "lon": 39.9676041,
+      "timestamp": "2015-10-05T15:23:11Z",
+      "version": 3,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2565985836,
+      "lat": 43.4096277,
+      "lon": 39.9673639,
+      "timestamp": "2015-10-05T15:23:11Z",
+      "version": 3,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2565985848,
+      "lat": 43.4119559,
+      "lon": 39.9694238,
+      "timestamp": "2015-10-05T15:23:11Z",
+      "version": 3,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2565985854,
+      "lat": 43.4121203,
+      "lon": 39.9690717,
+      "timestamp": "2015-10-05T15:23:12Z",
+      "version": 3,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2565985859,
+      "lat": 43.4122611,
+      "lon": 39.9691878,
+      "timestamp": "2015-10-05T15:23:12Z",
+      "version": 3,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 3110825162,
+      "lat": 43.4121543,
+      "lon": 39.9695274,
+      "timestamp": "2015-10-12T09:24:10Z",
+      "version": 3,
+      "changeset": 34585785,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2565985851,
+      "lat": 43.4120496,
+      "lon": 39.9698463,
+      "timestamp": "2015-10-05T15:23:12Z",
+      "version": 3,
+      "changeset": 34450147,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "way",
+      "id": 250086800,
+      "timestamp": "2018-03-11T16:07:43Z",
+      "version": 5,
+      "changeset": 57086215,
+      "user": "tssst",
+      "uid": 1724658,
+      "nodes": [
+        2565985834,
+        2565985836,
+        2565985848,
+        2565985854,
+        2565985859,
+        3110825162,
+        2565985851,
+        2565985834
+      ],
+      "tags": {
+        "building": "yes",
+        "name": "Клуб паддоков \"Формулы-1\"",
+        "name:en": "Formula One Paddock Club",
+        "name:tr": "Formula Bir Padok Kulübü"
+      },
+      "geometry": [
+        {
+          "lon": 39.9676041,
+          "lat": 43.4095156
+        },
+        {
+          "lon": 39.9673639,
+          "lat": 43.4096277
+        },
+        {
+          "lon": 39.9694238,
+          "lat": 43.4119559
+        },
+        {
+          "lon": 39.9690717,
+          "lat": 43.4121203
+        },
+        {
+          "lon": 39.9691878,
+          "lat": 43.4122611
+        },
+        {
+          "lon": 39.9695274,
+          "lat": 43.4121543
+        },
+        {
+          "lon": 39.9698463,
+          "lat": 43.4120496
+        },
+        {
+          "lon": 39.9676041,
+          "lat": 43.4095156
+        }
+      ]
+    }
+  ]
+}

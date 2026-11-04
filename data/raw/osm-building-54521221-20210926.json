@@ -1,0 +1,595 @@
+{
+  "version": "0.6",
+  "generator": "OSM way-and-node historical version reconstruction",
+  "historical_epoch": "2021-09-26T00:00:00Z",
+  "copyright": "OpenStreetMap contributors",
+  "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "source_way_url": "https://api.openstreetmap.org/api/0.6/way/54521221/history.json",
+  "elements": [
+    {
+      "type": "node",
+      "id": 686707713,
+      "lat": 43.4054209,
+      "lon": 39.9496418,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707715,
+      "lat": 43.4053624,
+      "lon": 39.949464,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707717,
+      "lat": 43.4052601,
+      "lon": 39.9492896,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707720,
+      "lat": 43.4051699,
+      "lon": 39.9491923,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707722,
+      "lat": 43.4050651,
+      "lon": 39.9491151,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707703,
+      "lat": 43.4049164,
+      "lon": 39.9490447,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707706,
+      "lat": 43.4047775,
+      "lon": 39.9490145,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707692,
+      "lat": 43.4046167,
+      "lon": 39.9490044,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707708,
+      "lat": 43.4044485,
+      "lon": 39.9490313,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707711,
+      "lat": 43.4042949,
+      "lon": 39.9490749,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707664,
+      "lat": 43.4041536,
+      "lon": 39.9491453,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707667,
+      "lat": 43.4040073,
+      "lon": 39.9492594,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707669,
+      "lat": 43.403883,
+      "lon": 39.9493969,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707672,
+      "lat": 43.4037709,
+      "lon": 39.9495647,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707674,
+      "lat": 43.4036905,
+      "lon": 39.9497559,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707676,
+      "lat": 43.4036564,
+      "lon": 39.9499404,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707678,
+      "lat": 43.4036491,
+      "lon": 39.9501383,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707680,
+      "lat": 43.4036808,
+      "lon": 39.9503127,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707682,
+      "lat": 43.4037563,
+      "lon": 39.9504905,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707684,
+      "lat": 43.4038489,
+      "lon": 39.9506247,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707686,
+      "lat": 43.4039708,
+      "lon": 39.9507421,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707687,
+      "lat": 43.4040975,
+      "lon": 39.9508159,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707688,
+      "lat": 43.4042364,
+      "lon": 39.9508696,
+      "timestamp": "2014-02-03T06:14:37Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2651398028,
+      "lat": 43.4044047,
+      "lon": 39.9508944,
+      "timestamp": "2014-02-03T06:14:36Z",
+      "version": 1,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707732,
+      "lat": 43.4045728,
+      "lon": 39.9508797,
+      "timestamp": "2014-02-03T06:14:38Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707733,
+      "lat": 43.4047653,
+      "lon": 39.9508361,
+      "timestamp": "2014-02-03T06:14:38Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707734,
+      "lat": 43.4049335,
+      "lon": 39.9507556,
+      "timestamp": "2014-02-03T06:14:38Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707735,
+      "lat": 43.4050748,
+      "lon": 39.9506482,
+      "timestamp": "2014-02-03T06:14:38Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707736,
+      "lat": 43.4052089,
+      "lon": 39.950504,
+      "timestamp": "2014-02-03T06:14:38Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707725,
+      "lat": 43.4053015,
+      "lon": 39.9503631,
+      "timestamp": "2014-02-03T06:14:38Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707728,
+      "lat": 43.4053722,
+      "lon": 39.9502289,
+      "timestamp": "2014-02-03T06:14:38Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707730,
+      "lat": 43.4054282,
+      "lon": 39.9500343,
+      "timestamp": "2014-02-03T06:14:38Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 686707731,
+      "lat": 43.4054404,
+      "lon": 39.9498498,
+      "timestamp": "2014-02-03T06:14:38Z",
+      "version": 5,
+      "changeset": 20347239,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 3774676540,
+      "lat": 43.4054261,
+      "lon": 39.949697,
+      "timestamp": "2015-10-06T09:09:21Z",
+      "version": 1,
+      "changeset": 34464115,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "way",
+      "id": 54521221,
+      "timestamp": "2021-01-14T23:13:55Z",
+      "version": 16,
+      "changeset": 97519304,
+      "user": "WingardiumMapiosa",
+      "uid": 7526668,
+      "nodes": [
+        686707713,
+        686707715,
+        686707717,
+        686707720,
+        686707722,
+        686707703,
+        686707706,
+        686707692,
+        686707708,
+        686707711,
+        686707664,
+        686707667,
+        686707669,
+        686707672,
+        686707674,
+        686707676,
+        686707678,
+        686707680,
+        686707682,
+        686707684,
+        686707686,
+        686707687,
+        686707688,
+        2651398028,
+        686707732,
+        686707733,
+        686707734,
+        686707735,
+        686707736,
+        686707725,
+        686707728,
+        686707730,
+        686707731,
+        3774676540,
+        686707713
+      ],
+      "tags": {
+        "addr:city": "Сочи",
+        "addr:country": "RU",
+        "addr:housenumber": "7",
+        "addr:street": "Олимпийский проспект",
+        "building": "yes",
+        "building:height": "49",
+        "capacity": "12000",
+        "contact:phone": "+7 928 8400534",
+        "fire_operator": "RU-KDA-10-19",
+        "fire_rank": "4",
+        "full_name": "Ледовый дворец «Большой»",
+        "leisure": "stadium",
+        "name": "Ледовый дворец \"Большой\"",
+        "name:de": "Bolschoi-Eispalast",
+        "name:en": "Bolshoy Ice Dome",
+        "name:ru": "Ледовый дворец \"Большой\"",
+        "name:tr": "Bolşoy Buz Kubbesi",
+        "sport": "ice_hockey",
+        "start_date": "2012",
+        "wikidata": "Q2272937",
+        "wikipedia": "ru:Большой (ледовый дворец)"
+      },
+      "geometry": [
+        {
+          "lon": 39.9496418,
+          "lat": 43.4054209
+        },
+        {
+          "lon": 39.949464,
+          "lat": 43.4053624
+        },
+        {
+          "lon": 39.9492896,
+          "lat": 43.4052601
+        },
+        {
+          "lon": 39.9491923,
+          "lat": 43.4051699
+        },
+        {
+          "lon": 39.9491151,
+          "lat": 43.4050651
+        },
+        {
+          "lon": 39.9490447,
+          "lat": 43.4049164
+        },
+        {
+          "lon": 39.9490145,
+          "lat": 43.4047775
+        },
+        {
+          "lon": 39.9490044,
+          "lat": 43.4046167
+        },
+        {
+          "lon": 39.9490313,
+          "lat": 43.4044485
+        },
+        {
+          "lon": 39.9490749,
+          "lat": 43.4042949
+        },
+        {
+          "lon": 39.9491453,
+          "lat": 43.4041536
+        },
+        {
+          "lon": 39.9492594,
+          "lat": 43.4040073
+        },
+        {
+          "lon": 39.9493969,
+          "lat": 43.403883
+        },
+        {
+          "lon": 39.9495647,
+          "lat": 43.4037709
+        },
+        {
+          "lon": 39.9497559,
+          "lat": 43.4036905
+        },
+        {
+          "lon": 39.9499404,
+          "lat": 43.4036564
+        },
+        {
+          "lon": 39.9501383,
+          "lat": 43.4036491
+        },
+        {
+          "lon": 39.9503127,
+          "lat": 43.4036808
+        },
+        {
+          "lon": 39.9504905,
+          "lat": 43.4037563
+        },
+        {
+          "lon": 39.9506247,
+          "lat": 43.4038489
+        },
+        {
+          "lon": 39.9507421,
+          "lat": 43.4039708
+        },
+        {
+          "lon": 39.9508159,
+          "lat": 43.4040975
+        },
+        {
+          "lon": 39.9508696,
+          "lat": 43.4042364
+        },
+        {
+          "lon": 39.9508944,
+          "lat": 43.4044047
+        },
+        {
+          "lon": 39.9508797,
+          "lat": 43.4045728
+        },
+        {
+          "lon": 39.9508361,
+          "lat": 43.4047653
+        },
+        {
+          "lon": 39.9507556,
+          "lat": 43.4049335
+        },
+        {
+          "lon": 39.9506482,
+          "lat": 43.4050748
+        },
+        {
+          "lon": 39.950504,
+          "lat": 43.4052089
+        },
+        {
+          "lon": 39.9503631,
+          "lat": 43.4053015
+        },
+        {
+          "lon": 39.9502289,
+          "lat": 43.4053722
+        },
+        {
+          "lon": 39.9500343,
+          "lat": 43.4054282
+        },
+        {
+          "lon": 39.9498498,
+          "lat": 43.4054404
+        },
+        {
+          "lon": 39.949697,
+          "lat": 43.4054261
+        },
+        {
+          "lon": 39.9496418,
+          "lat": 43.4054209
+        }
+      ]
+    }
+  ]
+}

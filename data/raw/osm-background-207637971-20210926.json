@@ -1,0 +1,103 @@
+{
+  "version": "0.6",
+  "generator": "OSM way-and-node historical version reconstruction",
+  "historical_epoch": "2021-09-26T00:00:00Z",
+  "copyright": "OpenStreetMap contributors",
+  "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "source_way_url": "https://api.openstreetmap.org/api/0.6/way/207637971/history.json",
+  "elements": [
+    {
+      "type": "node",
+      "id": 2178885691,
+      "lat": 43.4130531,
+      "lon": 39.9657087,
+      "timestamp": "2015-10-12T09:45:42Z",
+      "version": 3,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178886495,
+      "lat": 43.4134865,
+      "lon": 39.9660991,
+      "timestamp": "2015-10-12T09:45:42Z",
+      "version": 3,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178885947,
+      "lat": 43.4132276,
+      "lon": 39.9666438,
+      "timestamp": "2015-10-12T09:45:42Z",
+      "version": 3,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178885370,
+      "lat": 43.4127942,
+      "lon": 39.9662534,
+      "timestamp": "2015-10-12T09:45:42Z",
+      "version": 3,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "way",
+      "id": 207637971,
+      "timestamp": "2021-03-01T07:02:58Z",
+      "version": 4,
+      "changeset": 100178415,
+      "user": "Vyacheslav 89",
+      "uid": 10200827,
+      "nodes": [
+        2178885691,
+        2178886495,
+        2178885947,
+        2178885370,
+        2178885691
+      ],
+      "tags": {
+        "addr:city": "Сочи",
+        "addr:country": "RU",
+        "addr:housenumber": "3",
+        "addr:street": "Триумфальный проезд",
+        "building": "yes",
+        "building:levels": "10",
+        "name": "Pulsar",
+        "old_name:ru": "Русские сезоны",
+        "tourism": "hotel"
+      },
+      "geometry": [
+        {
+          "lon": 39.9657087,
+          "lat": 43.4130531
+        },
+        {
+          "lon": 39.9660991,
+          "lat": 43.4134865
+        },
+        {
+          "lon": 39.9666438,
+          "lat": 43.4132276
+        },
+        {
+          "lon": 39.9662534,
+          "lat": 43.4127942
+        },
+        {
+          "lon": 39.9657087,
+          "lat": 43.4130531
+        }
+      ]
+    }
+  ]
+}

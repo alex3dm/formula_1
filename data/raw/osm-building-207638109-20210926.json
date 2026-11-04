@@ -1,0 +1,132 @@
+{
+  "version": "0.6",
+  "generator": "OSM way-and-node historical version reconstruction",
+  "historical_epoch": "2021-09-26T00:00:00Z",
+  "copyright": "OpenStreetMap contributors",
+  "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "source_way_url": "https://api.openstreetmap.org/api/0.6/way/207638109/history.json",
+  "elements": [
+    {
+      "type": "node",
+      "id": 2178883592,
+      "lat": 43.4113627,
+      "lon": 39.9699456,
+      "timestamp": "2013-02-28T20:54:48Z",
+      "version": 1,
+      "changeset": 15202043,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178883224,
+      "lat": 43.4112235,
+      "lon": 39.97024,
+      "timestamp": "2013-02-28T20:54:43Z",
+      "version": 1,
+      "changeset": 15202043,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 3773363723,
+      "lat": 43.4111993,
+      "lon": 39.9702916,
+      "timestamp": "2015-10-05T14:58:02Z",
+      "version": 1,
+      "changeset": 34449688,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 3773363680,
+      "lat": 43.4083944,
+      "lon": 39.9677965,
+      "timestamp": "2015-10-05T14:58:02Z",
+      "version": 1,
+      "changeset": 34449688,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178881748,
+      "lat": 43.4084186,
+      "lon": 39.9677449,
+      "timestamp": "2013-02-28T20:54:14Z",
+      "version": 1,
+      "changeset": 15202043,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178881780,
+      "lat": 43.4085578,
+      "lon": 39.9674505,
+      "timestamp": "2013-02-28T20:54:14Z",
+      "version": 1,
+      "changeset": 15202043,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "way",
+      "id": 207638109,
+      "timestamp": "2020-02-02T12:31:57Z",
+      "version": 6,
+      "changeset": 80433977,
+      "user": "Vyacheslav 89",
+      "uid": 10200827,
+      "nodes": [
+        2178883592,
+        2178883224,
+        3773363723,
+        3773363680,
+        2178881748,
+        2178881780,
+        2178883592
+      ],
+      "tags": {
+        "building": "grandstand",
+        "name": "Главная трибуна",
+        "name:de": "Haupttribüne",
+        "name:en": "Main Grandstand",
+        "name:ru": "Главная трибуна",
+        "name:tr": "Ana Tribün"
+      },
+      "geometry": [
+        {
+          "lon": 39.9699456,
+          "lat": 43.4113627
+        },
+        {
+          "lon": 39.97024,
+          "lat": 43.4112235
+        },
+        {
+          "lon": 39.9702916,
+          "lat": 43.4111993
+        },
+        {
+          "lon": 39.9677965,
+          "lat": 43.4083944
+        },
+        {
+          "lon": 39.9677449,
+          "lat": 43.4084186
+        },
+        {
+          "lon": 39.9674505,
+          "lat": 43.4085578
+        },
+        {
+          "lon": 39.9699456,
+          "lat": 43.4113627
+        }
+      ]
+    }
+  ]
+}

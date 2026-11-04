@@ -1,0 +1,98 @@
+{
+  "version": "0.6",
+  "generator": "OSM way-and-node historical version reconstruction",
+  "historical_epoch": "2021-09-26T00:00:00Z",
+  "copyright": "OpenStreetMap contributors",
+  "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "source_way_url": "https://api.openstreetmap.org/api/0.6/way/98222543/history.json",
+  "elements": [
+    {
+      "type": "node",
+      "id": 1136287616,
+      "lat": 43.4112608,
+      "lon": 39.965412,
+      "timestamp": "2020-11-13T06:03:16Z",
+      "version": 4,
+      "changeset": 94036491,
+      "user": "Vyacheslav 89",
+      "uid": 10200827
+    },
+    {
+      "type": "node",
+      "id": 1136288519,
+      "lat": 43.4112209,
+      "lon": 39.9655024,
+      "timestamp": "2020-11-13T06:03:16Z",
+      "version": 4,
+      "changeset": 94036491,
+      "user": "Vyacheslav 89",
+      "uid": 10200827
+    },
+    {
+      "type": "node",
+      "id": 1136287054,
+      "lat": 43.4110751,
+      "lon": 39.9653806,
+      "timestamp": "2020-11-13T06:03:16Z",
+      "version": 4,
+      "changeset": 94036491,
+      "user": "Vyacheslav 89",
+      "uid": 10200827
+    },
+    {
+      "type": "node",
+      "id": 1136285602,
+      "lat": 43.411115,
+      "lon": 39.9652902,
+      "timestamp": "2020-11-13T06:03:16Z",
+      "version": 4,
+      "changeset": 94036491,
+      "user": "Vyacheslav 89",
+      "uid": 10200827
+    },
+    {
+      "type": "way",
+      "id": 98222543,
+      "timestamp": "2020-11-13T06:03:16Z",
+      "version": 3,
+      "changeset": 94036491,
+      "user": "Vyacheslav 89",
+      "uid": 10200827,
+      "nodes": [
+        1136287616,
+        1136288519,
+        1136287054,
+        1136285602,
+        1136287616
+      ],
+      "tags": {
+        "addr:housenumber": "80",
+        "addr:street": "Ружейная улица",
+        "building": "yes",
+        "building:levels": "3"
+      },
+      "geometry": [
+        {
+          "lon": 39.965412,
+          "lat": 43.4112608
+        },
+        {
+          "lon": 39.9655024,
+          "lat": 43.4112209
+        },
+        {
+          "lon": 39.9653806,
+          "lat": 43.4110751
+        },
+        {
+          "lon": 39.9652902,
+          "lat": 43.411115
+        },
+        {
+          "lon": 39.965412,
+          "lat": 43.4112608
+        }
+      ]
+    }
+  ]
+}

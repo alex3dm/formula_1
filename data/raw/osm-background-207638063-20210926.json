@@ -1,0 +1,193 @@
+{
+  "version": "0.6",
+  "generator": "OSM way-and-node historical version reconstruction",
+  "historical_epoch": "2021-09-26T00:00:00Z",
+  "copyright": "OpenStreetMap contributors",
+  "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "source_way_url": "https://api.openstreetmap.org/api/0.6/way/207638063/history.json",
+  "elements": [
+    {
+      "type": "node",
+      "id": 2178885349,
+      "lat": 43.4128736,
+      "lon": 39.9673334,
+      "timestamp": "2015-10-12T09:45:42Z",
+      "version": 5,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2565985862,
+      "lat": 43.412436,
+      "lon": 39.9669393,
+      "timestamp": "2015-10-12T09:45:43Z",
+      "version": 4,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2565985861,
+      "lat": 43.4124251,
+      "lon": 39.9669622,
+      "timestamp": "2015-10-12T09:45:43Z",
+      "version": 4,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178884754,
+      "lat": 43.412332,
+      "lon": 39.9668784,
+      "timestamp": "2015-10-12T09:45:42Z",
+      "version": 5,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2565985860,
+      "lat": 43.4123992,
+      "lon": 39.9667371,
+      "timestamp": "2015-10-12T09:45:43Z",
+      "version": 4,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178884813,
+      "lat": 43.4124901,
+      "lon": 39.966819,
+      "timestamp": "2015-10-12T09:45:42Z",
+      "version": 5,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2565985863,
+      "lat": 43.4124999,
+      "lon": 39.9667985,
+      "timestamp": "2015-10-12T09:45:43Z",
+      "version": 4,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 3415556474,
+      "lat": 43.4128563,
+      "lon": 39.9671195,
+      "timestamp": "2015-10-12T09:45:43Z",
+      "version": 3,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178885742,
+      "lat": 43.4131194,
+      "lon": 39.966566,
+      "timestamp": "2015-10-12T09:45:42Z",
+      "version": 4,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "node",
+      "id": 2178885903,
+      "lat": 43.4132027,
+      "lon": 39.966641,
+      "timestamp": "2015-10-12T09:45:42Z",
+      "version": 4,
+      "changeset": 34586153,
+      "user": "agsochi",
+      "uid": 233125
+    },
+    {
+      "type": "way",
+      "id": 207638063,
+      "timestamp": "2015-10-08T08:59:47Z",
+      "version": 5,
+      "changeset": 34506050,
+      "user": "Amigo",
+      "uid": 206282,
+      "nodes": [
+        2178885349,
+        2565985862,
+        2565985861,
+        2178884754,
+        2565985860,
+        2178884813,
+        2565985863,
+        3415556474,
+        2178885742,
+        2178885903,
+        2178885349
+      ],
+      "tags": {
+        "building": "hotel",
+        "building:levels": "16",
+        "smoking": "no"
+      },
+      "geometry": [
+        {
+          "lon": 39.9673334,
+          "lat": 43.4128736
+        },
+        {
+          "lon": 39.9669393,
+          "lat": 43.412436
+        },
+        {
+          "lon": 39.9669622,
+          "lat": 43.4124251
+        },
+        {
+          "lon": 39.9668784,
+          "lat": 43.412332
+        },
+        {
+          "lon": 39.9667371,
+          "lat": 43.4123992
+        },
+        {
+          "lon": 39.966819,
+          "lat": 43.4124901
+        },
+        {
+          "lon": 39.9667985,
+          "lat": 43.4124999
+        },
+        {
+          "lon": 39.9671195,
+          "lat": 43.4128563
+        },
+        {
+          "lon": 39.966566,
+          "lat": 43.4131194
+        },
+        {
+          "lon": 39.966641,
+          "lat": 43.4132027
+        },
+        {
+          "lon": 39.9673334,
+          "lat": 43.4128736
+        }
+      ]
+    }
+  ]
+}

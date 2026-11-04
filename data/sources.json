@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "id": "osm-main-2021",
+      "url": "https://api.openstreetmap.org/api/0.6/way/234329382/history.json",
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "usage": "geometry",
+      "historical_epoch": "2021-09-26",
+      "local_path": "data/raw/osm-main-20210926.json",
+      "sha256": "eaf5231d9642f336852b5d298843755e67628a0a68e74234cd8fb1df4b983109",
+      "review_status": "approved",
+      "evidence": "Official OSM API, way 234329382 version 27 (2021-07-11), all 151 unique nodes individually selected at 2021-09-26. Full clockwise closed loop; no modern shortened route. Compared with FIA 2021 and 2018 satellite reference, no geometry traced from the satellite image.",
+      "distribution_obligations": "Credit © OpenStreetMap contributors and link https://www.openstreetmap.org/copyright. Distribute the derived geometry database under ODbL-1.0, retaining the raw snapshot and preparation algorithm. Add attribution to the game and produced works."
+    },
+    {
+      "id": "osm-pit-2021",
+      "url": "https://api.openstreetmap.org/api/0.6/way/306234479/history.json",
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "usage": "geometry",
+      "historical_epoch": "2021-09-26",
+      "local_path": "data/raw/osm-pit-20210926.json",
+      "sha256": "51e8d3f70265186851a77e38d0c552ef74792b68bbecfc6bfbbe76f6c35a6da7",
+      "review_status": "approved",
+      "evidence": "Official OSM way 306234479 v4 (2020-02-22), historical node reconstruction. Open 27-station path shares entry node 3110825160 and exit node 3773388313 with full main loop. Entry before T17, exit after T1.",
+      "distribution_obligations": "Same ODbL attribution and derived-database obligations as osm-main-2021."
+    },
+    {
+      "id": "reconstruction-2021",
+      "url": "data/reconstruction_2021.json",
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "usage": "geometry",
+      "historical_epoch": "2021-09-26",
+      "local_path": "data/reconstruction_2021.json",
+      "sha256": "1896dc1935c1ec5d36076ea5f686f0653ee6b8ebfc026399845ba3f81510731c",
+      "review_status": "approved",
+      "evidence": "Project-authored estimated profiles and factual turn/start annotations, separated from raw OSM. Integrated into the derived ODbL geometry database; bounds and every unmeasured value documented. FIA artwork is not copied.",
+      "distribution_obligations": "Keep this file, the derived database and its construction method available under ODbL-1.0 when distributing produced works."
+    },
+    {
+      "id": "infrastructure-2021",
+      "url": "data/infrastructure_2021.json",
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "usage": "geometry",
+      "historical_epoch": "2021-09-26",
+      "local_path": "data/infrastructure_2021.json",
+      "sha256": "94acb1274509470a74ae5fc46a3e476c086f900888a4d67afba19c722ea1fedf",
+      "review_status": "approved",
+      "evidence": "Project-authored estimated intervals/dimensions for 45 kerb/runoff/wall spans on the accepted historic route. Qualitative official 2021 onboard review, not a metric survey. Pitwall side checked against independently reconstructed historical pit path (right of start straight); redundant island wall removed. No video pixels, advertising artwork or satellite textures included. Actual built layer has a separate geometry/visual gate.",
+      "distribution_obligations": "Part of the derived ODbL geometry database. Retain this configuration and construction scripts with the source attribution."
+    },
+    {
+      "id": "osm-buildings-2021",
+      "url": "https://api.openstreetmap.org/api/0.6/way/54521221/history.json",
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "usage": "geometry",
+      "historical_epoch": "2021-09-26",
+      "local_path": "data/raw/osm-buildings-20210926.json",
+      "sha256": "5cff5d5fc97dae91bf2ed47cf023889176fd42fc937bf34bc3ff1082275096fe",
+      "review_status": "approved",
+      "evidence": "Bundle of independently reconstructed historical ways/nodes: Bolshoy 54521221, Adler 54521223, Iceberg 54521975, Shayba 207619048, Ice Cube 54521222, pit building 250086800, main grandstand 207638109, fountain 260879188; Fisht relation 3405854 v8 with its four historical outer ways. Current map tiles used solely to discover IDs; no post-epoch geometry accepted.",
+      "distribution_obligations": "Credit © OpenStreetMap contributors; retain raw snapshots, derived ODbL database and preparation method. See data/LICENSE.md."
+    },
+    {
+      "id": "osm-background-2021",
+      "url": "https://api.openstreetmap.org/api/0.6/way/207638063/history.json",
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "usage": "geometry",
+      "historical_epoch": "2021-09-26",
+      "local_path": "data/raw/osm-backgrounds-20210926.json",
+      "sha256": "dfb3fea40feb1662a4dd5325daf018247e75823b362d31e21280b99eda485d8f",
+      "review_status": "approved",
+      "evidence": "Twelve independently reconstructed historical nearby building ways/nodes: 207638063, 207637971, 207637481, 207637478, 207637480, 207637479, 207638075, 235514325, 871060111, 98222849, 98222543, 98222718. Current OSM was used only to discover IDs. All closed footprints and node timestamps validated at the 2021 cutoff; no accepted road/pit overlap in full sampled corridor probes. Heights without a historical height tag are explicitly estimated from historical levels (or one untagged level), not current building tags. No names/logos/reference pixels become game textures.",
+      "distribution_obligations": "Credit © OpenStreetMap contributors; retain this raw historical bundle, derived ODbL geometry database and preparation method. See data/LICENSE.md."
+    },
+    {
+      "id": "landmark-estimates-2021",
+      "url": "data/landmarks_2021.json",
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "usage": "geometry",
+      "historical_epoch": "2021-09-26",
+      "local_path": "data/landmarks_2021.json",
+      "sha256": "a8ae2f7c36fe24749db550e2fab8e0b7f0668eb1a0e81a0ed0103782244480d7",
+      "review_status": "approved",
+      "evidence": "Natural-scale historical footprints, authored estimated shell profiles/details and provisional bases Z=0. OSM height tags are not a survey. Open post-2016 Fisht twin wings, domed Bolshoy, blue Iceberg panels and visible pit/stand geometry are original reconstructions; visual acceptance is separate from data/source approval.",
+      "distribution_obligations": "Integrated into the derived ODbL database; retain configuration and construction method."
+    },
+    {
+      "id": "project-original-textures",
+      "url": "tools/blender/materials.py",
+      "license": "Project-original; no third-party texture license obligations",
+      "license_url": "THIRD_PARTY_NOTICES.md",
+      "usage": "texture",
+      "historical_epoch": "2021-09-26",
+      "local_path": "tools/blender/materials.py",
+      "sha256": "5f39454d9605fc0c55cb2a6ea86074dc836ba342f6d7b3d016cf76943df83ea9",
+      "review_status": "approved",
+      "evidence": "Deterministic original raster maps for asphalt, paint, paving, concrete, cladding and fence alpha; no external image pixels, photographic logos or advertising. No public license grant/publication is implied."
+    },
+    {
+      "id": "osm-park-2021",
+      "url": "https://api.openstreetmap.org/api/0.6/way/260816765/history.json",
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "usage": "geometry",
+      "historical_epoch": "2021-09-26",
+      "local_path": "data/raw/osm-park-20210926.json",
+      "sha256": "88b5dae618ebda7e5b0bbda787d5e509f3db4515d4f1951642d80de03080e988",
+      "review_status": "approved",
+      "evidence": "15 historically reconstructed grass-area ways, independently dated nodes. Three modern discovered candidate ways did not exist at the cutoff and were excluded. Flat decorative lawn levels and original plant placements/species/heights are expressly estimates, not surveyed terrain or exact 2021 tree inventory.",
+      "distribution_obligations": "Same OSM attribution and ODbL derived-database distribution obligations; retain bundle, excluded-candidate record and preparation method."
+    },
+    {
+      "id": "fia-map-2021",
+      "url": "https://www.fia.com/sites/default/files/doc_1_-_2021_russian_grand_prix_-_circuit_map.pdf",
+      "license": "All rights reserved — reference only",
+      "license_url": "https://www.fia.com/terms-conditions",
+      "usage": "reference",
+      "historical_epoch": "2021-09-26",
+      "review_status": "reference_only",
+      "evidence": "Document 1, 22 September 2021, both pages inspected; 18 turn IDs, clockwise configuration, start location, official centreline 5.848 km. Artwork not included in assets."
+    },
+    {
+      "id": "fia-media-2018",
+      "url": "https://www.fia.com/sites/default/files/2018_fia_formula_1_russian_grand_prix_-_media_kit.pdf",
+      "license": "All rights reserved — factual reference only",
+      "license_url": "https://www.fia.com/terms-conditions",
+      "usage": "reference",
+      "historical_epoch": "2018-09-30",
+      "review_status": "reference_only",
+      "evidence": "Full 108-page document inspected; relevant pp.3–6 and 50. Width 13–15 m, start 15 m, altitude range 21.4–23.3 m, adverse camber T3, 33 garages 6.80 x 17.65 m, main grandstand 400 m. Transfer of local profiles to 2021 remains estimated."
+    },
+    {
+      "id": "planet-skysat-2018",
+      "url": "https://commons.wikimedia.org/wiki/File:Sochi_Autodrom,_July_10,_2018_SkySat_(cropped).jpg",
+      "license": "CC-BY-SA-4.0 — visual reference only, not asset",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "usage": "reference",
+      "historical_epoch": "2018-07-10",
+      "review_status": "reference_only",
+      "evidence": "Planet Labs Inc., crop by Ahecht. Compared visually, not traced, georeferenced or used as a texture. No image/derived image in distributed game assets."
+    },
+    {
+      "id": "f1-onboard-2021",
+      "url": "https://www.formula1.com/en/latest/article/watch-ride-onboard-with-lando-norris-at-sochi-to-see-how-he-took-his-first.2kFDw9RU1d9ChqI1H8VcfU",
+      "license": "All rights reserved — reference only",
+      "license_url": "https://www.formula1.com/en/toolbar/terms-of-use.html",
+      "usage": "reference",
+      "historical_epoch": "2021-09-25",
+      "review_status": "reference_only",
+      "evidence": "18 distinct frames at 0/8/…/136 seconds of the 142.506667 s official clip inspected privately. Red/white kerbs, green verge, blue runoff, close walls/Armco and catch fences qualitatively confirmed; local metric intervals remain estimated. No frames or branding extracted for game textures; research cache excluded from delivery."
+    },
+    {
+      "id": "unofficial-google-derived-line",
+      "url": "https://github.com/bacinger/f1-circuits/blob/master/circuits/ru-2014.geojson",
+      "license": "MIT claim, upstream provenance unverified",
+      "usage": "excluded",
+      "review_status": "blocked",
+      "evidence": "README cites Google My Maps; not used to build any geometry."
+    }
+  ]
+}

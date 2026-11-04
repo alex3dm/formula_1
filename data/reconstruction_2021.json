@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "origin_wgs84": [39.968, 43.410, 0.0],
+  "start_segment_index": 127,
+  "start_segment_fraction": 0.18,
+  "start_confidence": "estimated",
+  "start_evidence": "The retained route-zero anchor ~104 m after T18 approximates the CONTROL line, not the distinct race-start flag on FIA 2021 p2. Race start is estimated at s=200 m ahead of this anchor. Graphic is schematic; this is not a metric survey. Legacy start_segment_* keys select the route origin only; no geographic points or infrastructure intervals were shifted.",
+  "start_line_s_m": 200.0,
+  "control_line_s_m": 0.0,
+  "turn_node_indices": [133, 143, 10, 24, 31, 38, 44, 49, 54, 59, 69, 83, 92, 98, 109, 115, 121, 125],
+  "turn_evidence": "FIA 2021 map manually compared to full OSM route; one representative station for each numbered corner, not automatic curve counting. Broad corners T1/T3/T6/T11/T12 use representative points, not formal FIA apex coordinates.",
+  "width_profile": [
+    {"s_m": 0, "width_m": 15},
+    {"s_m": 300, "width_m": 15},
+    {"s_m": 600, "width_m": 14},
+    {"s_m": 1100, "width_m": 14},
+    {"s_m": 1350, "width_m": 14},
+    {"s_m": 1900, "width_m": 14},
+    {"s_m": 2100, "width_m": 13},
+    {"s_m": 2800, "width_m": 13},
+    {"s_m": 3100, "width_m": 14},
+    {"s_m": 3700, "width_m": 14},
+    {"s_m": 4400, "width_m": 14},
+    {"s_m": 4800, "width_m": 13},
+    {"s_m": 5400, "width_m": 13},
+    {"s_m": 5750, "width_m": 15}
+  ],
+  "width_evidence": "FIA media kit 2018 pp.4,50: 13–15 m, start-finish 15 m. Per-station widths and transfer to 2021 estimated; no road-edge survey available.",
+  "bank_profile": [
+    {"s_m": 0, "bank_deg": 0},
+    {"s_m": 1370, "bank_deg": 0},
+    {"s_m": 1450, "bank_deg": 1},
+    {"s_m": 1920, "bank_deg": 1},
+    {"s_m": 2020, "bank_deg": 0},
+    {"s_m": 5849, "bank_deg": 0}
+  ],
+  "bank_evidence": "2018 media kit p.4 states adverse camber in T3. 1 degree magnitude and transition extents are estimates, not measured; other banks assumed zero.",
+  "height_policy": "Local road elevation zero is an explicit unmeasured provisional estimate. No surveyed longitudinal profile is available; do not invent height extrema from the 2018 21.4–23.3 m range.",
+  "pit_width_m": 6,
+  "pit_confidence": "estimated",
+  "pit_evidence": "Historical OSM way 306234479 v4 is open, entry between T16/T17 and rejoins after T1. Width 6 m is an estimate; apron and garages handled separately."
+}

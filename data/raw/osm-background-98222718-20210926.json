@@ -1,0 +1,97 @@
+{
+  "version": "0.6",
+  "generator": "OSM way-and-node historical version reconstruction",
+  "historical_epoch": "2021-09-26T00:00:00Z",
+  "copyright": "OpenStreetMap contributors",
+  "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "source_way_url": "https://api.openstreetmap.org/api/0.6/way/98222718/history.json",
+  "elements": [
+    {
+      "type": "node",
+      "id": 1136285929,
+      "lat": 43.4114101,
+      "lon": 39.9652593,
+      "timestamp": "2013-09-09T08:20:12Z",
+      "version": 3,
+      "changeset": 17745583,
+      "user": "Пенсионер МВД",
+      "uid": 1357136
+    },
+    {
+      "type": "node",
+      "id": 1136285458,
+      "lat": 43.4113612,
+      "lon": 39.9653895,
+      "timestamp": "2013-09-09T08:20:12Z",
+      "version": 3,
+      "changeset": 17745583,
+      "user": "Пенсионер МВД",
+      "uid": 1357136
+    },
+    {
+      "type": "node",
+      "id": 1136287380,
+      "lat": 43.411281,
+      "lon": 39.9653323,
+      "timestamp": "2013-09-09T08:20:12Z",
+      "version": 3,
+      "changeset": 17745583,
+      "user": "Пенсионер МВД",
+      "uid": 1357136
+    },
+    {
+      "type": "node",
+      "id": 1136285861,
+      "lat": 43.4113299,
+      "lon": 39.9652022,
+      "timestamp": "2013-09-09T08:20:12Z",
+      "version": 3,
+      "changeset": 17745583,
+      "user": "Пенсионер МВД",
+      "uid": 1357136
+    },
+    {
+      "type": "way",
+      "id": 98222718,
+      "timestamp": "2020-11-13T06:03:16Z",
+      "version": 3,
+      "changeset": 94036491,
+      "user": "Vyacheslav 89",
+      "uid": 10200827,
+      "nodes": [
+        1136285929,
+        1136285458,
+        1136287380,
+        1136285861,
+        1136285929
+      ],
+      "tags": {
+        "addr:housenumber": "78",
+        "addr:street": "Ружейная улица",
+        "building": "yes"
+      },
+      "geometry": [
+        {
+          "lon": 39.9652593,
+          "lat": 43.4114101
+        },
+        {
+          "lon": 39.9653895,
+          "lat": 43.4113612
+        },
+        {
+          "lon": 39.9653323,
+          "lat": 43.411281
+        },
+        {
+          "lon": 39.9652022,
+          "lat": 43.4113299
+        },
+        {
+          "lon": 39.9652593,
+          "lat": 43.4114101
+        }
+      ]
+    }
+  ]
+}

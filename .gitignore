@@ -1,0 +1,16 @@
+# Local/generated artifacts, not project source
+.DS_Store
+godot/.godot/
+**/.backups/
+.verification/
+
+# Private research workspace: proprietary reference media and scratch logs.
+# Per the design/source-licensing gate this is not part of the delivered project.
+.superpowers/
+
+__pycache__/
+*.py[cod]
+*.blend1
+
+*.tmp
+*.swp

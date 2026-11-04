@@ -1,0 +1,198 @@
+extends RefCounted
+
+const Helpers = preload("res://tests/test_helpers.gd")
+
+func _ticks(tree: SceneTree, count: int) -> void:
+	for i in range(count):
+		await tree.physics_frame
+
+func _pose(position: Vector3, forward: Vector3 = Vector3.FORWARD) -> Transform3D:
+	return Transform3D(Basis.looking_at(forward.normalized(), Vector3.UP), position)
+
+func run(tree: SceneTree, t: RefCounted) -> void:
+	var scene_exists := FileAccess.file_exists("res://scenes/test_vehicle.tscn")
+	var script_exists := FileAccess.file_exists("res://scripts/test_vehicle.gd")
+	var main_exists := FileAccess.file_exists("res://scenes/main.tscn")
+	t.expect(scene_exists, "original test-car scene exists")
+	t.expect(script_exists, "physical test-car controller exists")
+	t.expect(main_exists, "actual playable assembly scene exists")
+	if not (scene_exists and script_exists and main_exists):
+		return
+	var car_scene := load("res://scenes/test_vehicle.tscn") as PackedScene
+	var ground_scene := load("res://tests/fixtures/vehicle_ground.tscn") as PackedScene
+	t.expect(car_scene != null and ground_scene != null, "vehicle and real floor fixture load")
+	if car_scene == null or ground_scene == null:
+		return
+	var fixture := ground_scene.instantiate() as Node3D
+	tree.root.add_child(fixture)
+	var car := car_scene.instantiate() as CharacterBody3D
+	car.set("read_player_input", false)
+	fixture.add_child(car)
+	var spawn := _pose(Vector3(0, 0.35, 0))
+	car.call("reset_to", spawn)
+	t.expect(car.global_transform.is_equal_approx(spawn), "reset preserves requested pose")
+	t.expect(car.velocity.is_zero_approx(), "reset clears physical velocity")
+	t.expect(is_zero_approx(float(car.call("get_speed_kph"))), "reset clears displayed speed")
+	car.call("set_controls", 1.0, 0.0)
+	await _ticks(tree, 60)
+	t.expect(float(car.call("get_speed_kph")) > 20.0, "accelerates during 60 real physics ticks")
+	t.expect(car.is_on_floor(), "keeps real road contact after acceleration")
+	t.expect(car.global_position.z < -2.0, "local minus-Z is forward")
+
+	# Steering alone must not turn a stationary body in place.
+	car.call("reset_to", spawn)
+	car.call("set_controls", 0.0, 1.0)
+	await _ticks(tree, 60)
+	t.expect(car.global_basis.is_equal_approx(spawn.basis), "stationary steering preserves heading")
+	t.expect(absf(car.global_position.x) < 0.01 and absf(car.global_position.z) < 0.01, "stationary steering does not translate")
+
+	# Reset must clear the *internal* control/smoothing state, not just velocity.
+	car.call("set_controls", 1.0, 0.7)
+	await _ticks(tree, 90)
+	car.call("reset_to", spawn)
+	t.expect(car.global_transform.is_equal_approx(spawn) and car.velocity.is_zero_approx(), "moving reset pose and velocity")
+	await _ticks(tree, 40)
+	t.expect(float(car.call("get_speed_kph")) < 0.05, "reset leaves no held throttle/internal speed")
+	t.expect(car.global_basis.is_equal_approx(spawn.basis), "reset leaves no held steering")
+
+	# S must brake first; reverse is a later, distinct phase.
+	car.call("reset_to", spawn)
+	car.call("set_controls", 1.0, 0.0)
+	await _ticks(tree, 90)
+	var before: float = car.call("get_speed_kph")
+	car.call("set_controls", -1.0, 0.0)
+	await _ticks(tree, 2)
+	t.expect(car.velocity.dot(-car.global_basis.z) >= 0.0, "S does not reverse instantly at speed")
+	t.expect(float(car.call("get_speed_kph")) < before, "S brakes positive speed")
+	await _ticks(tree, 160)
+	t.expect(car.velocity.dot(-car.global_basis.z) < -0.2, "held S reverses only after stopping")
+
+	# Swept CharacterBody motion at genuine accumulated high speed, no teleports.
+	var wall := StaticBody3D.new()
+	wall.position = Vector3(0, 3, -180)
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(40, 6, 1)
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	wall.add_child(collision)
+	fixture.add_child(wall)
+	car.call("reset_to", spawn)
+	car.call("set_controls", 1.0, 0.0)
+	var peak_speed: float = 0
+	var minimum_z: float = 0
+	for i in range(360):
+		await tree.physics_frame
+		peak_speed = maxf(peak_speed, float(car.call("get_speed_kph")))
+		minimum_z = minf(minimum_z, car.global_position.z)
+		if i == 200:
+			car.call("_physics_process", 0.5)
+	t.expect(peak_speed > 120.0, "wall test genuinely reaches high speed")
+	t.expect(minimum_z > -180.0, "high-speed/frame-spike motion never tunnels through wall")
+	t.expect(car.global_position.is_finite() and car.velocity.is_finite(), "frame spike leaves finite vehicle state")
+	wall.queue_free()
+	await tree.process_frame
+
+	# Replace the flat fixture with one real combined pitch/bank surface.
+	fixture.get_node("Floor").queue_free()
+	await tree.process_frame
+	var ramp := StaticBody3D.new()
+	ramp.position = Vector3(0, 5, 0)
+	ramp.rotation = Vector3(0.08, 0, 0.06)
+	var ramp_shape := BoxShape3D.new()
+	ramp_shape.size = Vector3(100, 1, 400)
+	var ramp_collision := CollisionShape3D.new()
+	ramp_collision.shape = ramp_shape
+	ramp.add_child(ramp_collision)
+	fixture.add_child(ramp)
+	car.call("reset_to", _pose(Vector3(0, 10, 50)))
+	await _ticks(tree, 120)
+	car.call("set_controls", 1.0, 0.0)
+	await _ticks(tree, 120)
+	t.expect(car.is_on_floor(), "banked and sloped fixture retains contact")
+	t.expect(car.global_position.y > 2 and car.global_position.z < 40, "vehicle actually climbs accepted slope")
+	t.expect(car.velocity.is_finite(), "slope motion is finite")
+	car.call("reset_to", _pose(Vector3(0, 10, 50)))
+	await _ticks(tree, 120)
+	var parked := car.global_position
+	await _ticks(tree, 120)
+	t.expect(car.global_position.distance_to(parked) < 0.02, "reset vehicle stays parked on a slope without input")
+	t.expect(car.is_on_floor() and float(car.call("get_speed_kph")) < 0.1, "stationary slope support retains floor and zero speed")
+	fixture.queue_free()
+	await tree.process_frame
+	await tree.physics_frame
+
+	# Actual exported start, open pit straight and banked T3: contacts, not a lap claim.
+	var track_scene := load("res://scenes/track_root.tscn") as PackedScene
+	var loader := track_scene.instantiate() as Node3D
+	tree.root.add_child(loader)
+	await tree.physics_frame
+	await tree.physics_frame
+	var manifest: Dictionary = loader.call("get_manifest")
+	var actual_car := car_scene.instantiate() as CharacterBody3D
+	actual_car.set("read_player_input", false)
+	loader.add_child(actual_car)
+	var route: Array = manifest["route_samples"]
+	var pit: Array = manifest["pit_samples"]
+	var probes: Array[Dictionary] = [
+		{"position": manifest["spawn_position"], "forward": manifest["spawn_forward"]},
+		pit[pit.size() / 2], route[800]
+	]
+	for i in range(probes.size()):
+		var probe := probes[i]
+		var position := Helpers.vector(probe["position"]) + Vector3.UP * 0.2
+		var forward := Helpers.vector(probe["forward"])
+		actual_car.call("reset_to", _pose(position, forward))
+		await _ticks(tree, 40)
+		actual_car.call("set_controls", 0.25, 0.0)
+		await _ticks(tree, 90)
+		t.expect(actual_car.is_on_floor(), "actual start/pit/T3 driving contact: " + str(i))
+		t.expect(actual_car.global_position.is_finite(), "actual section finite pose: " + str(i))
+	loader.queue_free()
+	await tree.process_frame
+	var main_scene := load("res://scenes/main.tscn") as PackedScene
+	var main := main_scene.instantiate() as Node3D
+	tree.root.add_child(main)
+	var main_car := main.get_node("TestVehicle") as CharacterBody3D
+	main_car.set("read_player_input", false)
+	await _ticks(tree, 35)
+	var expected_spawn := Helpers.vector(manifest["spawn_position"])
+	t.expect(Vector2(main_car.global_position.x, main_car.global_position.z).distance_to(Vector2(expected_spawn.x, expected_spawn.z)) < 0.01,
+		"main scene uses source-derived starting position")
+	t.expect(main_car.is_on_floor(), "main scene vehicle settles on actual start")
+	t.expect(main.has_node("Daylight") and main.has_node("WorldEnvironment"), "main scene provides dry daylight environment")
+	var keys := {"vehicle_accelerate": KEY_W, "vehicle_brake_reverse": KEY_S,
+		"vehicle_left": KEY_A, "vehicle_right": KEY_D, "vehicle_reset": KEY_R}
+	for action in keys:
+		var physical: bool = false
+		for event in InputMap.action_get_events(action):
+			if event is InputEventKey and event.physical_keycode == keys[action]:
+				physical = true
+		t.expect(physical, "physical layout-independent vehicle key: " + str(action))
+	# Characterize the actual keyboard path too, with deliberately mismatched
+	# logical and physical keys. The OS keyboard layout must not steer the car.
+	main_car.set("read_player_input", true)
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_W
+	key.keycode = KEY_Q
+	key.pressed = true
+	Input.parse_input_event(key)
+	await _ticks(tree, 30)
+	t.expect(float(main_car.call("get_speed_kph")) > 5.0, "physical W accelerates despite different logical key")
+	key = key.duplicate()
+	key.pressed = false
+	Input.parse_input_event(key)
+	await _ticks(tree, 2)
+	key = InputEventKey.new()
+	key.physical_keycode = KEY_R
+	key.keycode = KEY_K
+	key.pressed = true
+	Input.parse_input_event(key)
+	await _ticks(tree, 2)
+	t.expect(Vector2(main_car.global_position.x, main_car.global_position.z).distance_to(Vector2(expected_spawn.x, expected_spawn.z)) < 0.01,
+		"physical R returns to safe source spawn")
+	t.expect(float(main_car.call("get_speed_kph")) < 0.05, "physical R clears speed")
+	key = key.duplicate()
+	key.pressed = false
+	Input.parse_input_event(key)
+	main.queue_free()
+	await tree.process_frame
