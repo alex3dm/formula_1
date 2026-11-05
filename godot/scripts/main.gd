@@ -1,5 +1,9 @@
 extends Node3D
 
+# Direction from the scene toward the sun: ahead/right of the start straight,
+# about 28 degrees above the horizon. Fixed dry-day scene, no time of day.
+const SUN_DIRECTION := Vector3(-0.750, 0.469, 0.466)
+
 func _ready() -> void:
 	var loader := get_node("TrackRoot") as Node3D
 	var manifest: Dictionary = loader.call("get_manifest")
@@ -9,9 +13,40 @@ func _ready() -> void:
 	var forward_: Array = manifest["spawn_forward"]
 	var position := Vector3(position_[0], position_[1], position_[2]) + Vector3.UP * 0.2
 	var forward := Vector3(forward_[0], forward_[1], forward_[2]).normalized()
+	_setup_offtrack_ground(manifest)
 	get_node("TestVehicle").call("reset_to", Transform3D(Basis.looking_at(forward, Vector3.UP), position))
 	_setup_daylight()
 	get_node("CameraRig").call("bind", get_node("TestVehicle"))
+
+func _setup_offtrack_ground(manifest: Dictionary) -> void:
+	# The imported ParkGround is a visual surface only. Give the whole park
+	# block a real floor at the same -0.18 m level so leaving the racing
+	# surface cannot drop the car into the void. It is game-side, so a later
+	# GLB re-export cannot remove it.
+	var samples: Array = manifest.get("route_samples", [])
+	if samples.is_empty() or get_node_or_null("OffTrackGround") != null:
+		return
+	var min_x: float = INF
+	var max_x: float = -INF
+	var min_z: float = INF
+	var max_z: float = -INF
+	for point in samples:
+		var p: Array = point["position"]
+		min_x = minf(min_x, float(p[0]))
+		max_x = maxf(max_x, float(p[0]))
+		min_z = minf(min_z, float(p[2]))
+		max_z = maxf(max_z, float(p[2]))
+	var body := StaticBody3D.new()
+	body.name = "OffTrackGround"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(max_x - min_x + 320.0, 1.0, max_z - min_z + 320.0)
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	body.add_child(collision)
+	body.position = Vector3((min_x + max_x) * 0.5, -0.68, (min_z + max_z) * 0.5)
+	add_child(body)
 
 func _process(_delta: float) -> void:
 	var hud := get_node_or_null("HudLayer/Hud")
@@ -22,8 +57,9 @@ func _setup_daylight() -> void:
 	if not has_node("Daylight"):
 		var sun := DirectionalLight3D.new()
 		sun.name = "Daylight"
-		sun.rotation_degrees = Vector3(-42, -30, 0)
-		sun.light_energy = 1.8
+		sun.basis = Basis.looking_at(-SUN_DIRECTION.normalized(), Vector3.UP)
+		sun.light_color = Color(1.0, 0.88, 0.72)
+		sun.light_energy = 1.9
 		sun.shadow_enabled = true
 		sun.directional_shadow_max_distance = 150.0
 		add_child(sun)
@@ -35,12 +71,20 @@ func _setup_daylight() -> void:
 		sky_material.sky_horizon_color = Color(0.74, 0.82, 0.91)
 		sky_material.ground_bottom_color = Color(0.15, 0.17, 0.14)
 		sky_material.ground_horizon_color = Color(0.72, 0.76, 0.71)
+		sky_material.sun_angle_max = 7.0
+		sky_material.sun_curve = 0.08
 		var sky := Sky.new()
 		sky.sky_material = sky_material
 		environment.sky = sky
 		environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 		environment.ambient_light_energy = 0.6
 		environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+		environment.glow_enabled = true
+		environment.glow_intensity = 0.5
+		environment.glow_strength = 1.0
+		environment.glow_bloom = 0.08
+		environment.glow_hdr_threshold = 1.0
+		environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 		environment.fog_enabled = true
 		environment.fog_light_color = Color(0.72, 0.81, 0.89)
 		environment.fog_density = 0.00045

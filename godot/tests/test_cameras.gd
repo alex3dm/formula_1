@@ -172,5 +172,27 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	await _ticks(tree, 3)
 	t.expect(main.get_node_or_null("CameraRig") != null and tree.root.get_camera_3d() != null, "actual main scene binds an active camera")
 	t.expect(main.get_node_or_null("HudLayer/Hud") != null, "actual main scene contains HUD")
+	var environment: Environment = main.get_node("WorldEnvironment").environment
+	var sky_material := environment.sky.sky_material as ProceduralSkyMaterial
+	t.expect(sky_material != null, "daylight uses ProceduralSkyMaterial")
+	t.expect(sky_material.sun_angle_max >= 6.0 and sky_material.sun_angle_max <= 9.0,
+		"sun disc has a readable angular size")
+	t.expect(sky_material.sun_curve >= 0.05 and sky_material.sun_curve <= 0.12,
+		"sun disc has a soft edge")
+	t.expect(environment.glow_enabled, "sun halo glow is enabled")
+	t.expect(environment.glow_bloom >= 0.03 and environment.glow_bloom <= 0.20,
+		"sun glow stays moderate")
+	var sun := main.get_node("Daylight") as DirectionalLight3D
+	t.expect(sun.light_color.r > sun.light_color.g and sun.light_color.g >= sun.light_color.b,
+		"sunlight is warm")
+	t.expect(sun.light_energy >= 1.7 and sun.light_energy <= 2.2,
+		"sunlight is bright but not blown out")
+	var sun_direction := sun.global_basis.z.normalized()
+	var car_forward: Vector3 = -main.get_node("TestVehicle").global_basis.z
+	car_forward.y = 0.0
+	car_forward = car_forward.normalized()
+	t.expect(sun_direction.y > 0.2, "sun is above the horizon")
+	t.expect(Vector2(sun_direction.x, sun_direction.z).dot(Vector2(car_forward.x, car_forward.z)) > 0.2,
+		"sun is ahead of the start straight, not behind the chase camera")
 	main.queue_free()
 	await tree.process_frame

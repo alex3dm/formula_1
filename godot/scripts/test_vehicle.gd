@@ -111,8 +111,8 @@ func _physics_process(delta: float) -> void:
 	# Collision response, rather than a hidden speed accumulator, is authoritative.
 	_speed = Vector3(velocity.x, 0.0, velocity.z).dot(forward)
 	_update_visual(step, steering_angle)
-	if global_position.y < -20.0:
-		reset_to(_reset_spawn)
+	# No hidden automatic restart: the park has a physical floor, and leaving
+	# it is handled by the explicit R reset. QA treats any reset as failure.
 
 func _material(color: Color, roughness: float, metallic: float = 0.0) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()

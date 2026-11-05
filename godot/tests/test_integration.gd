@@ -139,6 +139,34 @@ func test_pit_entry_and_merge_are_a_real_physical_transition(tree: SceneTree, ca
 	t.expect(float(result.get("distance_m", 0.0)) > 1350.0, "pit transition covers approach, pit and merge distance")
 	print("QA PIT TRANSITION: ", JSON.stringify(result))
 
+func test_offtrack_drive_does_not_fall_or_restart(tree: SceneTree, t: RefCounted) -> void:
+	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate() as Node3D
+	tree.root.add_child(main)
+	await tree.physics_frame
+	var car := main.get_node("TestVehicle") as CharacterBody3D
+	car.set("read_player_input", false)
+	var manifest: Dictionary = main.get_node("TrackRoot").call("get_manifest")
+	var sample: Dictionary = manifest["route_samples"][0]
+	for point in manifest["route_samples"]:
+		if absf(float(point["s_m"]) - 600.0) < absf(float(sample["s_m"]) - 600.0):
+			sample = point
+	var spawn := Transform3D(Basis.looking_at(Helpers.vector(sample["forward"])), Helpers.vector(sample["position"]) + Vector3.UP * 0.2)
+	car.call("reset_to", spawn)
+	for i in range(40):
+		await tree.physics_frame
+	var resets_before: int = car.call("get_reset_count")
+	car.call("set_controls", 0.6, 1.0)
+	var minimum_y: float = spawn.origin.y
+	for i in range(360):
+		await tree.physics_frame
+		minimum_y = minf(minimum_y, car.global_position.y)
+	t.expect(car.call("get_reset_count") == resets_before, "off-track drive never auto-restarts")
+	t.expect(minimum_y > -1.0, "off-track car never falls through the park surface")
+	t.expect(car.is_on_floor(), "off-track car rests on a real physical surface")
+	t.expect(car.global_position.distance_to(spawn.origin) > 5.0, "off-track test really left the racing line")
+	main.queue_free()
+	await tree.process_frame
+
 func test_three_continuous_main_scene_laps_without_reset(tree: SceneTree, t: RefCounted) -> void:
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate() as Node3D
 	tree.root.add_child(main)
@@ -283,4 +311,5 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	await test_banked_sections_drive_from_small_lateral_offsets(tree, car, manifest, driver, t)
 	loader.queue_free()
 	await tree.process_frame
+	await test_offtrack_drive_does_not_fall_or_restart(tree, t)
 	await test_three_continuous_main_scene_laps_without_reset(tree, t)

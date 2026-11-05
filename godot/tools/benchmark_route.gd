@@ -94,6 +94,11 @@ func _benchmark() -> void:
 		push_error("Benchmark requires real rendering and real-time physics, no headless/fixed-fps")
 		quit(1)
 		return
+	# The measurement window must not be occluded by the terminal/editor; macOS
+	# can report can_draw=false for a covered window even though physics runs.
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)
+	DisplayServer.window_move_to_foreground()
 	if FileAccess.file_exists(output):
 		var previous: Variant = JSON.parse_string(FileAccess.get_file_as_string(output))
 		if not previous is Dictionary or previous.get("generator_owner") != "sochi_2021":
