@@ -196,5 +196,14 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	t.expect(sun_direction.y > 0.2, "sun is above the horizon")
 	t.expect(Vector2(sun_direction.x, sun_direction.z).dot(Vector2(car_forward.x, car_forward.z)) > 0.2,
 		"sun is ahead of the start straight, not behind the chase camera")
+	t.expect(environment.background_mode == Environment.BG_SKY, "sky background is actually rendered")
+	t.expect(sun.visible, "sun light is visible to the sky renderer")
+	t.expect(environment.glow_intensity >= 0.2 and environment.glow_intensity <= 0.7,
+		"sun halo intensity is moderate")
+	t.expect(environment.glow_hdr_threshold >= 1.2 and environment.glow_hdr_threshold <= 2.2,
+		"sun halo threshold is tuned")
+	var active_camera := tree.root.get_camera_3d()
+	t.expect(active_camera != null and active_camera.is_position_in_frustum(active_camera.global_position + sun_direction * 1000.0),
+		"sun disc is inside the default chase camera frustum")
 	main.queue_free()
 	await tree.process_frame

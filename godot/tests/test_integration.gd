@@ -164,6 +164,20 @@ func test_offtrack_drive_does_not_fall_or_restart(tree: SceneTree, t: RefCounted
 	t.expect(minimum_y > -1.0, "off-track car never falls through the park surface")
 	t.expect(car.is_on_floor(), "off-track car rests on a real physical surface")
 	t.expect(car.global_position.distance_to(spawn.origin) > 5.0, "off-track test really left the racing line")
+	var floor_hit: Dictionary = car.get_world_3d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(car.global_position + Vector3.UP * 0.5,
+			car.global_position - Vector3.UP, 1, [car.get_rid()]))
+	var floor_collider: Object = floor_hit.get("collider") if not floor_hit.is_empty() else null
+	t.expect(floor_collider != null and str(floor_collider.get_meta("surface", "")) == "offtrack_ground",
+		"off-track car landed on the park floor, not on the road")
+	t.expect(car.global_position.y < -0.1, "off-track car is below the racing surface")
+	var resets_at_fall: int = car.call("get_reset_count")
+	car.global_position = Vector3(spawn.origin.x, -25.0, spawn.origin.z)
+	car.velocity = Vector3.ZERO
+	await tree.physics_frame
+	await tree.physics_frame
+	t.expect(car.call("get_reset_count") == resets_at_fall,
+		"a deep fall does not silently auto-restart the run")
 	main.queue_free()
 	await tree.process_frame
 

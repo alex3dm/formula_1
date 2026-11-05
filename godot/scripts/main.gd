@@ -1,8 +1,9 @@
 extends Node3D
 
 # Direction from the scene toward the sun: ahead/right of the start straight,
-# about 28 degrees above the horizon. Fixed dry-day scene, no time of day.
-const SUN_DIRECTION := Vector3(-0.699, 0.342, 0.628)
+# about 16 degrees above the horizon (kept low enough to sit inside the
+# default chase frame). Fixed dry-day scene, no time of day.
+const SUN_DIRECTION := Vector3(-0.816, 0.276, 0.507)
 
 func _ready() -> void:
 	var loader := get_node("TrackRoot") as Node3D
@@ -38,6 +39,7 @@ func _setup_offtrack_ground(manifest: Dictionary) -> void:
 		max_z = maxf(max_z, float(p[2]))
 	var body := StaticBody3D.new()
 	body.name = "OffTrackGround"
+	body.set_meta("surface", "offtrack_ground")
 	body.collision_layer = 1
 	body.collision_mask = 0
 	var shape := BoxShape3D.new()

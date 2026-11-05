@@ -15,7 +15,7 @@
 - Одна сухая дневная сцена; без времени суток, облаков, дождя и линзовых бликов.
 - Внутреннее разрешение 1920×1080, Mobile renderer, цель 60 FPS; не менять renderer.
 - Не менять геометрию трассы, физику машины, управление и камеры.
-- Солнце должно быть видно из chase/cockpit вперёд/сбоку от стартовой прямой, примерно 25–35° над горизонтом.
+- Солнце должно быть видно из chase/cockpit вперёд/сбоку от стартовой прямой, итоговый угол 16° над горизонтом (ниже исходных 25–35° ради видимости в chase).
 - Никаких новых внешних ассетов, шейдерных файлов или плагинов.
 - Все изменения — в ветке `final-delivery`; коммиты после зелёных проверок.
 
@@ -39,7 +39,7 @@
 - Consumes: существующие `main.tscn`, `WorldEnvironment`, `Daylight`; `TestVehicle` уже стоит на стартовой позиции.
 - Produces: `ProceduralSkyMaterial` с `sun_angle_max`/`sun_curve`; `DirectionalLight3D` с тёплым цветом/энергией и базисом, направленным на солнце; `Environment.glow_*` включён.
 
-- [ ] **Step 1: Написать падающий контракт неба и солнца.**
+- [x] **Step 1: Написать падающий контракт неба и солнца.**
 
 В `godot/tests/test_cameras.gd`, после проверок `main` (строки с `CameraRig` и `HudLayer/Hud`), добавить:
 
@@ -68,7 +68,7 @@ t.expect(Vector2(sun_direction.x, sun_direction.z).dot(Vector2(car_forward.x, ca
     "sun is ahead of the start straight, not behind the chase camera")
 ```
 
-- [ ] **Step 2: Запустить тест и увидеть ожидаемые падения.**
+- [x] **Step 2: Запустить тест и увидеть ожидаемые падения.**
 
 Run:
 ```sh
@@ -76,7 +76,7 @@ Run:
 ```
 Expected: FAIL на размере/мягкости диска, glow, тёплом цвете/энергии и/или направлении; не parse error.
 
-- [ ] **Step 3: Реализовать настройки в `_setup_daylight`.**
+- [x] **Step 3: Реализовать настройки в `_setup_daylight`.**
 
 В `godot/scripts/main.gd`:
 
@@ -106,9 +106,9 @@ sun.light_color = Color(1.0, 0.88, 0.72)
 sun.light_energy = 1.9
 sun.basis = Basis.looking_at(-SUN_DIRECTION, Vector3.UP)
 ```
-`SUN_DIRECTION` — направление от сцены к солнцу: вперёд/вправо от стартовой прямой, ~28° над горизонтом. Если базис даёт солнце за спиной, инвертировать знак `SUN_DIRECTION` и повторить тест; не менять камеры.
+`SUN_DIRECTION` — направление от сцены к солнцу: вперёд/вправо от стартовой прямой, ~16° над горизонтом (итоговая правка по реальному рендеру). Если базис даёт солнце за спиной, инвертировать знак `SUN_DIRECTION` и повторить тест; не менять камеры.
 
-- [ ] **Step 4: Запустить тест и увидеть зелёный результат.**
+- [x] **Step 4: Запустить тест и увидеть зелёный результат.**
 
 Run:
 ```sh
@@ -116,7 +116,7 @@ Run:
 ```
 Expected: `GODOT TESTS: PASSED`, без SCRIPT ERROR.
 
-- [ ] **Step 5: Коммит.**
+- [x] **Step 5: Коммит.**
 
 ```sh
 git add godot/scripts/main.gd godot/tests/test_cameras.gd
@@ -136,7 +136,7 @@ git commit -m "feat: add visible warm sun to daylight sky"
 - Consumes: Task 1 sky/light/glow.
 - Produces: подтверждённые реальные ракурсы с видимым солнцем; обновлённый визуальный аудит.
 
-- [ ] **Step 1: Сделать 12 реальных снимков.**
+- [x] **Step 1: Сделать 12 реальных снимков.**
 
 Run:
 ```sh
@@ -144,11 +144,11 @@ Run:
 ```
 Expected: `CAPTURES: PASSED (12 actual rendered images)` на Metal/Mobile, 1920×1080.
 
-- [ ] **Step 2: Просмотреть start-cockpit, start-chase, turn3-chase, final-chase.**
+- [x] **Step 2: Просмотреть start-cockpit, start-chase, turn3-chase, final-chase.**
 
 Ожидается: яркий диск солнца с мягким ореолом в небе, тёплый свет на трассе/машине, HUD и стены не пересвечены. Если диск вне кадра или ореол слишком слабый/сильный — изменить только `SUN_DIRECTION`/`sun_angle_max`/`glow_*` в `main.gd` и повторить Step 1. Не менять камеры, машину или трассу.
 
-- [ ] **Step 3: Короткий smoke-замер производительности.**
+- [x] **Step 3: Короткий smoke-замер производительности.**
 
 Run:
 ```sh
@@ -156,7 +156,7 @@ python3 -m tools.benchmark --seconds 10 --warmup 2 --report /Users/alexeymatveev
 ```
 Expected: отчёт содержит реальные кадры, `stalls_over_100ms == 0`, нет `can_draw=false`. Короткий прогон не считать подтверждением 60 FPS.
 
-- [ ] **Step 4: Полная автоматическая проверка.**
+- [x] **Step 4: Полная автоматическая проверка.**
 
 Run:
 ```sh
@@ -164,7 +164,7 @@ python3 tools/verify.py --all
 ```
 Expected: Python, Blender, import и все Godot suites PASSED; без SCRIPT ERROR.
 
-- [ ] **Step 5: Обновить визуальный аудит и закоммитить.**
+- [x] **Step 5: Обновить визуальный аудит и закоммитить.**
 
 Добавить в `docs/references/visual-audit.md` раздел «Солнце и небо»: какие снимки просмотрены, виден ли диск/ореол, тёплый ли свет, какие ограничения (статичное небо, без облаков/времени суток). Указать, что короткий smoke — не 600-секундная приёмка.
 

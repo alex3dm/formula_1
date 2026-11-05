@@ -112,7 +112,7 @@ func _drive(tree: SceneTree, vehicle: TestVehicle, samples: Array, length: float
 		advance += delta_s
 		last_s = float(nearest["s"])
 		report["maximum_lateral_error_m"] = maxf(float(report["maximum_lateral_error_m"]), absf(float(nearest["lateral"])))
-		if position_.y < (nearest["position"] as Vector3).y - 0.35:
+		if position_.y < (nearest["position"] as Vector3).y - 0.10:
 			report["fell_through"] = true
 			report["failures"].append("Below accepted driving surface")
 		if absf(float(nearest["lateral"])) > float(nearest["width"]) - 0.9:
