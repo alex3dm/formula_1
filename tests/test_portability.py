@@ -37,6 +37,15 @@ class PortabilityTests(unittest.TestCase):
         manifest=json.loads((ROOT/'godot/assets/track/track_manifest.json').read_text())
         self.assertNotIn('/Users/',json.dumps(manifest))
 
+    def test_clean_checkout_without_godot_cache_has_no_generated_resource_errors(self):
+        audit=getattr(require_module('tools.verify'),'resource_path_errors',None)
+        self.assertTrue(callable(audit),'resource path auditor is missing')
+        with tempfile.TemporaryDirectory(prefix='sochi-clean-') as directory:
+            project=Path(directory)/'godot'
+            shutil.copytree(ROOT/'godot',project,ignore=shutil.ignore_patterns('.godot','.backups'))
+            self.assertEqual(audit(project),[],
+                'audit must not require ignored generated .godot/imported paths')
+
     def test_project_runs_from_cyrillic_path_with_spaces(self):
         godot=os.environ.get('GODOT') or shutil.which('godot')
         if not godot and Path('/Applications/Godot.app/Contents/MacOS/Godot').is_file():

@@ -42,7 +42,11 @@ def report_errors(report):
         'physical laps':report.get('completed_laps',0)>=2,
         'physical distance':report.get('distance_m',0)>10000,
         'peak process memory':isinstance(report.get('peak_process_memory_bytes'),(int,float)) and report['peak_process_memory_bytes']>0,
-        'real-time physics':report.get('time_scale')==1.0,
+        'real-time physics':report.get('time_scale')==1.0 and report.get('physics_ticks_per_second')==60,
+        'VSync enabled':isinstance(report.get('vsync_mode'),int) and report['vsync_mode']!=0,
+        'uncapped frame limit':report.get('max_fps')==0,
+        'final window drawable':isinstance(report.get('final_window_state'),dict)
+            and report['final_window_state'].get('can_draw') is True,
     }
     errors.extend(name for name,valid in requirements.items() if not valid)
     segments=report.get('camera_segments',[])

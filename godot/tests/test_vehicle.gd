@@ -33,6 +33,11 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	t.expect(car.global_transform.is_equal_approx(spawn), "reset preserves requested pose")
 	t.expect(car.velocity.is_zero_approx(), "reset clears physical velocity")
 	t.expect(is_zero_approx(float(car.call("get_speed_kph"))), "reset clears displayed speed")
+	t.expect(car.has_method("get_reset_count"), "vehicle exposes an actual reset counter")
+	if car.has_method("get_reset_count"):
+		var resets_before: int = car.call("get_reset_count")
+		car.call("reset_to", spawn)
+		t.expect(car.call("get_reset_count") == resets_before + 1, "reset_to increments the actual reset counter")
 	car.call("set_controls", 1.0, 0.0)
 	await _ticks(tree, 60)
 	t.expect(float(car.call("get_speed_kph")) > 20.0, "accelerates during 60 real physics ticks")

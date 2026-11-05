@@ -40,12 +40,17 @@ class BenchmarkTests(unittest.TestCase):
                 'internal_resolution':[1920,1080],'display_server':'macOS','renderer':'mobile',
                 'failures':[],'resets':0,'fell_through':False,'completed_laps':2,'distance_m':13000,
                 'peak_process_memory_bytes':300000000,'time_scale':1.0,
+                'vsync_mode':1,'max_fps':0,'physics_ticks_per_second':60,
+                'final_window_state':{'can_draw':True,'focused':True},
                 'camera_segments':[{'mode':i,'seconds':200.0,'frame_times_us':[100000000,100000000]} for i in range(3)]}
         self.assertEqual(validate(report),[])
         for key,value in [('completed',False),('warmup_seconds',59.0),('measurement_seconds',5.0),
                           ('internal_resolution',[1280,720]),('display_server','headless'),('renderer','gl_compatibility'),
                           ('resets',1),('fell_through',True),('failures',['stuck']),('completed_laps',0),('distance_m',0),
-                          ('peak_process_memory_bytes',None),('time_scale',2.0)]:
+                          ('peak_process_memory_bytes',None),('time_scale',2.0),
+                          ('vsync_mode',0),('max_fps',60),('physics_ticks_per_second',30),
+                          ('final_window_state',{'can_draw':False,'focused':True}),
+                          ('final_window_state',{})]:
             bad=deepcopy(report);bad[key]=value
             with self.subTest(key=key):
                 self.assertTrue(validate(bad))

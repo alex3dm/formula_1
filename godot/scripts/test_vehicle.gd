@@ -15,6 +15,7 @@ var _steering: float = 0.0
 var _smoothed_steering: float = 0.0
 var _reverse_wait: float = 0.0
 var _reset_spawn := Transform3D.IDENTITY
+var _reset_count: int = 0
 var _visual: Node3D
 var _wheels: Array[Node3D] = []
 
@@ -49,7 +50,11 @@ func set_controls(throttle: float, steering: float) -> void:
 func get_speed_kph() -> float:
 	return absf(_speed) * 3.6
 
+func get_reset_count() -> int:
+	return _reset_count
+
 func reset_to(spawn: Transform3D) -> void:
+	_reset_count += 1
 	global_transform = spawn
 	_reset_spawn = spawn
 	velocity = Vector3.ZERO

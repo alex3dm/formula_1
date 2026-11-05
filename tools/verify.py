@@ -67,6 +67,11 @@ def resource_path_errors(root):
             continue
         if not source.is_file() or source.suffix not in extensions:
             continue
+        if source.suffix=='.import':
+            # Generated import metadata points at res://.godot/...; the cache
+            # is intentionally absent from a clean checkout and created by
+            # the separate Godot import step.
+            continue
         text=source.read_text(encoding='utf-8')
         if re.search(r'(/Users/|/home/|(?<![A-Za-z])[A-Za-z]:[\\/])',text):
             errors.append(str(source.relative_to(root))+': host-absolute path')

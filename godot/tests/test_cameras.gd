@@ -160,6 +160,10 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	t.expect(hud.get_node("SpeedLabel").text == "123 км/ч", "HUD displays speed in kilometres per hour")
 	t.expect(hud.get_node("ModeLabel").text == "Из машины", "HUD displays active camera")
 	t.expect("Tab" in hud.get_node("ControlsLabel").text and "R" in hud.get_node("ControlsLabel").text, "HUD shows switching and reset controls")
+	var attribution := hud.get_node("Attribution") as RichTextLabel
+	t.expect("OpenStreetMap" in attribution.text and "ODbL" in attribution.text, "HUD retains mandatory OSM/ODbL attribution")
+	t.expect("openstreetmap.org/copyright" in attribution.text, "HUD attribution links to the required source page")
+	t.expect(attribution.meta_clicked.get_connections().size() > 0, "HUD attribution link remains wired")
 	hud.queue_free()
 	await tree.process_frame
 	var main_scene := load("res://scenes/main.tscn") as PackedScene

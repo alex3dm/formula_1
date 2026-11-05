@@ -74,6 +74,7 @@ func _drive(tree: SceneTree, vehicle: TestVehicle, samples: Array, length: float
 	var report := {"completed": false, "distance_m": 0.0, "visited_turns": [], "fell_through": false, "resets": 0,
 		"failures": [], "trace": [], "elapsed_seconds": 0.0, "maximum_lateral_error_m": 0.0}
 	var nearest := _closest(samples, vehicle.global_position, -1, closed, length)
+	var initial_reset_count: int = vehicle.get_reset_count()
 	var start_s: float = nearest["s"]
 	var last_s := start_s
 	var advance: float = 0.0
@@ -90,6 +91,11 @@ func _drive(tree: SceneTree, vehicle: TestVehicle, samples: Array, length: float
 		var step := position_.distance_to(previous)
 		if not position_.is_finite() or not vehicle.velocity.is_finite():
 			report["failures"].append("Non-finite physical state")
+			break
+		var reset_delta: int = vehicle.get_reset_count() - initial_reset_count
+		if reset_delta > 0:
+			report["resets"] = reset_delta
+			report["failures"].append("Vehicle reset during route (actual reset counter)")
 			break
 		if step > vehicle.maximum_forward_speed * dt + 0.25:
 			report["resets"] += 1

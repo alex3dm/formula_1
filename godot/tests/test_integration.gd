@@ -25,11 +25,20 @@ class MotionAudit extends Node:
 class ExternalReset extends Node:
 	var vehicle: CharacterBody3D
 	var spawn: Transform3D
+	var offset := Vector3.ZERO
 	var ticks: int = 0
 	func _physics_process(_delta: float) -> void:
 		ticks += 1
 		if ticks == 150:
-			vehicle.call("reset_to", spawn)
+			vehicle.call("reset_to", spawn.translated(offset))
+
+class CancellationAfterTicks extends Node:
+	var driver: RefCounted
+	var ticks: int = 0
+	func _physics_process(_delta: float) -> void:
+		ticks += 1
+		if ticks == 300:
+			driver.set("stop_requested", true)
 
 func test_driver_reports_timeout_and_external_reset(tree: SceneTree, car: CharacterBody3D, manifest: Dictionary, driver: RefCounted, t: RefCounted) -> void:
 	var spawn := Transform3D(Basis.looking_at(Helpers.vector(manifest["spawn_forward"])), Helpers.vector(manifest["spawn_position"]) + Vector3.UP * 0.2)
@@ -50,13 +59,85 @@ func test_driver_reports_timeout_and_external_reset(tree: SceneTree, car: Charac
 	t.expect(not report.get("failures", []).is_empty(), "QA reports reset discontinuity as a failure")
 	reset.queue_free()
 	await tree.process_frame
-	# A timed render sampler must be able to stop a partial route cleanly;
-	# cancellation is explicitly NOT a successful completed lap.
-	driver.set("stop_requested", true)
-	var cancelled: Dictionary = await driver.call("run_lap", tree, car, manifest, 0.1)
-	t.expect(cancelled.get("cancelled", false) and not cancelled.get("completed", true), "timed sampler cancellation is explicit, never a lap pass")
-	t.expect(cancelled.get("failures", ["missing"]).is_empty(), "intentional sampler stop is distinct from a driving failure")
+	# A small reset stays below the teleport threshold. It must still be
+	# rejected using the vehicle's actual reset counter, not guessed motion.
+	car.call("reset_to", spawn)
+	for i in range(40):
+		await tree.physics_frame
+	var small := ExternalReset.new()
+	small.vehicle = car
+	small.spawn = spawn
+	small.offset = Vector3(0.05, 0, 0)
+	tree.root.add_child(small)
+	var small_report: Dictionary = await driver.call("run_lap", tree, car, manifest, 20.0)
+	t.expect(small_report.get("resets", 0) == 1, "small in-threshold reset is counted")
+	t.expect(not small_report.get("completed", true), "small reset cannot be hidden inside a completed lap")
+	t.expect(not small_report.get("failures", []).is_empty(), "small reset is reported as a failure")
+	small.queue_free()
+	await tree.process_frame
+	# A timed render sampler must stop a moving, partially completed route
+	# cleanly; cancellation is explicitly NOT a successful completed lap.
 	driver.set("stop_requested", false)
+	car.call("reset_to", spawn)
+	for i in range(40):
+		await tree.physics_frame
+	var cancel := CancellationAfterTicks.new()
+	cancel.driver = driver
+	tree.root.add_child(cancel)
+	var cancelled: Dictionary = await driver.call("run_lap", tree, car, manifest, 60.0)
+	t.expect(cancelled.get("cancelled", false) and not cancelled.get("completed", true),
+		"mid-route sampler cancellation is explicit, never a lap pass")
+	t.expect(cancelled.get("failures", ["missing"]).is_empty(), "intentional sampler stop is distinct from a driving failure")
+	t.expect(float(cancelled.get("distance_m", 0.0)) > 10.0, "cancellation happened during real partial motion, not before the first tick")
+	t.expect(is_zero_approx(float(car.get("_throttle"))) and is_zero_approx(float(car.get("_steering"))),
+		"route cancellation releases throttle and steering")
+	cancel.queue_free()
+	await tree.process_frame
+	driver.set("stop_requested", false)
+
+func _pit_transition_samples(manifest: Dictionary) -> Array:
+	var raw: Array = []
+	for point in manifest["route_samples"]:
+		if 5300.0 <= float(point["s_m"]) and float(point["s_m"]) <= 5419.0:
+			raw.append(point)
+	for point in manifest["pit_samples"]:
+		raw.append(point)
+	for point in manifest["route_samples"]:
+		if 706.0 <= float(point["s_m"]) and float(point["s_m"]) <= 900.0:
+			raw.append(point)
+	var result: Array = []
+	var distance: float = 0.0
+	var previous: Vector3
+	for point in raw:
+		var position_ := Helpers.vector(point["position"])
+		if result.is_empty():
+			var first_copy: Dictionary = point.duplicate(true)
+			first_copy["s_m"] = 0.0
+			result.append(first_copy)
+			previous = position_
+			continue
+		distance += position_.distance_to(previous)
+		if position_.distance_to(previous) < 0.05:
+			continue
+		var copy: Dictionary = point.duplicate(true)
+		copy["s_m"] = distance
+		result.append(copy)
+		previous = position_
+	return result
+
+func test_pit_entry_and_merge_are_a_real_physical_transition(tree: SceneTree, car: CharacterBody3D, manifest: Dictionary, driver: RefCounted, t: RefCounted) -> void:
+	var samples := _pit_transition_samples(manifest)
+	t.expect(samples.size() > 500 and float(samples[-1]["s_m"]) > 1350.0, "combined main-pit-main route is assembled")
+	var first: Dictionary = samples[0]
+	car.call("reset_to", Transform3D(Basis.looking_at(Helpers.vector(first["forward"])),
+		Helpers.vector(first["position"]) + Vector3.UP * 0.2))
+	for i in range(40):
+		await tree.physics_frame
+	var result: Dictionary = await driver.call("run_pit", tree, car, {"pit_samples": samples}, 180.0)
+	t.expect(result.get("completed", false), "main approach, pit and main merge physically complete: %s" % str(result.get("failures")))
+	t.expect(result.get("resets", -1) == 0 and not result.get("fell_through", true), "pit transition never resets/falls")
+	t.expect(float(result.get("distance_m", 0.0)) > 1350.0, "pit transition covers approach, pit and merge distance")
+	print("QA PIT TRANSITION: ", JSON.stringify(result))
 
 func test_three_continuous_main_scene_laps_without_reset(tree: SceneTree, t: RefCounted) -> void:
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate() as Node3D
@@ -197,6 +278,7 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	print("QA PIT: ", JSON.stringify(pit))
 	audit.queue_free()
 	await tree.process_frame
+	await test_pit_entry_and_merge_are_a_real_physical_transition(tree, car, manifest, driver, t)
 	await test_driver_reports_timeout_and_external_reset(tree, car, manifest, driver, t)
 	await test_banked_sections_drive_from_small_lateral_offsets(tree, car, manifest, driver, t)
 	loader.queue_free()
