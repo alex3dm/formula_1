@@ -179,6 +179,7 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 		"sun disc has a readable angular size")
 	t.expect(sky_material.sun_curve >= 0.05 and sky_material.sun_curve <= 0.12,
 		"sun disc has a soft edge")
+	t.expect(environment.fog_sky_affect <= 0.05, "distance fog does not erase the sky sun")
 	t.expect(environment.glow_enabled, "sun halo glow is enabled")
 	t.expect(environment.glow_bloom >= 0.03 and environment.glow_bloom <= 0.20,
 		"sun glow stays moderate")
@@ -187,6 +188,7 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 		"sunlight is warm")
 	t.expect(sun.light_energy >= 1.7 and sun.light_energy <= 2.2,
 		"sunlight is bright but not blown out")
+	t.expect(sun.light_specular <= 0.6, "sunlight specular is controlled")
 	var sun_direction := sun.global_basis.z.normalized()
 	var car_forward: Vector3 = -main.get_node("TestVehicle").global_basis.z
 	car_forward.y = 0.0

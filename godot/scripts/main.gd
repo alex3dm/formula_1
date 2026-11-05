@@ -2,7 +2,7 @@ extends Node3D
 
 # Direction from the scene toward the sun: ahead/right of the start straight,
 # about 28 degrees above the horizon. Fixed dry-day scene, no time of day.
-const SUN_DIRECTION := Vector3(-0.750, 0.469, 0.466)
+const SUN_DIRECTION := Vector3(-0.699, 0.342, 0.628)
 
 func _ready() -> void:
 	var loader := get_node("TrackRoot") as Node3D
@@ -59,7 +59,8 @@ func _setup_daylight() -> void:
 		sun.name = "Daylight"
 		sun.basis = Basis.looking_at(-SUN_DIRECTION.normalized(), Vector3.UP)
 		sun.light_color = Color(1.0, 0.88, 0.72)
-		sun.light_energy = 1.9
+		sun.light_energy = 2.1
+		sun.light_specular = 0.1
 		sun.shadow_enabled = true
 		sun.directional_shadow_max_distance = 150.0
 		add_child(sun)
@@ -77,15 +78,16 @@ func _setup_daylight() -> void:
 		sky.sky_material = sky_material
 		environment.sky = sky
 		environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-		environment.ambient_light_energy = 0.6
+		environment.ambient_light_energy = 0.8
 		environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 		environment.glow_enabled = true
-		environment.glow_intensity = 0.5
+		environment.glow_intensity = 0.35
 		environment.glow_strength = 1.0
-		environment.glow_bloom = 0.08
-		environment.glow_hdr_threshold = 1.0
+		environment.glow_bloom = 0.05
+		environment.glow_hdr_threshold = 1.8
 		environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 		environment.fog_enabled = true
+		environment.fog_sky_affect = 0.0
 		environment.fog_light_color = Color(0.72, 0.81, 0.89)
 		environment.fog_density = 0.00045
 		var world := WorldEnvironment.new()
