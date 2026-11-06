@@ -8,10 +8,8 @@ import sys
 import bpy
 from mathutils import Matrix, Vector
 
-ROOT = Path(__file__).resolve().parents[2]
-FORBIDDEN = ('mercedes', 'petronas', 'iwc', 'teamviewer', 'crowdstrike', 'ineos',
-             'amd', 'amg', 'pirelli', 'lewis', 'akkodis', 'stynium', 'sndg')
-BRAND_TOKENS = FORBIDDEN
+BRAND_TOKENS = ('mercedes', 'petronas', 'iwc', 'teamviewer', 'crowdstrike', 'ineos',
+                'amd', 'amg', 'pirelli', 'lewis', 'akkodis', 'stynium', 'sndg')
 WHEELS = (('FL', 'WheelFL'), ('FR', 'WheelFR'), ('rear left', 'WheelRL'), ('rear right', 'WheelRR'))
 
 
@@ -22,15 +20,16 @@ def _remove_object(obj):
         bpy.data.meshes.remove(data)
 
 
-def _clean_scene():
+def _clean_scene() -> int:
+    removed = 0
     for obj in list(bpy.data.objects):
         name = obj.name.lower()
-        if obj.type == 'EMPTY':
+        if obj.type == 'EMPTY' or any(token in name for token in BRAND_TOKENS):
             _remove_object(obj)
-        elif any(token in name for token in BRAND_TOKENS):
-            _remove_object(obj)
+            removed += 1
         elif obj.name == 'Cube' and obj.type == 'MESH' and max(obj.dimensions) > 1.8:
             _remove_object(obj)
+            removed += 1
     for material in list(bpy.data.materials):
         if any(token in material.name.lower() for token in BRAND_TOKENS):
             bpy.data.materials.remove(material)
@@ -41,6 +40,7 @@ def _clean_scene():
     for material in list(bpy.data.materials):
         if any(node.type == 'TEX_IMAGE' and node.image is None for node in material.node_tree.nodes):
             bpy.data.materials.remove(material)
+    return removed
 
 
 def _bake_world_transforms():
@@ -136,21 +136,7 @@ def prepare_car(source: Path, output_glb: Path, output_blend: Path) -> dict:
         raise FileNotFoundError(source)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(source))
-    removed = 0
-    for obj in list(bpy.data.objects):
-        name = obj.name.lower()
-        if obj.type == 'EMPTY' or any(token in name for token in BRAND_TOKENS):
-            _remove_object(obj)
-            removed += 1
-        elif obj.name == 'Cube' and obj.type == 'MESH' and max(obj.dimensions) > 1.8:
-            _remove_object(obj)
-            removed += 1
-    for material in list(bpy.data.materials):
-        if any(token in material.name.lower() for token in BRAND_TOKENS):
-            bpy.data.materials.remove(material)
-    for image in list(bpy.data.images):
-        if any(token in image.name.lower() for token in BRAND_TOKENS):
-            bpy.data.images.remove(image)
+    removed = _clean_scene()
     meshes = [obj for obj in bpy.data.objects if obj.type == 'MESH']
     _bake_world_transforms()
     meshes = [obj for obj in bpy.data.objects if obj.type == 'MESH']

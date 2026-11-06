@@ -1,7 +1,7 @@
 class_name TestVehicle
 extends CharacterBody3D
 
-## Original check vehicle, not an F1 dynamics model. Metres and seconds.
+## Check vehicle with a W14 visual, not an F1 dynamics model. Metres and seconds.
 @export var read_player_input: bool = true
 @export var maximum_forward_speed: float = 72.0
 @export var acceleration: float = 18.0
