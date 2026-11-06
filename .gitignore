@@ -11,6 +11,9 @@ godot/.godot/
 # Raw downloaded W14 source: contains third-party logos, not shippable.
 assets/cars/mercedes-f1-w14-free/
 
+# Raw downloaded McLaren source: contains third-party logos, not shippable.
+assets/cars/mclaren-mp45-formula-1/
+
 __pycache__/
 *.py[cod]
 *.blend1

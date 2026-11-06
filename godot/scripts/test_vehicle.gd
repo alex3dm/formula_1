@@ -1,7 +1,7 @@
 class_name TestVehicle
 extends CharacterBody3D
 
-## Check vehicle with a W14 visual, not an F1 dynamics model. Metres and seconds.
+## Check vehicle with a McLaren MP4/5 visual, not an F1 dynamics model. Metres and seconds.
 @export var read_player_input: bool = true
 @export var maximum_forward_speed: float = 72.0
 @export var acceleration: float = 18.0
@@ -135,7 +135,7 @@ func _bind_visual() -> void:
 		var pivot := _visual_node("Wheel" + suffix)
 		var spin := _visual_node("Wheel" + suffix + "Spin")
 		if pivot == null or spin == null:
-			push_warning("W14 wheel rig is incomplete: Wheel" + suffix)
+			push_warning("Wheel rig is incomplete: Wheel" + suffix)
 			continue
 		_wheel_spins.append(spin)
 		if suffix.begins_with("F"):

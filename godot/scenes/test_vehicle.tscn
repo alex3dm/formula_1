@@ -1,7 +1,7 @@
 [gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/test_vehicle.gd" id="1_vehicle"]
-[ext_resource type="PackedScene" path="res://assets/cars/mercedes_w14.glb" id="2_visual"]
+[ext_resource type="PackedScene" path="res://assets/cars/mclaren_mp45.glb" id="2_visual"]
 
 [sub_resource type="BoxShape3D" id="VehicleShape"]
 size = Vector3(2, 0.55, 4.6)

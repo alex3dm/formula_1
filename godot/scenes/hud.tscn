@@ -106,7 +106,7 @@ offset_bottom = 82.0
 theme_override_colors/default_color = Color(0.90, 0.95, 1, 1)
 theme_override_font_sizes/normal_font_size = 17
 bbcode_enabled = true
-text = "[right][url=https://www.openstreetmap.org/copyright]© OpenStreetMap contributors · ODbL[/url]\n[url=https://sketchfab.com/3d-models/mercedes-f1-w14-free-26fda66f3e8a48d5a636056f8a64e299]W14: 3dblender_1 · CC BY 4.0[/url][/right]"
+text = "[right][url=https://www.openstreetmap.org/copyright]© OpenStreetMap contributors · ODbL[/url]\n[url=https://sketchfab.com/3d-models/mclaren-mp45-formula-1-3059d4532ecd48ca8da41e1cac971f22]McLaren MP4/5: dark_igorek · CC BY 4.0[/url][/right]"
 scroll_active = false
 
 [node name="EstimateNotice" type="Label" parent="."]

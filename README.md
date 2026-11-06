@@ -8,9 +8,10 @@ GPU-замер выполнены. Окружение принято как иг
 
 - Исходная модель: `blender/sochi_2021.blend`.
 - Новый Godot-проект: `godot/project.godot`, Godot **4.7.2**, renderer Mobile.
-- Проверочная машина: очищенный кузов Mercedes W14 (2023) автора
-  `3dblender_1`, CC BY 4.0; физика — прежний `CharacterBody3D`. Атрибуция и
-  изменения: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Проверочная машина: очищенный кузов McLaren MP4/5 (1989–1990) автора
+  `dark_igorek`, CC BY 4.0; логотипы удалены, модель облегчена до ~127k
+  треугольников; физика — прежний `CharacterBody3D`. Атрибуция и изменения:
+  [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - Blender: **5.2.1 LTS**. Один метр равен одной игровой единице.
 - Локальный Git: ветка `final-delivery` от `main`; remote не настроен,
   публикация не выполнялась.
@@ -24,7 +25,8 @@ GPU-замер выполнены. Окружение принято как иг
   (59,992 FPS)**, p95 **17,464 мс**, 0 остановок >100 мс за 600 с. Это
   результат в пределах 60 Гц VSync, не запас выше 60 FPS.
   600-секундный отчёт снят до добавления солнца и пола парка; текущий
-  10-секундный smoke — те же 60 Гц без остановок >100 мс.
+  10-секундный smoke — те же 60 Гц без остановок >100 мс. Замеры выполнены
+  с кузовом W14; с McLaren новый performance smoke ещё не пересчитывался.
 - Динамика и ограничения: [vehicle.md](docs/references/vehicle.md).
 - Источники, оценки и права: [sources.md](docs/references/sources.md),
   [uncertainties.md](docs/references/uncertainties.md),
@@ -62,6 +64,30 @@ python3 tools/verify.py --all
 Экспортёр сохраняет резервную копию собственных прежних ассетов; чужой
 выходной файл без ownership-маркера не перезаписывается. Изменения геометрии
 должны согласовываться с данными в `data/` и реестром оценок.
+
+### Пересборка McLaren MP4/5
+
+Исходный `.blend` скачивается с Sketchfab и лежит локально в
+`assets/cars/mclaren-mp45-formula-1/` (папка исключена из Git). Сборка
+очищает ливрею, разделяет колёса, создаёт rig и облегчает игровой GLB:
+
+```sh
+"/Applications/Blender.app/Contents/MacOS/Blender" --background --factory-startup \
+  --python-exit-code 1 --python tools/blender/prepare_mclaren.py -- \
+  --source "assets/cars/mclaren-mp45-formula-1/source/McLaren MP4_5 (blend3_6).blend" \
+  --glb godot/assets/cars/mclaren_mp45.glb \
+  --blend blender/cars/mclaren_mp45_clean.blend \
+  --texture-size 1024 --decimate-ratio 0.35
+"/Applications/Godot.app/Contents/MacOS/Godot" --headless --path godot --import
+```
+
+Полный `.blend` сохраняется до decimate (328 961 треугольник), а GLB
+содержит игровые 127 175 треугольников. Проверка колёс и кокпита:
+
+```sh
+"/Applications/Godot.app/Contents/MacOS/Godot" --headless --path godot \
+  --script res://tests/check_mclaren.gd
+```
 
 ## Состав
 

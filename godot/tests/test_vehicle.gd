@@ -39,19 +39,19 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 		car.call("reset_to", spawn)
 		t.expect(car.call("get_reset_count") == resets_before + 1, "reset_to increments the actual reset counter")
 	var visual := car.get_node_or_null("Visual") as Node3D
-	t.expect(visual != null, "W14 visual is instanced")
+	t.expect(visual != null, "McLaren visual is instanced")
 	var driver_eye: Node3D = null
 	if visual != null:
 		for node_name in ["WheelFL", "WheelFR", "WheelRL", "WheelRR",
 				"WheelFLSpin", "WheelFRSpin", "WheelRLSpin", "WheelRRSpin", "DriverEye"]:
-			t.expect(visual.find_child(node_name, true, false) != null, "W14 node exists: " + node_name)
-		t.expect(visual.find_child("W14Visual", true, false) != null, "W14 visual contains the imported car")
+			t.expect(visual.find_child(node_name, true, false) != null, "McLaren node exists: " + node_name)
+		t.expect(visual.find_child("MP45Visual", true, false) != null, "McLaren visual contains the imported car")
 		driver_eye = visual.find_child("DriverEye", true, false) as Node3D
-	t.expect(car.has_method("get_driver_view"), "vehicle exposes the W14 driver view")
+	t.expect(car.has_method("get_driver_view"), "vehicle exposes the McLaren driver view")
 	if driver_eye != null and car.has_method("get_driver_view"):
 		var view: Transform3D = car.call("get_driver_view")
 		t.expect(view.origin.distance_to(driver_eye.global_position) < 0.01,
-			"driver view follows the W14 DriverEye")
+			"driver view follows the McLaren DriverEye")
 	var front_spin := car.find_child("WheelFLSpin", true, false) as Node3D
 	var rear_spin := car.find_child("WheelRLSpin", true, false) as Node3D
 	var spin_before := front_spin.rotation.x if front_spin != null else 0.0
