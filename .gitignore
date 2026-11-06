@@ -8,6 +8,9 @@ godot/.godot/
 # Per the design/source-licensing gate this is not part of the delivered project.
 .superpowers/
 
+# Raw downloaded W14 source: contains third-party logos, not shippable.
+assets/cars/mercedes-f1-w14-free/
+
 __pycache__/
 *.py[cod]
 *.blend1
