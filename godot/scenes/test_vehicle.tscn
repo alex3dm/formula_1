@@ -1,6 +1,7 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/test_vehicle.gd" id="1_vehicle"]
+[ext_resource type="PackedScene" path="res://assets/cars/mercedes_w14.glb" id="2_visual"]
 
 [sub_resource type="BoxShape3D" id="VehicleShape"]
 size = Vector3(2, 0.55, 4.6)
@@ -10,6 +11,8 @@ radius = 0.25
 
 [node name="TestVehicle" type="CharacterBody3D"]
 script = ExtResource("1_vehicle")
+
+[node name="Visual" parent="." instance=ExtResource("2_visual")]
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 position = Vector3(0, 0.425, 0)

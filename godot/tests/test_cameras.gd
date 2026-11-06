@@ -105,8 +105,14 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 			t.expect(camera.global_position.y > car.global_position.y + 20, "top camera has overview height")
 			t.expect(Vector2(camera.global_position.x, camera.global_position.z).distance_to(Vector2(car.global_position.x, car.global_position.z)) < 0.01, "top camera follows relocated car")
 		if mode == 2:
+			t.expect(car.has_method("get_driver_view"), "vehicle exposes driver view for cockpit")
+			if car.has_method("get_driver_view"):
+				var driver_view: Transform3D = car.call("get_driver_view")
+				t.expect(camera.global_position.distance_to(driver_view.origin) < 0.01,
+					"cockpit uses W14 DriverEye")
 			var local := car.global_transform.affine_inverse() * camera.global_position
-			t.expect(local.y > 0.9 and absf(local.x) < 0.1 and absf(local.z) < 1.0, "cockpit is at original driver's position")
+			t.expect(local.y > 0.5 and local.y < 1.0 and absf(local.x) < 0.1 and absf(local.z) < 1.0,
+				"cockpit sits in the W14 cockpit")
 			t.expect((-camera.global_basis.z).dot(-car.global_basis.z) > 0.99, "cockpit looks forward independently of control input")
 
 	# A high, actual physics wall behind the car must shorten the chase arm.
@@ -128,7 +134,7 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	await _ticks(tree, 5)
 	t.expect(tree.root.get_camera_3d().global_position.distance_to(car.global_position) > 5, "unblocked chase arm recovers without own-body collision")
 
-	# Ray-test the actual original visual model, not its simplified car collider.
+	# Ray-test the actual W14 visual model, not its simplified car collider.
 	rig.call("set_mode", 2)
 	for node in _walk(car.get_node("Visual")):
 		if not node is MeshInstance3D:
@@ -163,6 +169,8 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	var attribution := hud.get_node("Attribution") as RichTextLabel
 	t.expect("OpenStreetMap" in attribution.text and "ODbL" in attribution.text, "HUD retains mandatory OSM/ODbL attribution")
 	t.expect("openstreetmap.org/copyright" in attribution.text, "HUD attribution links to the required source page")
+	t.expect("3dblender_1" in attribution.text and "CC BY 4.0" in attribution.text, "HUD carries W14 CC BY attribution")
+	t.expect("sketchfab.com/3d-models/mercedes-f1-w14-free" in attribution.text, "HUD attribution links to the W14 source page")
 	t.expect(attribution.meta_clicked.get_connections().size() > 0, "HUD attribution link remains wired")
 	hud.queue_free()
 	await tree.process_frame

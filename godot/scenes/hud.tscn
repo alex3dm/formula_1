@@ -92,7 +92,7 @@ anchor_right = 1.0
 offset_left = -550.0
 offset_top = 14.0
 offset_right = -12.0
-offset_bottom = 92.0
+offset_bottom = 120.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("HeaderPanel")
 
@@ -100,22 +100,22 @@ theme_override_styles/panel = SubResource("HeaderPanel")
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -438.0
-offset_top = 22.0
+offset_top = 19.0
 offset_right = -18.0
-offset_bottom = 54.0
+offset_bottom = 82.0
 theme_override_colors/default_color = Color(0.90, 0.95, 1, 1)
 theme_override_font_sizes/normal_font_size = 17
 bbcode_enabled = true
-text = "[right][url=https://www.openstreetmap.org/copyright]© OpenStreetMap contributors · ODbL[/url][/right]"
+text = "[right][url=https://www.openstreetmap.org/copyright]© OpenStreetMap contributors · ODbL[/url]\n[url=https://sketchfab.com/3d-models/mercedes-f1-w14-free-26fda66f3e8a48d5a636056f8a64e299]W14: 3dblender_1 · CC BY 4.0[/url][/right]"
 scroll_active = false
 
 [node name="EstimateNotice" type="Label" parent="."]
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -518.0
-offset_top = 57.0
+offset_top = 87.0
 offset_right = -24.0
-offset_bottom = 84.0
+offset_bottom = 112.0
 theme_override_colors/font_color = Color(0.84, 0.91, 0.95, 1)
 theme_override_font_sizes/font_size = 16
 text = "Реконструкция по источникам · часть размеров оценена"

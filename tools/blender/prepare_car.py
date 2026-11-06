@@ -118,7 +118,8 @@ def _driver_eye(root, meshes):
     if steering:
         low, high = _bounds([steering])
         center = (low + high) * 0.5
-        position = Vector((0.0, center.y - 0.35, center.z + 0.22))
+        # Slightly left of the halo centre pillar so the forward view stays clear.
+        position = Vector((-0.06, center.y - 0.35, center.z + 0.22))
     else:
         position = Vector((0.0, 0.5, 0.8))
     eye = bpy.data.objects.new('DriverEye', None)

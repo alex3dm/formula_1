@@ -17,7 +17,10 @@ var _reverse_wait: float = 0.0
 var _reset_spawn := Transform3D.IDENTITY
 var _reset_count: int = 0
 var _visual: Node3D
-var _wheels: Array[Node3D] = []
+var _driver_eye: Node3D
+var _wheel_spins: Array[Node3D] = []
+var _front_wheels: Array[Node3D] = []
+var _wheel_radius_m: float = 0.31
 
 func _ready() -> void:
 	collision_layer = 2
@@ -28,7 +31,7 @@ func _ready() -> void:
 	safe_margin = 0.002
 	max_slides = 6
 	_ensure_inputs()
-	_build_original_model()
+	_bind_visual()
 
 func _ensure_inputs() -> void:
 	var defaults := {
@@ -52,6 +55,11 @@ func get_speed_kph() -> float:
 
 func get_reset_count() -> int:
 	return _reset_count
+
+func get_driver_view() -> Transform3D:
+	if is_instance_valid(_driver_eye):
+		return _driver_eye.global_transform
+	return global_transform * Transform3D(Basis(), Vector3(0, 0.72, -0.05))
 
 func reset_to(spawn: Transform3D) -> void:
 	_reset_count += 1
@@ -114,62 +122,44 @@ func _physics_process(delta: float) -> void:
 	# No hidden automatic restart: the park has a physical floor, and leaving
 	# it is handled by the explicit R reset. QA treats any reset as failure.
 
-func _material(color: Color, roughness: float, metallic: float = 0.0) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = roughness
-	material.metallic = metallic
-	return material
-
-func _box(part_name: String, position_: Vector3, size_: Vector3, material: Material) -> MeshInstance3D:
-	var instance := MeshInstance3D.new()
-	instance.name = part_name
-	var mesh := BoxMesh.new()
-	mesh.size = size_
-	instance.mesh = mesh
-	instance.material_override = material
-	instance.position = position_
-	_visual.add_child(instance)
-	return instance
-
-func _build_original_model() -> void:
+func _bind_visual() -> void:
 	_visual = get_node_or_null("Visual") as Node3D
-	if _visual != null:
+	_driver_eye = null
+	_wheel_spins.clear()
+	_front_wheels.clear()
+	if _visual == null:
+		push_warning("TestVehicle has no Visual node; driving physics remains active")
 		return
-	_visual = Node3D.new()
-	_visual.name = "Visual"
-	add_child(_visual)
-	var paint := _material(Color(0.92, 0.23, 0.035), 0.38, 0.45)
-	var dark := _material(Color(0.025, 0.03, 0.035), 0.65)
-	var rubber := _material(Color(0.018, 0.02, 0.022), 0.94)
-	var metal := _material(Color(0.55, 0.59, 0.63), 0.25, 0.85)
-	_box("Body", Vector3(0, 0.49, 0.25), Vector3(0.8, 0.38, 2.8), paint)
-	_box("Nose", Vector3(0, 0.38, -1.38), Vector3(0.32, 0.22, 1.2), paint)
-	_box("FrontWing", Vector3(0, 0.23, -2.15), Vector3(1.9, 0.09, 0.42), dark)
-	_box("RearWing", Vector3(0, 0.80, 1.86), Vector3(1.7, 0.10, 0.38), paint)
-	_box("RearWingSupport", Vector3(0, 0.60, 1.86), Vector3(0.12, 0.4, 0.15), dark)
-	_box("Seat", Vector3(0, 0.72, 0.55), Vector3(0.46, 0.12, 0.72), dark)
-	for sign_ in [-1.0, 1.0]:
-		var sign: float = sign_
-		_box("Sidepod", Vector3(sign * 0.55, 0.43, 0.55), Vector3(0.40, 0.33, 1.25), paint)
-		_box("CockpitRim", Vector3(sign * 0.30, 0.76, 0.35), Vector3(0.10, 0.12, 0.9), dark)
-		for front in [true, false]:
-			var wheel := Node3D.new()
-			wheel.name = ("Front" if front else "Rear") + ("LeftWheel" if sign < 0 else "RightWheel")
-			wheel.position = Vector3(sign * 0.9, 0.33, -1.38 if front else 1.35)
-			_visual.add_child(wheel)
-			_wheels.append(wheel)
-			for hub in [false, true]:
-				var mesh := CylinderMesh.new()
-				mesh.top_radius = 0.17 if hub else 0.33
-				mesh.bottom_radius = mesh.top_radius
-				mesh.height = 0.31 if hub else 0.28
-				mesh.radial_segments = 20
-				var instance := MeshInstance3D.new()
-				instance.mesh = mesh
-				instance.rotation.z = PI / 2.0
-				instance.material_override = metal if hub else rubber
-				wheel.add_child(instance)
+	_driver_eye = _visual_node("DriverEye")
+	for suffix in ["FL", "FR", "RL", "RR"]:
+		var pivot := _visual_node("Wheel" + suffix)
+		var spin := _visual_node("Wheel" + suffix + "Spin")
+		if pivot == null or spin == null:
+			push_warning("W14 wheel rig is incomplete: Wheel" + suffix)
+			continue
+		_wheel_spins.append(spin)
+		if suffix.begins_with("F"):
+			_front_wheels.append(pivot)
+	_wheel_radius_m = _measure_wheel_radius()
+
+func _visual_node(node_name: String) -> Node3D:
+	if _visual == null:
+		return null
+	if _visual.name == node_name:
+		return _visual
+	return _visual.find_child(node_name, true, false) as Node3D
+
+func _measure_wheel_radius() -> float:
+	for spin in _wheel_spins:
+		for child in spin.get_children():
+			var mesh_instance := child as MeshInstance3D
+			if mesh_instance == null or mesh_instance.mesh == null:
+				continue
+			var size := mesh_instance.get_aabb().size
+			var radius := maxf(size.y, size.z) * 0.5
+			if radius > 0.05:
+				return radius
+	return 0.31
 
 func _update_visual(step: float, steering_angle: float) -> void:
 	if _visual == null:
@@ -178,7 +168,7 @@ func _update_visual(step: float, steering_angle: float) -> void:
 		var normal := global_basis.inverse() * get_floor_normal()
 		_visual.rotation.x = lerp_angle(_visual.rotation.x, atan2(normal.z, normal.y), minf(1.0, step * 10.0))
 		_visual.rotation.z = lerp_angle(_visual.rotation.z, -atan2(normal.x, normal.y), minf(1.0, step * 10.0))
-	for wheel in _wheels:
-		wheel.rotation.x += _speed * step / 0.33
-		if str(wheel.name).begins_with("Front"):
-			wheel.rotation.y = -steering_angle
+	for spin in _wheel_spins:
+		spin.rotation.x += _speed * step / _wheel_radius_m
+	for pivot in _front_wheels:
+		pivot.rotation.y = -steering_angle

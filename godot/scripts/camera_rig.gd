@@ -71,7 +71,7 @@ func _update_direct_cameras() -> void:
 	# A forward up-vector avoids the singularity of looking straight down with Y-up.
 	_cameras[Mode.TOP].look_at(position, forward)
 	var cockpit := _cameras[Mode.COCKPIT]
-	cockpit.global_position = _vehicle.global_transform * Vector3(0, 1.08, -0.15)
+	cockpit.global_position = _vehicle.get_driver_view().origin
 	cockpit.look_at(cockpit.global_position + forward - Vector3.UP * 0.045, Vector3.UP)
 
 func _update_cameras(delta: float, test_obstruction: bool) -> void:

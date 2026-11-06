@@ -38,18 +38,47 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 		var resets_before: int = car.call("get_reset_count")
 		car.call("reset_to", spawn)
 		t.expect(car.call("get_reset_count") == resets_before + 1, "reset_to increments the actual reset counter")
+	var visual := car.get_node_or_null("Visual") as Node3D
+	t.expect(visual != null, "W14 visual is instanced")
+	var driver_eye: Node3D = null
+	if visual != null:
+		for node_name in ["WheelFL", "WheelFR", "WheelRL", "WheelRR",
+				"WheelFLSpin", "WheelFRSpin", "WheelRLSpin", "WheelRRSpin", "DriverEye"]:
+			t.expect(visual.find_child(node_name, true, false) != null, "W14 node exists: " + node_name)
+		t.expect(visual.find_child("W14Visual", true, false) != null, "W14 visual contains the imported car")
+		driver_eye = visual.find_child("DriverEye", true, false) as Node3D
+	t.expect(car.has_method("get_driver_view"), "vehicle exposes the W14 driver view")
+	if driver_eye != null and car.has_method("get_driver_view"):
+		var view: Transform3D = car.call("get_driver_view")
+		t.expect(view.origin.distance_to(driver_eye.global_position) < 0.01,
+			"driver view follows the W14 DriverEye")
+	var front_spin := car.find_child("WheelFLSpin", true, false) as Node3D
+	var rear_spin := car.find_child("WheelRLSpin", true, false) as Node3D
+	var spin_before := front_spin.rotation.x if front_spin != null else 0.0
+	var rear_spin_before := rear_spin.rotation.x if rear_spin != null else 0.0
 	car.call("set_controls", 1.0, 0.0)
 	await _ticks(tree, 60)
 	t.expect(float(car.call("get_speed_kph")) > 20.0, "accelerates during 60 real physics ticks")
 	t.expect(car.is_on_floor(), "keeps real road contact after acceleration")
 	t.expect(car.global_position.z < -2.0, "local minus-Z is forward")
+	if front_spin != null:
+		t.expect(absf(front_spin.rotation.x - spin_before) > 0.01, "front wheels roll while driving")
+	if rear_spin != null:
+		t.expect(absf(rear_spin.rotation.x - rear_spin_before) > 0.01, "rear wheels roll while driving")
 
-	# Steering alone must not turn a stationary body in place.
+	# Steering alone must not turn a stationary body in place, but front wheels must pivot.
+	var front_pivot := car.find_child("WheelFL", true, false) as Node3D
+	var rear_pivot := car.find_child("WheelRL", true, false) as Node3D
+	var steer_before := front_pivot.rotation.y if front_pivot != null else 0.0
 	car.call("reset_to", spawn)
 	car.call("set_controls", 0.0, 1.0)
 	await _ticks(tree, 60)
 	t.expect(car.global_basis.is_equal_approx(spawn.basis), "stationary steering preserves heading")
 	t.expect(absf(car.global_position.x) < 0.01 and absf(car.global_position.z) < 0.01, "stationary steering does not translate")
+	if front_pivot != null:
+		t.expect(absf(front_pivot.rotation.y - steer_before) > 0.01, "front wheels steer while stationary")
+	if rear_pivot != null:
+		t.expect(is_zero_approx(rear_pivot.rotation.y), "rear wheels never steer")
 
 	# Reset must clear the *internal* control/smoothing state, not just velocity.
 	car.call("set_controls", 1.0, 0.7)
