@@ -8,6 +8,9 @@ GPU-замер выполнены. Окружение принято как иг
 
 - Исходная модель: `blender/sochi_2021.blend`.
 - Новый Godot-проект: `godot/project.godot`, Godot **4.7.2**, renderer Mobile.
+- Проверочная машина: очищенный кузов Mercedes W14 (2023) автора
+  `3dblender_1`, CC BY 4.0; физика — прежний `CharacterBody3D`. Атрибуция и
+  изменения: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - Blender: **5.2.1 LTS**. Один метр равен одной игровой единице.
 - Локальный Git: ветка `final-delivery` от `main`; remote не настроен,
   публикация не выполнялась.
