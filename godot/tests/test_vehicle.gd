@@ -9,6 +9,29 @@ func _ticks(tree: SceneTree, count: int) -> void:
 func _pose(position: Vector3, forward: Vector3 = Vector3.FORWARD) -> Transform3D:
 	return Transform3D(Basis.looking_at(forward.normalized(), Vector3.UP), position)
 
+func _rim_normal(mesh_node: MeshInstance3D, center: Vector3) -> Vector3:
+	var arrays := mesh_node.mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var world: Array[Vector3] = []
+	for v in verts:
+		world.append(mesh_node.global_transform * v)
+	var p0 := world[0]
+	for p in world:
+		if p.distance_to(center) > p0.distance_to(center):
+			p0 = p
+	var p1 := world[0]
+	for p in world:
+		if p.distance_to(p0) > p1.distance_to(p0):
+			p1 = p
+	var p2 := world[0]
+	var best := 0.0
+	for p in world:
+		var area := (p1 - p0).cross(p - p0).length()
+		if area > best:
+			best = area
+			p2 = p
+	return (p1 - p0).cross(p2 - p0).normalized()
+
 func run(tree: SceneTree, t: RefCounted) -> void:
 	var scene_exists := FileAccess.file_exists("res://scenes/test_vehicle.tscn")
 	var script_exists := FileAccess.file_exists("res://scripts/test_vehicle.gd")
@@ -70,10 +93,14 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	var front_pivot := car.find_child("WheelFL", true, false) as Node3D
 	var rear_pivot := car.find_child("WheelRL", true, false) as Node3D
 	var steering_wheel := car.find_child("SteeringWheelSpin", true, false) as Node3D
+	var steering_wheel_mesh := car.find_child("steering wheel", true, false) as MeshInstance3D
 	t.expect(steering_wheel != null, "steering wheel pivot exists")
-	var steering_wheel_before := steering_wheel.rotation.z if steering_wheel != null else 0.0
+	var steering_wheel_before := steering_wheel.quaternion if steering_wheel != null else Quaternion.IDENTITY
+	var steering_normal_before := Vector3.ZERO
 	var steer_before := front_pivot.rotation.y if front_pivot != null else 0.0
 	car.call("reset_to", spawn)
+	if steering_wheel_mesh != null and steering_wheel != null:
+		steering_normal_before = _rim_normal(steering_wheel_mesh, steering_wheel.global_position)
 	car.call("set_controls", 0.0, 1.0)
 	await _ticks(tree, 60)
 	t.expect(car.global_basis.is_equal_approx(spawn.basis), "stationary steering preserves heading")
@@ -83,15 +110,19 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	if rear_pivot != null:
 		t.expect(is_zero_approx(rear_pivot.rotation.y), "rear wheels never steer")
 	if steering_wheel != null:
-		t.expect(absf(steering_wheel.rotation.z - steering_wheel_before) > 0.01,
+		t.expect(not steering_wheel.quaternion.is_equal_approx(steering_wheel_before),
 			"cockpit steering wheel turns with steering input")
+	if steering_wheel_mesh != null and steering_wheel != null:
+		var steering_normal_after := _rim_normal(steering_wheel_mesh, steering_wheel.global_position)
+		t.expect(steering_normal_before.dot(steering_normal_after) > 0.99,
+			"cockpit steering wheel turns in its own plane")
 
 	# Reset must clear the *internal* control/smoothing state, not just velocity.
 	car.call("set_controls", 1.0, 0.7)
 	await _ticks(tree, 90)
 	car.call("reset_to", spawn)
 	if steering_wheel != null:
-		t.expect(is_zero_approx(steering_wheel.rotation.z), "reset centers the steering wheel")
+		t.expect(steering_wheel.quaternion.is_equal_approx(Quaternion.IDENTITY), "reset centers the steering wheel")
 	t.expect(car.global_transform.is_equal_approx(spawn) and car.velocity.is_zero_approx(), "moving reset pose and velocity")
 	await _ticks(tree, 40)
 	t.expect(float(car.call("get_speed_kph")) < 0.05, "reset leaves no held throttle/internal speed")

@@ -19,6 +19,7 @@ var _reset_count: int = 0
 var _visual: Node3D
 var _driver_eye: Node3D
 var _steering_wheel: Node3D
+var _steering_wheel_axis := Vector3(0.0, 0.0, 1.0)
 var _wheel_spins: Array[Node3D] = []
 var _front_wheels: Array[Node3D] = []
 var _wheel_radius_m: float = 0.31
@@ -75,7 +76,7 @@ func reset_to(spawn: Transform3D) -> void:
 	if is_instance_valid(_visual):
 		_visual.rotation = Vector3.ZERO
 	if is_instance_valid(_steering_wheel):
-		_steering_wheel.rotation = Vector3.ZERO
+		_steering_wheel.basis = Basis.IDENTITY
 	reset_physics_interpolation()
 
 func _physics_process(delta: float) -> void:
@@ -135,6 +136,7 @@ func _bind_visual() -> void:
 		return
 	_driver_eye = _visual_node("DriverEye")
 	_steering_wheel = _visual_node("SteeringWheelSpin")
+	_steering_wheel_axis = _measure_steering_axis(_steering_wheel)
 	for suffix in ["FL", "FR", "RL", "RR"]:
 		var pivot := _visual_node("Wheel" + suffix)
 		var spin := _visual_node("Wheel" + suffix + "Spin")
@@ -152,6 +154,48 @@ func _visual_node(node_name: String) -> Node3D:
 	if _visual.name == node_name:
 		return _visual
 	return _visual.find_child(node_name, true, false) as Node3D
+
+func _measure_steering_axis(spin: Node3D) -> Vector3:
+	if spin == null:
+		return Vector3(0.0, 0.0, 1.0)
+	for child in spin.get_children():
+		var mesh_instance := child as MeshInstance3D
+		if mesh_instance == null or mesh_instance.mesh == null:
+			continue
+		var arrays := mesh_instance.mesh.surface_get_arrays(0)
+		if arrays.is_empty():
+			continue
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		if verts.size() < 3:
+			continue
+		var world: Array[Vector3] = []
+		for v in verts:
+			world.append(mesh_instance.global_transform * v)
+		var center := spin.global_position
+		var p0 := world[0]
+		for p in world:
+			if p.distance_to(center) > p0.distance_to(center):
+				p0 = p
+		var p1 := world[0]
+		for p in world:
+			if p.distance_to(p0) > p1.distance_to(p0):
+				p1 = p
+		var p2 := world[0]
+		var best := 0.0
+		for p in world:
+			var area := (p1 - p0).cross(p - p0).length()
+			if area > best:
+				best = area
+				p2 = p
+		var axis := (p1 - p0).cross(p2 - p0).normalized()
+		if not axis.is_finite() or axis.is_zero_approx():
+			continue
+		axis = (spin.global_basis.inverse() * axis).normalized()
+		if axis.z < 0.0:
+			axis = -axis
+		return axis
+	return Vector3(0.0, 0.0, 1.0)
+
 
 func _measure_wheel_radius() -> float:
 	for spin in _wheel_spins:
@@ -177,4 +221,4 @@ func _update_visual(step: float, steering_angle: float) -> void:
 	for pivot in _front_wheels:
 		pivot.rotation.y = -steering_angle
 	if is_instance_valid(_steering_wheel):
-		_steering_wheel.rotation.z = -steering_angle * 4.0
+		_steering_wheel.basis = Basis(_steering_wheel_axis, -steering_angle * 4.0)

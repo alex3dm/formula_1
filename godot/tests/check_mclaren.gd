@@ -70,15 +70,15 @@ func _run() -> void:
 
 	var steer_before := front_pivot.rotation.y
 	car.call("reset_to", Transform3D(Basis(), Vector3(0, 0.35, 0)))
-	var steering_wheel_before := steering_wheel.rotation.z if steering_wheel != null else 0.0
-	check(steering_wheel != null and is_zero_approx(steering_wheel_before),
+	var steering_wheel_before := steering_wheel.quaternion if steering_wheel != null else Quaternion.IDENTITY
+	check(steering_wheel != null and steering_wheel_before.is_equal_approx(Quaternion.IDENTITY),
 		"reset centers the steering wheel")
 	car.call("set_controls", 0.0, 1.0)
 	await _ticks(60)
 	check(absf(front_pivot.rotation.y - steer_before) > 0.01, "front wheels steer")
 	check(is_zero_approx(rear_pivot.rotation.y), "rear wheels do not steer")
 	if steering_wheel != null:
-		check(absf(steering_wheel.rotation.z - steering_wheel_before) > 0.01,
+		check(not steering_wheel.quaternion.is_equal_approx(steering_wheel_before),
 			"cockpit steering wheel turns")
 	check(absf(car.global_position.x) < 0.01 and absf(car.global_position.z) < 0.01,
 		"stationary steering does not translate the car")

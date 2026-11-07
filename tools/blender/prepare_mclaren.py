@@ -352,13 +352,16 @@ def _steering_pivot(root, meshes):
     pivot = bpy.data.objects.new('SteeringWheel', None)
     bpy.context.scene.collection.objects.link(pivot)
     pivot.parent = root
-    rotation = axis.to_track_quat('Z', 'Y').to_matrix().to_4x4()
-    pivot.matrix_world = Matrix.Translation(center) @ rotation
+    pivot.matrix_world = Matrix.Translation(center)
     spin = bpy.data.objects.new('SteeringWheelSpin', None)
     bpy.context.scene.collection.objects.link(spin)
     spin.parent = pivot
     spin.matrix_world = pivot.matrix_world
     _parent_keep_world(steering, spin)
+    # Bake the mesh transform so Godot and Blender agree on the local frame.
+    # The runtime derives the column axis from the rim and rotates this node.
+    _select_only(steering)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     return {'center': [round(value, 4) for value in center],
             'axis': [round(value, 4) for value in axis]}
 
