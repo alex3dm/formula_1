@@ -18,6 +18,7 @@ var _reset_spawn := Transform3D.IDENTITY
 var _reset_count: int = 0
 var _visual: Node3D
 var _driver_eye: Node3D
+var _steering_wheel: Node3D
 var _wheel_spins: Array[Node3D] = []
 var _front_wheels: Array[Node3D] = []
 var _wheel_radius_m: float = 0.31
@@ -73,6 +74,8 @@ func reset_to(spawn: Transform3D) -> void:
 	_reverse_wait = 0.0
 	if is_instance_valid(_visual):
 		_visual.rotation = Vector3.ZERO
+	if is_instance_valid(_steering_wheel):
+		_steering_wheel.rotation = Vector3.ZERO
 	reset_physics_interpolation()
 
 func _physics_process(delta: float) -> void:
@@ -131,6 +134,7 @@ func _bind_visual() -> void:
 		push_warning("TestVehicle has no Visual node; driving physics remains active")
 		return
 	_driver_eye = _visual_node("DriverEye")
+	_steering_wheel = _visual_node("SteeringWheelSpin")
 	for suffix in ["FL", "FR", "RL", "RR"]:
 		var pivot := _visual_node("Wheel" + suffix)
 		var spin := _visual_node("Wheel" + suffix + "Spin")
@@ -172,3 +176,5 @@ func _update_visual(step: float, steering_angle: float) -> void:
 		spin.rotation.x += _speed * step / _wheel_radius_m
 	for pivot in _front_wheels:
 		pivot.rotation.y = -steering_angle
+	if is_instance_valid(_steering_wheel):
+		_steering_wheel.rotation.z = -steering_angle * 4.0

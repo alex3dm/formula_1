@@ -37,13 +37,15 @@ func _run() -> void:
 	car.call("reset_to", Transform3D(Basis(), Vector3(0, 0.35, 0)))
 
 	for node_name in ["WheelFL", "WheelFR", "WheelRL", "WheelRR",
-			"WheelFLSpin", "WheelFRSpin", "WheelRLSpin", "WheelRRSpin", "DriverEye"]:
+			"WheelFLSpin", "WheelFRSpin", "WheelRLSpin", "WheelRRSpin",
+			"SteeringWheel", "SteeringWheelSpin", "DriverEye"]:
 		check(car.find_child(node_name, true, false) != null, "node exists: " + node_name)
 
 	var front_pivot := car.find_child("WheelFL", true, false) as Node3D
 	var front_spin := car.find_child("WheelFLSpin", true, false) as Node3D
 	var rear_pivot := car.find_child("WheelRL", true, false) as Node3D
 	var rear_spin := car.find_child("WheelRLSpin", true, false) as Node3D
+	var steering_wheel := car.find_child("SteeringWheelSpin", true, false) as Node3D
 	var driver_eye := car.find_child("DriverEye", true, false) as Node3D
 	check(front_pivot != null and front_spin != null, "front wheel rig exists")
 	check(rear_pivot != null and rear_spin != null, "rear wheel rig exists")
@@ -68,10 +70,16 @@ func _run() -> void:
 
 	var steer_before := front_pivot.rotation.y
 	car.call("reset_to", Transform3D(Basis(), Vector3(0, 0.35, 0)))
+	var steering_wheel_before := steering_wheel.rotation.z if steering_wheel != null else 0.0
+	check(steering_wheel != null and is_zero_approx(steering_wheel_before),
+		"reset centers the steering wheel")
 	car.call("set_controls", 0.0, 1.0)
 	await _ticks(60)
 	check(absf(front_pivot.rotation.y - steer_before) > 0.01, "front wheels steer")
 	check(is_zero_approx(rear_pivot.rotation.y), "rear wheels do not steer")
+	if steering_wheel != null:
+		check(absf(steering_wheel.rotation.z - steering_wheel_before) > 0.01,
+			"cockpit steering wheel turns")
 	check(absf(car.global_position.x) < 0.01 and absf(car.global_position.z) < 0.01,
 		"stationary steering does not translate the car")
 

@@ -69,6 +69,9 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	# Steering alone must not turn a stationary body in place, but front wheels must pivot.
 	var front_pivot := car.find_child("WheelFL", true, false) as Node3D
 	var rear_pivot := car.find_child("WheelRL", true, false) as Node3D
+	var steering_wheel := car.find_child("SteeringWheelSpin", true, false) as Node3D
+	t.expect(steering_wheel != null, "steering wheel pivot exists")
+	var steering_wheel_before := steering_wheel.rotation.z if steering_wheel != null else 0.0
 	var steer_before := front_pivot.rotation.y if front_pivot != null else 0.0
 	car.call("reset_to", spawn)
 	car.call("set_controls", 0.0, 1.0)
@@ -79,11 +82,16 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 		t.expect(absf(front_pivot.rotation.y - steer_before) > 0.01, "front wheels steer while stationary")
 	if rear_pivot != null:
 		t.expect(is_zero_approx(rear_pivot.rotation.y), "rear wheels never steer")
+	if steering_wheel != null:
+		t.expect(absf(steering_wheel.rotation.z - steering_wheel_before) > 0.01,
+			"cockpit steering wheel turns with steering input")
 
 	# Reset must clear the *internal* control/smoothing state, not just velocity.
 	car.call("set_controls", 1.0, 0.7)
 	await _ticks(tree, 90)
 	car.call("reset_to", spawn)
+	if steering_wheel != null:
+		t.expect(is_zero_approx(steering_wheel.rotation.z), "reset centers the steering wheel")
 	t.expect(car.global_transform.is_equal_approx(spawn) and car.velocity.is_zero_approx(), "moving reset pose and velocity")
 	await _ticks(tree, 40)
 	t.expect(float(car.call("get_speed_kph")) < 0.05, "reset leaves no held throttle/internal speed")

@@ -309,6 +309,37 @@ def _decimate(meshes, ratio):
         bpy.ops.object.modifier_apply(modifier=modifier.name)
 
 
+def _steering_axis(obj):
+    """Best-fit normal of the steering-wheel disc, i.e. the column axis."""
+    vertices = np.array([obj.matrix_world @ vertex.co for vertex in obj.data.vertices],
+                        dtype=np.float64)
+    centered = vertices - vertices.mean(axis=0)
+    covariance = centered.T @ centered
+    values, vectors = np.linalg.eigh(covariance)
+    return Vector(vectors[:, 0]).normalized()
+
+
+def _steering_pivot(root, meshes):
+    steering = next((obj for obj in meshes if obj.name == 'steering wheel'), None)
+    if steering is None:
+        return None
+    low, high = _bounds([steering])
+    center = (low + high) * 0.5
+    axis = _steering_axis(steering)
+    pivot = bpy.data.objects.new('SteeringWheel', None)
+    bpy.context.scene.collection.objects.link(pivot)
+    pivot.parent = root
+    rotation = axis.to_track_quat('Z', 'Y').to_matrix().to_4x4()
+    pivot.matrix_world = Matrix.Translation(center) @ rotation
+    spin = bpy.data.objects.new('SteeringWheelSpin', None)
+    bpy.context.scene.collection.objects.link(spin)
+    spin.parent = pivot
+    spin.matrix_world = pivot.matrix_world
+    _parent_keep_world(steering, spin)
+    return {'center': [round(value, 4) for value in center],
+            'axis': [round(value, 4) for value in axis]}
+
+
 def _driver_eye(root, meshes):
     steering = next((obj for obj in meshes if obj.name == 'steering wheel'), None)
     if steering:
@@ -357,6 +388,7 @@ def prepare_mclaren(source: Path, output_glb: Path, output_blend: Path,
         if obj.type == 'MESH' and obj not in wheels.values():
             _parent_keep_world(obj, root)
     _driver_eye(root, meshes)
+    steering = _steering_pivot(root, meshes)
 
     cleaned_livery = _clean_livery()
     _limit_textures(texture_size)
@@ -378,7 +410,8 @@ def prepare_mclaren(source: Path, output_glb: Path, output_blend: Path,
                                   blend_high.z - blend_low.z],
                 dimensions=[high.x - low.x, high.y - low.y, high.z - low.z],
                 min_z=low.z, wheel_centers=centers, cleaned_livery=cleaned_livery,
-                decimate_ratio=decimate_ratio, triangles_before=triangles_before,
+                steering_wheel=steering, decimate_ratio=decimate_ratio,
+                triangles_before=triangles_before,
                 triangles_after=triangles_after)
 
 

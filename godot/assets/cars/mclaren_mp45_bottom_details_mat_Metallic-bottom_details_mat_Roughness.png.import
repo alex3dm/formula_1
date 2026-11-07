@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://m1hry87j557r"
-path="res://.godot/imported/mclaren_mp45_bottom_details_mat_Metallic-bottom_details_mat_Roughness.png-b3ec9df91dcedeea020bd16d10cdd93b.ctex"
+path.s3tc="res://.godot/imported/mclaren_mp45_bottom_details_mat_Metallic-bottom_details_mat_Roughness.png-b3ec9df91dcedeea020bd16d10cdd93b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "724f05e608baf9158908fe80893d1bf1"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cars/mclaren_mp45_bottom_details_mat_Metallic-bottom_details_mat_Roughness.png"
-dest_files=["res://.godot/imported/mclaren_mp45_bottom_details_mat_Metallic-bottom_details_mat_Roughness.png-b3ec9df91dcedeea020bd16d10cdd93b.ctex"]
+dest_files=["res://.godot/imported/mclaren_mp45_bottom_details_mat_Metallic-bottom_details_mat_Roughness.png-b3ec9df91dcedeea020bd16d10cdd93b.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
