@@ -4,6 +4,14 @@ extends Node3D
 # about 16 degrees above the horizon (kept low enough to sit inside the
 # default chase frame). Fixed dry-day scene, no time of day.
 const SUN_DIRECTION := Vector3(-0.816, 0.276, 0.507)
+const TRACK_RETURN_MARGIN_M := 10.0
+const TRACK_RETURN_OFFSET_M := 0.2
+const TRACK_SEARCH_WINDOW := 96
+
+var track_return_enabled := true
+var _car: CharacterBody3D
+var _track_samples: Array[Dictionary] = []
+var _last_track_index := 0
 
 func _ready() -> void:
 	var loader := get_node("TrackRoot") as Node3D
@@ -14,16 +22,19 @@ func _ready() -> void:
 	var forward_: Array = manifest["spawn_forward"]
 	var position := Vector3(position_[0], position_[1], position_[2]) + Vector3.UP * 0.2
 	var forward := Vector3(forward_[0], forward_[1], forward_[2]).normalized()
+	_car = get_node("TestVehicle") as CharacterBody3D
+	_build_track_samples(manifest)
 	_setup_offtrack_ground(manifest)
-	get_node("TestVehicle").call("reset_to", Transform3D(Basis.looking_at(forward, Vector3.UP), position))
+	_car.call("reset_to", Transform3D(Basis.looking_at(forward, Vector3.UP), position))
 	_setup_daylight()
-	get_node("CameraRig").call("bind", get_node("TestVehicle"))
+	get_node("CameraRig").call("bind", _car)
+	_last_track_index = _nearest_track_index(_car.global_position, true)
 
 func _setup_offtrack_ground(manifest: Dictionary) -> void:
 	# The imported ParkGround is a visual surface only. Give the whole park
-	# block a real floor at the same -0.18 m level so leaving the racing
-	# surface cannot drop the car into the void. It is game-side, so a later
-	# GLB re-export cannot remove it.
+	# block a real floor at the racing-surface level: leaving the road must not
+	# lower the car by 0.18 m. It is game-side, so a later GLB re-export cannot
+	# remove it.
 	var samples: Array = manifest.get("route_samples", [])
 	if samples.is_empty() or get_node_or_null("OffTrackGround") != null:
 		return
@@ -47,8 +58,72 @@ func _setup_offtrack_ground(manifest: Dictionary) -> void:
 	var collision := CollisionShape3D.new()
 	collision.shape = shape
 	body.add_child(collision)
-	body.position = Vector3((min_x + max_x) * 0.5, -0.68, (min_z + max_z) * 0.5)
+	body.position = Vector3((min_x + max_x) * 0.5, -0.5, (min_z + max_z) * 0.5)
 	add_child(body)
+
+
+func _build_track_samples(manifest: Dictionary) -> void:
+	_track_samples.clear()
+	for point in manifest.get("route_samples", []):
+		var position: Array = point["position"]
+		var forward: Array = point["forward"]
+		var left: Array = point["left"]
+		_track_samples.append({
+			"position": Vector3(position[0], position[1], position[2]),
+			"forward": Vector3(forward[0], forward[1], forward[2]).normalized(),
+			"left": Vector3(left[0], left[1], left[2]).normalized(),
+			"left_width": float(point["left_width_m"]),
+			"right_width": float(point["right_width_m"]),
+		})
+
+
+func _nearest_track_index(position: Vector3, full_scan: bool) -> int:
+	var count := _track_samples.size()
+	if count == 0:
+		return -1
+	var best_index := _last_track_index
+	var best_distance := INF
+	var first := 0
+	var last := count - 1
+	if not full_scan:
+		first = -TRACK_SEARCH_WINDOW
+		last = TRACK_SEARCH_WINDOW
+	for offset in range(first, last + 1):
+		var index := posmod(_last_track_index + offset, count)
+		var sample: Dictionary = _track_samples[index]
+		var delta: Vector3 = position - (sample["position"] as Vector3)
+		var distance := delta.x * delta.x + delta.z * delta.z
+		if distance < best_distance:
+			best_distance = distance
+			best_index = index
+	if not full_scan:
+		var low := posmod(_last_track_index - TRACK_SEARCH_WINDOW, count)
+		var high := posmod(_last_track_index + TRACK_SEARCH_WINDOW, count)
+		if best_index == low or best_index == high or best_distance > 8.0 * 8.0:
+			return _nearest_track_index(position, true)
+	return best_index
+
+
+func _physics_process(_delta: float) -> void:
+	if not track_return_enabled or _car == null or _track_samples.is_empty():
+		return
+	var index := _nearest_track_index(_car.global_position, false)
+	if index < 0:
+		return
+	var sample: Dictionary = _track_samples[index]
+	var delta: Vector3 = _car.global_position - (sample["position"] as Vector3)
+	var lateral := delta.dot(sample["left"] as Vector3)
+	var outside := maxf(lateral - float(sample["left_width"]),
+		-lateral - float(sample["right_width"]))
+	if outside > TRACK_RETURN_MARGIN_M:
+		_return_to_track(sample, index)
+
+
+func _return_to_track(sample: Dictionary, index: int) -> void:
+	var forward: Vector3 = sample["forward"]
+	var position: Vector3 = (sample["position"] as Vector3) + Vector3.UP * TRACK_RETURN_OFFSET_M
+	_car.call("rescue_to", Transform3D(Basis.looking_at(forward, Vector3.UP), position))
+	_last_track_index = index
 
 func _process(_delta: float) -> void:
 	var hud := get_node_or_null("HudLayer/Hud")

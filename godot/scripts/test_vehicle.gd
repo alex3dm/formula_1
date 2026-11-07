@@ -16,6 +16,7 @@ var _smoothed_steering: float = 0.0
 var _reverse_wait: float = 0.0
 var _reset_spawn := Transform3D.IDENTITY
 var _reset_count: int = 0
+var _rescue_count: int = 0
 var _visual: Node3D
 var _driver_eye: Node3D
 var _steering_wheel: Node3D
@@ -58,6 +59,9 @@ func get_speed_kph() -> float:
 func get_reset_count() -> int:
 	return _reset_count
 
+func get_rescue_count() -> int:
+	return _rescue_count
+
 func get_driver_view() -> Transform3D:
 	if is_instance_valid(_driver_eye):
 		return _driver_eye.global_transform
@@ -78,6 +82,23 @@ func reset_to(spawn: Transform3D) -> void:
 	if is_instance_valid(_steering_wheel):
 		_steering_wheel.basis = Basis.IDENTITY
 	reset_physics_interpolation()
+
+func rescue_to(spawn: Transform3D) -> void:
+	# Track recovery is not a manual reset: keep the R spawn and reset counter.
+	_rescue_count += 1
+	global_transform = spawn
+	velocity = Vector3.ZERO
+	_speed = 0.0
+	_throttle = 0.0
+	_steering = 0.0
+	_smoothed_steering = 0.0
+	_reverse_wait = 0.0
+	if is_instance_valid(_visual):
+		_visual.rotation = Vector3.ZERO
+	if is_instance_valid(_steering_wheel):
+		_steering_wheel.basis = Basis.IDENTITY
+	reset_physics_interpolation()
+
 
 func _physics_process(delta: float) -> void:
 	if not is_finite(delta) or delta <= 0.0:

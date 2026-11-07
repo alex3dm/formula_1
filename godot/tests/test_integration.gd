@@ -139,7 +139,19 @@ func test_pit_entry_and_merge_are_a_real_physical_transition(tree: SceneTree, ca
 	t.expect(float(result.get("distance_m", 0.0)) > 1350.0, "pit transition covers approach, pit and merge distance")
 	print("QA PIT TRANSITION: ", JSON.stringify(result))
 
-func test_offtrack_drive_does_not_fall_or_restart(tree: SceneTree, t: RefCounted) -> void:
+func _nearest_route_sample(manifest: Dictionary, position: Vector3) -> Dictionary:
+	var best: Dictionary = manifest["route_samples"][0]
+	var best_distance := INF
+	for point in manifest["route_samples"]:
+		var p := Helpers.vector(point["position"])
+		var distance := Vector2(position.x - p.x, position.z - p.z).length_squared()
+		if distance < best_distance:
+			best_distance = distance
+			best = point
+	return best
+
+
+func test_offtrack_returns_to_nearest_track_point(tree: SceneTree, t: RefCounted) -> void:
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate() as Node3D
 	tree.root.add_child(main)
 	await tree.physics_frame
@@ -150,39 +162,48 @@ func test_offtrack_drive_does_not_fall_or_restart(tree: SceneTree, t: RefCounted
 	for point in manifest["route_samples"]:
 		if absf(float(point["s_m"]) - 600.0) < absf(float(sample["s_m"]) - 600.0):
 			sample = point
-	var spawn := Transform3D(Basis.looking_at(Helpers.vector(sample["forward"])), Helpers.vector(sample["position"]) + Vector3.UP * 0.2)
+	var spawn := Transform3D(Basis.looking_at(Helpers.vector(sample["forward"])),
+		Helpers.vector(sample["position"]) + Vector3.UP * 0.2)
 	car.call("reset_to", spawn)
 	for i in range(40):
 		await tree.physics_frame
 	var resets_before: int = car.call("get_reset_count")
+	var rescues_before: int = car.call("get_rescue_count")
 	car.call("set_controls", 0.6, 1.0)
 	var minimum_y: float = spawn.origin.y
-	for i in range(360):
+	var rescued_at := -1
+	for i in range(1200):
 		await tree.physics_frame
 		minimum_y = minf(minimum_y, car.global_position.y)
-	t.expect(car.call("get_reset_count") == resets_before, "off-track drive never auto-restarts")
-	t.expect(minimum_y > -1.0, "off-track car never falls through the park surface")
-	t.expect(car.is_on_floor(), "off-track car rests on a real physical surface")
-	t.expect(car.global_position.distance_to(spawn.origin) > 5.0, "off-track test really left the racing line")
-	var floor_hit: Dictionary = car.get_world_3d().direct_space_state.intersect_ray(
-		PhysicsRayQueryParameters3D.create(car.global_position + Vector3.UP * 0.5,
-			car.global_position - Vector3.UP, 1, [car.get_rid()]))
-	var floor_collider: Object = floor_hit.get("collider") if not floor_hit.is_empty() else null
-	t.expect(floor_collider != null and str(floor_collider.get_meta("surface", "")) == "offtrack_ground",
-		"off-track car landed on the park floor, not on the road")
-	t.expect(car.global_position.y < -0.1, "off-track car is below the racing surface")
-	var resets_at_fall: int = car.call("get_reset_count")
-	car.global_position = Vector3(spawn.origin.x, -25.0, spawn.origin.z)
-	car.velocity = Vector3.ZERO
+		if car.call("get_rescue_count") > rescues_before:
+			rescued_at = i
+			car.call("set_controls", 0.0, 0.0)
+			break
+	t.expect(rescued_at >= 0, "off-track car is returned to the track")
+	t.expect(minimum_y > -0.05, "off-track car is not lowered below the racing surface")
+	t.expect(car.call("get_reset_count") == resets_before, "track return is not a manual reset")
+	t.expect(car.call("get_rescue_count") == rescues_before + 1, "one track return per exit")
 	await tree.physics_frame
 	await tree.physics_frame
-	t.expect(car.call("get_reset_count") == resets_at_fall,
-		"a deep fall does not silently auto-restart the run")
+	t.expect(float(car.call("get_speed_kph")) < 0.1, "track return stops the car")
+	t.expect(car.is_on_floor(), "returned car rests on the track")
+	var nearest: Dictionary = _nearest_route_sample(manifest, car.global_position)
+	var nearest_position := Helpers.vector(nearest["position"])
+	var delta := car.global_position - nearest_position
+	t.expect(Vector2(delta.x, delta.z).length() < 1.0,
+		"returned car is placed at the nearest track point")
+	var lateral := delta.dot(Helpers.vector(nearest["left"]))
+	t.expect(lateral >= -float(nearest["right_width_m"]) - 0.5
+		and lateral <= float(nearest["left_width_m"]) + 0.5,
+		"returned car is inside the track width")
 	main.queue_free()
 	await tree.process_frame
 
 func test_three_continuous_main_scene_laps_without_reset(tree: SceneTree, t: RefCounted) -> void:
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate() as Node3D
+	# This QA autopilot is a route-following regression, not player input; the
+	# gameplay rescue must not turn an autopilot corridor miss into a teleport.
+	main.set("track_return_enabled", false)
 	tree.root.add_child(main)
 	var car := main.get_node("TestVehicle") as CharacterBody3D
 	car.set("read_player_input", false)
@@ -325,5 +346,5 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	await test_banked_sections_drive_from_small_lateral_offsets(tree, car, manifest, driver, t)
 	loader.queue_free()
 	await tree.process_frame
-	await test_offtrack_drive_does_not_fall_or_restart(tree, t)
+	await test_offtrack_returns_to_nearest_track_point(tree, t)
 	await test_three_continuous_main_scene_laps_without_reset(tree, t)
