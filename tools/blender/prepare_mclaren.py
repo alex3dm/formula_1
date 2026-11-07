@@ -319,13 +319,36 @@ def _steering_axis(obj):
     return Vector(vectors[:, 0]).normalized()
 
 
+def _steering_center(obj, axis):
+    """Center of the outer rim, not the bbox centre shifted by the display."""
+    vertices = np.array([obj.matrix_world @ vertex.co for vertex in obj.data.vertices],
+                        dtype=np.float64)
+    if abs(axis[2]) > 0.9:
+        u = np.cross(axis, [0.0, 1.0, 0.0])
+    else:
+        u = np.cross(axis, [0.0, 0.0, 1.0])
+    u = u / np.linalg.norm(u)
+    v = np.cross(axis, u)
+    v = v / np.linalg.norm(v)
+    center = vertices.mean(axis=0)
+    for _ in range(6):
+        delta = vertices - center
+        radial = np.sqrt((delta @ u) ** 2 + (delta @ v) ** 2)
+        selected = radial > 0.075
+        updated = vertices[selected].mean(axis=0)
+        if np.linalg.norm(updated - center) < 1e-5:
+            center = updated
+            break
+        center = updated
+    return Vector(center)
+
+
 def _steering_pivot(root, meshes):
     steering = next((obj for obj in meshes if obj.name == 'steering wheel'), None)
     if steering is None:
         return None
-    low, high = _bounds([steering])
-    center = (low + high) * 0.5
     axis = _steering_axis(steering)
+    center = _steering_center(steering, np.array(axis, dtype=np.float64))
     pivot = bpy.data.objects.new('SteeringWheel', None)
     bpy.context.scene.collection.objects.link(pivot)
     pivot.parent = root
