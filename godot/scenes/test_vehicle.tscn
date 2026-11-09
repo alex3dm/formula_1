@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" path="res://assets/cars/mclaren_mp45.glb" id="2_visual"]
 
 [sub_resource type="BoxShape3D" id="VehicleShape"]
-size = Vector3(2, 0.55, 4.6)
+size = Vector3(2.3, 0.7, 4.65)
 
 [sub_resource type="SphereShape3D" id="TyreContact"]
 radius = 0.25
@@ -15,7 +15,7 @@ script = ExtResource("1_vehicle")
 [node name="Visual" parent="." instance=ExtResource("2_visual")]
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
-position = Vector3(0, 0.425, 0)
+position = Vector3(0, 0.5, 0)
 shape = SubResource("VehicleShape")
 
 [node name="FrontLeftContact" type="CollisionShape3D" parent="."]

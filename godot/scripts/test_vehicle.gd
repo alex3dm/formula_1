@@ -117,7 +117,10 @@ func _physics_process(delta: float) -> void:
 		else:
 			_speed = move_toward(_speed, maximum_forward_speed, acceleration * _throttle * step)
 	elif _throttle < 0.0:
-		if _speed > 0.05:
+		# A wall can keep injecting a small forward creep below the HUD's
+		# 1 km/h resolution. Only a real forward speed should reset reverse
+		# intent, otherwise a pinned car can never engage reverse.
+		if _speed > 0.5:
 			_speed = move_toward(_speed, 0.0, brake_deceleration * -_throttle * step)
 			_reverse_wait = 0.0
 		else:

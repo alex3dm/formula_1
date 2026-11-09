@@ -70,6 +70,21 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 			t.expect(visual.find_child(node_name, true, false) != null, "McLaren node exists: " + node_name)
 		t.expect(visual.find_child("MP45Visual", true, false) != null, "McLaren visual contains the imported car")
 		driver_eye = visual.find_child("DriverEye", true, false) as Node3D
+		var collider := car.get_node("CollisionShape3D").shape as BoxShape3D
+		var max_x := -INF
+		var max_z := -INF
+		for node in visual.find_children("*", "MeshInstance3D", true, false):
+			var mesh_instance := node as MeshInstance3D
+			var arrays := mesh_instance.mesh.surface_get_arrays(0)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			for vertex in verts:
+				var local := car.to_local(mesh_instance.global_transform * vertex)
+				max_x = maxf(max_x, absf(local.x))
+				max_z = maxf(max_z, absf(local.z))
+		t.expect(collider != null and max_x <= collider.size.x * 0.5 + 0.01,
+			"visual width fits inside the collision box")
+		t.expect(collider != null and max_z <= collider.size.z * 0.5 + 0.01,
+			"visual length fits inside the collision box")
 	t.expect(car.has_method("get_driver_view"), "vehicle exposes the McLaren driver view")
 	if driver_eye != null and car.has_method("get_driver_view"):
 		var view: Transform3D = car.call("get_driver_view")
@@ -162,6 +177,11 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	t.expect(peak_speed > 120.0, "wall test genuinely reaches high speed")
 	t.expect(minimum_z > -180.0, "high-speed/frame-spike motion never tunnels through wall")
 	t.expect(car.global_position.is_finite() and car.velocity.is_finite(), "frame spike leaves finite vehicle state")
+	var wall_stop_z := car.global_position.z
+	car.call("set_controls", -1.0, 0.0)
+	await _ticks(tree, 90)
+	t.expect(car.global_position.z > wall_stop_z + 1.0,
+		"car reverses away from a frontal wall")
 	wall.queue_free()
 	await tree.process_frame
 
