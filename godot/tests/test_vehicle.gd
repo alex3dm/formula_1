@@ -61,6 +61,28 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 		var resets_before: int = car.call("get_reset_count")
 		car.call("reset_to", spawn)
 		t.expect(car.call("get_reset_count") == resets_before + 1, "reset_to increments the actual reset counter")
+	# The collider must still fit through a 2.3 m walled corridor.
+	var corridor: Array[StaticBody3D] = []
+	for side in [-1.65, 1.65]:
+		var corridor_wall := StaticBody3D.new()
+		corridor_wall.position = Vector3(side, 3.0, 0.0)
+		var corridor_shape := BoxShape3D.new()
+		corridor_shape.size = Vector3(1.0, 6.0, 40.0)
+		var corridor_collision := CollisionShape3D.new()
+		corridor_collision.shape = corridor_shape
+		corridor_wall.add_child(corridor_collision)
+		fixture.add_child(corridor_wall)
+		corridor.append(corridor_wall)
+	car.call("reset_to", spawn)
+	car.call("set_controls", 1.0, 0.0)
+	await _ticks(tree, 120)
+	t.expect(car.global_position.z < -5.0,
+		"2.3 m walled corridor remains drivable")
+	car.call("set_controls", 0.0, 0.0)
+	for corridor_wall in corridor:
+		corridor_wall.queue_free()
+	await tree.process_frame
+	car.call("reset_to", spawn)
 	var visual := car.get_node_or_null("Visual") as Node3D
 	t.expect(visual != null, "McLaren visual is instanced")
 	var driver_eye: Node3D = null
