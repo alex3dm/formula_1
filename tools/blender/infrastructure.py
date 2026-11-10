@@ -136,7 +136,8 @@ def _wall_box(a,b,width,height):
     side=Vector((-direction.y,direction.x,0)).normalized()*width/2
     up=Vector((0,0,height))
     vertices=[tuple(v) for v in (a-side,a+side,b+side,b-side,a-side+up,a+side+up,b+side+up,b-side+up)]
-    faces=[(0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)]
+    # Godot's one-sided trimesh must stop a car entering the box, not exiting it.
+    faces=[(0,1,2,3),(4,7,6,5),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)]
     return vertices,faces
 
 

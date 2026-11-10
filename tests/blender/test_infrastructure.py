@@ -103,6 +103,20 @@ class InfrastructureTests(unittest.TestCase):
                     intersections.append((x,y))
         self.assertEqual(intersections,[])
 
+    def test_barrier_box_faces_point_out_of_solid(self):
+        # Inward faces become one-way traps in Godot's single-sided trimesh.
+        for end in ((2, 0, 0), (0, 2, 0), (1, 2, 0.3)):
+            vertices, faces = self.module._wall_box(Vector((0, 0, 0)), Vector(end), 0.5, 1.1)
+            points = [Vector(v) for v in vertices]
+            center = sum(points, Vector()) / len(points)
+            for index, face in enumerate(faces):
+                with self.subTest(end=end, face=index):
+                    a, b, c = [points[i] for i in face[:3]]
+                    normal = (b - a).cross(c - a)
+                    face_center = sum((points[i] for i in face), Vector()) / len(face)
+                    self.assertGreater(normal.dot(face_center - center), 0.0,
+                                       'all six faces must collide from outside, not trap a car inside')
+
     def test_tight_pit_bend_preserves_outer_edge_between_rows(self):
         self.track.pit = RoadPath(False, [station(
             (10*math.cos(i*math.pi/200), 10*math.sin(i*math.pi/200), 0)) for i in range(101)])

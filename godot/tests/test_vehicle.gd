@@ -309,5 +309,6 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	key = key.duplicate()
 	key.pressed = false
 	Input.parse_input_event(key)
+	await (load("res://tests/test_guardrail.gd") as Script).new().run(tree, t, main)
 	main.queue_free()
 	await tree.process_frame
