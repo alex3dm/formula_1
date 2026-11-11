@@ -61,6 +61,12 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 		var resets_before: int = car.call("get_reset_count")
 		car.call("reset_to", spawn)
 		t.expect(car.call("get_reset_count") == resets_before + 1, "reset_to increments the actual reset counter")
+	t.expect(car.has_method("prepare_rolling_start"), "vehicle supports initial rolling state")
+	if car.has_method("prepare_rolling_start"):
+		car.call("prepare_rolling_start", spawn, 120.0 / 3.6)
+		t.expect(is_equal_approx(float(car.call("get_speed_kph")),120.0), "initial rolling speed is exact")
+		t.expect(is_equal_approx(car.velocity.dot(-car.global_basis.z),120.0/3.6), "rolling internal and physical speeds agree")
+		car.call("reset_to",spawn)
 	# The collider must still fit through a 2.3 m walled corridor.
 	var corridor: Array[StaticBody3D] = []
 	for side in [-1.65, 1.65]:

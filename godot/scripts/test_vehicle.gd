@@ -99,6 +99,13 @@ func rescue_to(spawn: Transform3D) -> void:
 		_steering_wheel.basis = Basis.IDENTITY
 	reset_physics_interpolation()
 
+func prepare_rolling_start(spawn: Transform3D, speed_mps: float) -> void:
+	# Initial placement only, before timed observation. Normal driving still
+	# goes through the same acceleration, drag and move_and_slide physics.
+	reset_to(spawn)
+	_speed = clampf(speed_mps,0.0,maximum_forward_speed) if is_finite(speed_mps) else 0.0
+	velocity = -global_basis.z * _speed
+
 
 func _physics_process(delta: float) -> void:
 	if not is_finite(delta) or delta <= 0.0:
