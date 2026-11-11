@@ -120,3 +120,72 @@ theme_override_colors/font_color = Color(0.84, 0.91, 0.95, 1)
 theme_override_font_sizes/font_size = 16
 text = "Реконструкция по источникам · часть размеров оценена"
 horizontal_alignment = 2
+
+[node name="RacePanel" type="Panel" parent="."]
+visible = false
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -280.0
+offset_top = 18.0
+offset_right = 280.0
+offset_bottom = 196.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("HeaderPanel")
+
+[node name="LapLabel" type="Label" parent="RacePanel"]
+offset_left = 16.0
+offset_top = 10.0
+offset_right = 544.0
+offset_bottom = 46.0
+theme_override_colors/font_color = Color(0.35, 0.9, 0.75, 1)
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+
+[node name="TimerLabel" type="Label" parent="RacePanel"]
+offset_left = 12.0
+offset_top = 44.0
+offset_right = 548.0
+offset_bottom = 127.0
+theme_override_font_sizes/font_size = 64
+horizontal_alignment = 1
+
+[node name="DriverLabel" type="Label" parent="RacePanel"]
+offset_left = 16.0
+offset_top = 132.0
+offset_right = 544.0
+offset_bottom = 168.0
+theme_override_font_sizes/font_size = 23
+horizontal_alignment = 1
+
+[node name="RaceStats" type="Panel" parent="."]
+visible = false
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -430.0
+offset_top = 146.0
+offset_right = -18.0
+offset_bottom = 375.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("HeaderPanel")
+
+[node name="RecordLabel" type="Label" parent="RaceStats"]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 400.0
+offset_bottom = 48.0
+theme_override_font_sizes/font_size = 22
+
+[node name="BestLabel" type="Label" parent="RaceStats"]
+offset_left = 16.0
+offset_top = 52.0
+offset_right = 400.0
+offset_bottom = 88.0
+theme_override_colors/font_color = Color(0.35, 0.9, 0.75, 1)
+theme_override_font_sizes/font_size = 22
+
+[node name="LapsLabel" type="Label" parent="RaceStats"]
+offset_left = 16.0
+offset_top = 101.0
+offset_right = 400.0
+offset_bottom = 215.0
+theme_override_font_sizes/font_size = 24

@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/race_app.gd" id="1_app"]
+[ext_resource type="PackedScene" path="res://scenes/race_menu.tscn" id="2_menu"]
+
+[node name="RaceApp" type="CanvasLayer"]
+layer = 20
+script = ExtResource("1_app")
+
+[node name="RuntimeHost" type="Node" parent="."]
+
+[node name="Menu" parent="." instance=ExtResource("2_menu")]
