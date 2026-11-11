@@ -1,0 +1,67 @@
+extends RefCounted
+
+const Fixtures = preload("res://tests/fixtures/race_fixtures.gd")
+var records: Script
+
+func run(_tree: SceneTree, t: RefCounted) -> void:
+	records = load("res://scripts/race_records.gd") as Script
+	t.expect(records != null and records.can_instantiate(), "race records implementation exists")
+	if records == null or not records.can_instantiate():
+		return
+	for raw in ["", "   ", "А".repeat(25), "Иван\nПетров", "Иван\tПетров"]:
+		t.expect(not records.normalize_name(raw).ok, "invalid driver name rejected")
+	t.expect(records.normalize_name("А".repeat(24)).ok, "24 Unicode characters accepted")
+	t.expect(records.normalize_name("  Иван   Петров  ").name == "Иван Петров", "spaces normalized")
+	var doc := Fixtures.document_with_history()
+	t.expect(not records.add_profile(doc, " иВАН ", "other", "2026-11-11T12:00:00Z").ok, "case duplicate rejected")
+	var created: Dictionary = records.add_profile(doc, "Новый", "new", "2026-11-11T12:00:00Z")
+	t.expect(created.ok and created.document.last_profile_id == "new", "creation selects new stable ID")
+	t.expect(doc.profiles.size() == 2, "copy-on-write leaves original unchanged")
+	var next := Fixtures.next_run()
+	var summary: Dictionary = records.summarize(doc, next)
+	t.expect(summary.best_ms == 131764 and summary.best_lap_number == 3, "minimum lap is result")
+	t.expect(summary.delta_previous_ms == -1844 and summary.delta_record_ms == -476, "independent comparison baselines")
+	t.expect(summary.is_record, "strictly faster is record")
+	var tie := Fixtures.run_record("tie", "ivan", 3, [132240,132240,132240])
+	var tied: Dictionary = records.summarize(doc, tie)
+	t.expect(tied.best_lap_number == 1 and not tied.is_record, "equal laps choose earliest; equality not record")
+	var first := Fixtures.run_record("first", "new", 1, [1000,1200,1100])
+	var first_summary: Dictionary = records.summarize(created.document, first)
+	t.expect(first_summary.is_record and first_summary.previous_best_ms == null and first_summary.delta_record_ms == null, "first run has no fictitious baseline")
+	var saved: Dictionary = records.add_run(doc, next)
+	t.expect(saved.ok, "complete run accepted")
+	var retry: Dictionary = records.add_run(saved.document, next)
+	t.expect(retry.ok and retry.document.runs.size() == 4, "retry same ID idempotent")
+	t.expect(records.history(saved.document, "marina", "sochi-2021", 1).size() == 1, "other driver isolated")
+	var slow := Fixtures.run_record("slow", "ivan", 4, [150000,151000,152000])
+	t.expect(records.add_run(saved.document, slow).ok, "slower complete run also stored")
+	var collision := next.duplicate(true)
+	collision.driver_id = "marina"
+	t.expect(not records.add_run(saved.document, collision).ok, "same ID cannot change owner")
+	for laps in [[1,2], [0,1,2], [-1,2,3], [1.5,2,3], ["1",2,3], [NAN,2,3]]:
+		var bad := next.duplicate(true)
+		bad.lap_times_ms = laps
+		t.expect(not records.add_run(doc, bad).ok, "invalid times rejected")
+	var unknown := next.duplicate(true)
+	unknown.driver_id = "missing"
+	t.expect(not records.add_run(doc, unknown).ok, "owner must exist")
+	var round_trip: Dictionary = records.validate_document(JSON.parse_string(JSON.stringify(doc)))
+	t.expect(round_trip.ok and round_trip.document.runs[0].lap_times_ms[1] == 132240, "integer JSON floats canonicalized")
+	for field in ["schema", "profile_id", "owner", "sequence", "fraction"]:
+		var bad := doc.duplicate(true)
+		match field:
+			"schema": bad.schema_version = 2
+			"profile_id": bad.profiles[1].id = "ivan"
+			"owner": bad.runs[0].driver_id = "missing"
+			"sequence": bad.runs[1].profile_run_number = 1
+			"fraction": bad.runs[0].lap_times_ms[1] = 132240.5
+		t.expect(not records.validate_document(bad).ok, "invalid document rejected: " + field)
+	var future_rules := doc.duplicate(true)
+	future_rules.runs[0].ruleset_version = 2
+	t.expect(records.list_profiles(future_rules, "sochi-2021", 1)[0].best_ms == 133608, "rulesets do not mix records")
+	var reordered := doc.duplicate(true)
+	reordered.runs[0].finished_at_utc = "2027-01-01T00:00:00Z"
+	t.expect(records.history(reordered, "ivan", "sochi-2021", 1)[0].id == "i2", "run sequence beats system clock")
+	var rows: Array = records.list_profiles(doc, "sochi-2021", 1)
+	rows[0].name = "changed copy"
+	t.expect(doc.profiles[0].name == "Иван", "returned rows cannot mutate stored profile")
