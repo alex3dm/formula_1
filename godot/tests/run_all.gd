@@ -1,7 +1,7 @@
 extends SceneTree
 
 const Helpers = preload("res://tests/test_helpers.gd")
-const SUITES := {"import": "res://tests/test_import.gd", "vehicle": "res://tests/test_vehicle.gd", "cameras": "res://tests/test_cameras.gd", "integration": "res://tests/test_integration.gd", "race_records": "res://tests/test_race_records.gd"}
+const SUITES := {"import": "res://tests/test_import.gd", "vehicle": "res://tests/test_vehicle.gd", "cameras": "res://tests/test_cameras.gd", "integration": "res://tests/test_integration.gd", "race_records": "res://tests/test_race_records.gd", "race_store": "res://tests/test_race_store.gd"}
 
 func _initialize() -> void:
 	call_deferred("_run")
