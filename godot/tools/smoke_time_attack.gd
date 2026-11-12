@@ -5,6 +5,7 @@ const IO = preload("res://scripts/race_file_io.gd")
 const Records = preload("res://scripts/race_records.gd")
 const AppScene = preload("res://scenes/race_app.tscn")
 const AppTests = preload("res://tests/test_race_app.gd")
+const Events = preload("res://tests/fixtures/tv_events.gd")
 
 class FailResultIO extends IO:
 	var primary := ""
@@ -81,7 +82,10 @@ func _run() -> void:
 	root.add_child(_app)
 	await process_frame
 	if automated:
-		await _automated()
+		if OS.get_cmdline_user_args().has("--tv-preview"):
+			await _automated_tv()
+		else:
+			await _automated()
 
 func _capture(label: String) -> void:
 	DirAccess.make_dir_recursive_absolute(_capture_dir)
@@ -185,5 +189,141 @@ func _automated() -> void:
 	await process_frame
 	await _capture("14-real-reload-profiles")
 	print("SMOKE: graphical capture complete; lap 2/3 and final data are labelled headless-result replays, not a manual full-race claim")
+	_app.free()
+	quit(0)
+
+func _tv_press(control: Control) -> bool:
+	await process_frame
+	await process_frame
+	if control == null or not await Events.navigate(self,control):
+		print("SMOKE: TV control is not reachable by D-pad: ",control)
+		quit(1)
+		return false
+	await Events.tap_key(self,KEY_ENTER)
+	return true
+
+func _tv_menu(path: String) -> bool:
+	return await _tv_press(_app.get_node_or_null("Menu/"+path) as Control)
+
+func _tv_key(text: String) -> bool:
+	for button in _app.get_node("Menu/NameKeyboard").find_children("*","Button",true,false):
+		if button.text == text:
+			return await _tv_press(button)
+	print("SMOKE: TV keyboard key is missing: ",text)
+	quit(1)
+	return false
+
+func _automated_tv() -> void:
+	await _capture("tv01-empty-profiles")
+	if not await _tv_menu("ProfilePage/CreateButton"):
+		return
+	if not await _tv_key("Готово"):
+		return
+	await _capture("tv02-empty-name-validation")
+	for key in ["Ё","а / А","ж","7"]:
+		if not await _tv_key(key):
+			return
+	await _capture("tv03-remote-name-keyboard")
+	if not await _tv_key("Готово"):
+		return
+	await _capture("tv04-saved-profile")
+	if not await _tv_menu("ProfilePage/HistoryButton"):
+		return
+	await _capture("tv05-empty-history")
+	await Events.tap_key(self,KEY_ESCAPE)
+	if not await _tv_menu("ProfilePage/CreditsButton"):
+		return
+	await _capture("tv06-offline-credits")
+	await Events.tap_key(self,KEY_ESCAPE)
+	if not await _tv_menu("ProfilePage/StartButton"):
+		return
+	var runtime: Node = _app.get_runtime()
+	if runtime == null:
+		print("SMOKE: TV input did not start the real runtime")
+		quit(1)
+		return
+	await _capture("tv07-real-start")
+	for tick in range(300):
+		await physics_frame
+		if runtime.snapshot().phase == "running":
+			break
+	if runtime.snapshot().phase != "running":
+		print("SMOKE: TV rolling start did not finish")
+		quit(1)
+		return
+	await Events.tap_key(self,KEY_ESCAPE)
+	await _capture("tv08-real-pause")
+	if not await _tv_menu("PausePage/RescueButton"):
+		return
+	await _capture("tv09-real-recovery")
+	for camera in range(3):
+		await Events.tap_key(self,KEY_ENTER)
+		await _capture("tv10-real-camera-"+str(camera+1))
+	_app.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	await _capture("tv11-simulated-background-pause")
+	_app.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	if _app.get_state().screen != "pause":
+		print("SMOKE: foreground resumed the race without confirmation")
+		quit(1)
+		return
+	await Events.tap_key(self,KEY_ESCAPE)
+	_app.set_paused(true)
+	_app.get_node("Menu").hide()
+	var report_path := _arg("--source-report")
+	if report_path.is_empty():
+		report_path = ProjectSettings.globalize_path("res://").get_base_dir().path_join(".verification/android-tv/tv-race-flow.json")
+	var checked := canonical_report(JSON.parse_string(FileAccess.get_file_as_string(report_path)))
+	if not checked.ok:
+		print("SMOKE: successful physical TV-flow report is required for labelled replay")
+		quit(1)
+		return
+	var report: Dictionary = checked.report
+	var source_run: Dictionary = report.save.runs[-1]
+	var source_driver := {}
+	for profile in report.save.profiles:
+		if profile.id == source_run.driver_id:
+			source_driver = profile
+	# These are recorded headless physical times, not GPU-driven full laps.
+	for snapshot in report.snapshots:
+		if snapshot.phase == "running" and snapshot.lap_number in [2,3]:
+			runtime.get_node("World/HudLayer/Hud").set_race_state(snapshot,str(source_driver.name),null)
+			await _capture("tv12-recorded-hud-lap-"+str(snapshot.lap_number))
+	_app.free()
+	await process_frame
+	_app = AppScene.instantiate()
+	_app.configure(Store.new(_save_path,_io),func() -> Node: return AppTests.StubRuntime.new())
+	_app.configure_platform(true,false)
+	root.add_child(_app)
+	if not await _tv_menu("ProfilePage/StartButton"):
+		return
+	_io.armed = true
+	var times: Array[int] = []
+	times.assign(source_run.lap_times_ms)
+	# Replay only the finish input; app/store/error/remote navigation remain real.
+	_app.get_runtime().finish_for_test(times)
+	await _capture("tv13-replayed-save-error")
+	await Events.tap_key(self,KEY_ESCAPE)
+	await _capture("tv14-unsaved-result-confirmation")
+	await Events.tap_key(self,KEY_ESCAPE)
+	if not await _tv_menu("ResultPage/RetrySaveButton"):
+		return
+	await _capture("tv15-replayed-save-retry")
+	if not await _tv_menu("ResultPage/HistoryButton"):
+		return
+	await _capture("tv16-history-of-replayed-result")
+	await Events.tap_key(self,KEY_ESCAPE)
+	if not await _tv_menu("ResultPage/ProfilesButton"):
+		return
+	_app.free()
+	await process_frame
+	_app = AppScene.instantiate()
+	_app.configure(Store.new(_save_path))
+	root.add_child(_app)
+	await _capture("tv17-real-reload-profiles")
+	var output := FileAccess.open(_capture_dir.path_join("tv-preview-report.json"),FileAccess.WRITE)
+	if output != null:
+		output.store_string(JSON.stringify({"environment":"desktop Compatibility GPU, not Android","remote_ui_events":true,"source_report":report_path,"finish_data_replayed":true,"lap_times_ms":times,"save_path":_save_path},"  "))
+		output.close()
+	print("SMOKE: graphical capture complete (TV remote events; labelled headless finish replay; not Android/device performance)")
 	_app.free()
 	quit(0)

@@ -2,13 +2,47 @@ class_name Hud
 extends Control
 
 const RaceView = preload("res://scripts/race_menu.gd")
+const Platform = preload("res://scripts/race_platform.gd")
+const TV_CONTROLS := "↑ — газ   ↓ — тормоз / реверс   ←/→ — поворот   OK — камера   Назад — пауза\nВернуть на трассу — в паузе"
 
 @onready var _speed: Label = $SpeedLabel
 @onready var _mode: Label = $ModeLabel
 @onready var _normal_controls: String = $ControlsLabel.text
+var _tv_mode := Platform.is_tv()
+var _tv_applied := false
+var _desktop_rects: Dictionary = {}
 
 func _ready() -> void:
-	$Attribution.meta_clicked.connect(func(meta: Variant): OS.shell_open(str(meta)))
+	$Attribution.meta_clicked.connect(func(meta: Variant) -> void:
+		if not _tv_mode:
+			OS.shell_open(str(meta)))
+	for node_name in ["HeaderPanel","Title","StatusPanel","SpeedLabel","ModeLabel","ControlsLabel","AttributionPanel","Attribution","EstimateNotice","RacePanel","RaceStats"]:
+		var control := get_node(node_name) as Control
+		_desktop_rects[node_name] = Rect2(control.offset_left,control.offset_top,control.offset_right-control.offset_left,control.offset_bottom-control.offset_top)
+	set_tv_mode(_tv_mode)
+
+func _offsets(control: Control, rect: Rect2) -> void:
+	control.offset_left = rect.position.x
+	control.offset_top = rect.position.y
+	control.offset_right = rect.end.x
+	control.offset_bottom = rect.end.y
+
+func set_tv_mode(enabled: bool) -> void:
+	if _tv_applied and enabled == _tv_mode:
+		return
+	_tv_applied = true
+	_tv_mode = enabled
+	$ControlsLabel.text = TV_CONTROLS if enabled else _normal_controls
+	$ControlsLabel.add_theme_font_size_override("font_size",22 if enabled else 19)
+	$Title.text = "Race: Time Attack" if enabled else "СОЧИ АВТОДРОМ · 2021"
+	var rects := {"HeaderPanel":Rect2(96,54,520,60),"Title":Rect2(112,64,488,44),
+		"StatusPanel":Rect2(96,-270,304,125),"SpeedLabel":Rect2(116,-263,272,67),
+		"ModeLabel":Rect2(118,-192,266,36),"ControlsLabel":Rect2(96,-132,size.x-192,78),
+		"AttributionPanel":Rect2(-600,54,504,130),"Attribution":Rect2(-584,64,472,66),
+		"EstimateNotice":Rect2(-584,140,472,26),"RacePanel":Rect2(-280,54,560,178),
+		"RaceStats":Rect2(-508,214,412,229)} if enabled else _desktop_rects
+	for node_name in rects:
+		_offsets(get_node(node_name),rects[node_name])
 
 func set_status(speed_kph: float, camera_label: String) -> void:
 	_speed.text = "%d км/ч" % roundi(maxf(0.0, speed_kph))
@@ -18,7 +52,7 @@ func set_race_state(state: Dictionary, driver_name: String, record_ms: Variant) 
 	$RacePanel.show()
 	$RaceStats.show()
 	$RacePanel/DriverLabel.text = driver_name
-	$ControlsLabel.text = _normal_controls.replace("R — на старт","R — на трассу") + "   Esc — пауза"
+	$ControlsLabel.text = TV_CONTROLS if _tv_mode else _normal_controls.replace("R — на старт","R — на трассу") + "   Esc — пауза"
 	if state.phase == "roll_in":
 		$RacePanel/LapLabel.text = "Старт с хода · 120 км/ч"
 		$RacePanel/TimerLabel.text = str(clampi(int(state.get("countdown",3)),1,3))
@@ -35,4 +69,4 @@ func set_race_state(state: Dictionary, driver_name: String, record_ms: Variant) 
 func clear_race_state() -> void:
 	$RacePanel.hide()
 	$RaceStats.hide()
-	$ControlsLabel.text = _normal_controls
+	$ControlsLabel.text = TV_CONTROLS if _tv_mode else _normal_controls

@@ -29,6 +29,10 @@ func test_tv_focus_defaults_and_graph(tree: SceneTree, t: RefCounted, menu: Cont
 	menu.show_profiles(_profiles(),"p0")
 	await _frames(tree)
 	t.expect(tree.root.gui_get_focus_owner() == menu.get_node("ProfilePage/StartButton"),"selected initial TV menu focuses start")
+	var start := menu.get_node("ProfilePage/StartButton") as Button
+	var foreground := start.get_theme_color("font_focus_color").srgb_to_linear().get_luminance()
+	var background := (start.get_theme_stylebox("normal") as StyleBoxFlat).bg_color.srgb_to_linear().get_luminance()
+	t.expect((maxf(foreground,background)+0.05)/(minf(foreground,background)+0.05) >= 4.5,"focused primary action retains readable label contrast")
 	await Events.tap_key(tree,KEY_UP)
 	t.expect(tree.root.gui_get_focus_owner() == menu.get_node("ProfilePage/CreateButton"),"up reaches create")
 	for expected in ["StartButton","HistoryButton","CreditsButton","QuitButton"]:
@@ -138,6 +142,7 @@ func test_safe_confirmation_and_offline_credits(tree: SceneTree, t: RefCounted, 
 	await _frames(tree)
 	var dialog: ConfirmationDialog = menu.get_node("ConfirmDialog")
 	t.expect(dialog.get_cancel_button().has_focus(),"safe stay is confirmation default")
+	t.expect(tree.root.gui_get_focus_owner() == null,"confirmation removes misleading background focus")
 	for button in [dialog.get_cancel_button(),dialog.get_ok_button()]:
 		t.expect(button.size.y >= 60 and button.get_theme_font_size("font_size") >= 26,"TV confirmation actions are couch-readable: "+str(button.size)+" font="+str(button.get_theme_font_size("font_size"))+" min="+str(button.custom_minimum_size))
 	dialog.hide()

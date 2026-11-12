@@ -57,7 +57,7 @@ class VerificationTests(unittest.TestCase):
             with self.subTest(missing=missing):
                 self.assertTrue(verify.check_test_result('godot',0,text,'',required_suites=required))
 
-    def test_graphical_smoke_requires_explicit_save_path(self):
+    def _assert_smoke_requires_explicit_save_path(self, mode):
         godot=os.environ.get('GODOT') or shutil.which('godot')
         if not godot and Path('/Applications/Godot.app/Contents/MacOS/Godot').is_file():
             godot='/Applications/Godot.app/Contents/MacOS/Godot'
@@ -66,9 +66,17 @@ class VerificationTests(unittest.TestCase):
         root=Path(__file__).resolve().parents[1]
         for args in ([],['--save-path','relative-player-save.json']):
             with self.subTest(args=args):
-                result=subprocess.run([godot,'--headless','--path','godot','--script','res://tools/smoke_time_attack.gd','--',*args],cwd=root,capture_output=True,text=True,timeout=15)
+                result=subprocess.run([godot,'--headless','--path','godot','--script','res://tools/smoke_time_attack.gd','--',*mode,*args],cwd=root,capture_output=True,text=True,timeout=15)
                 self.assertNotEqual(result.returncode,0)
                 self.assertIn('SMOKE: --save-path must be an absolute path',result.stdout+result.stderr)
+                self.assertEqual(require_module('tools.verify').check_process(0,result.stdout,result.stderr),[],
+                                 'intentional argument rejection must not hide cold-start script errors')
+
+    def test_graphical_smoke_requires_explicit_save_path(self):
+        self._assert_smoke_requires_explicit_save_path([])
+
+    def test_tv_smoke_requires_isolated_save(self):
+        self._assert_smoke_requires_explicit_save_path(['--tv-preview'])
 
     def test_process_timeout_preserves_partial_diagnostics(self):
         run=getattr(require_module('tools.verify'),'run_logged_process',None)

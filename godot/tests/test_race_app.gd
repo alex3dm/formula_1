@@ -10,6 +10,9 @@ class StubRuntime extends Node:
 	var driver_id := ""
 	var phase := "idle"
 	var laps: Array = []
+	var resume_phase := "running"
+	var rescue_count := 0
+	var rescue_while_paused := 0
 	func start(driver_id: String) -> Dictionary:
 		self.driver_id = driver_id
 		phase = "running"
@@ -17,7 +20,16 @@ class StubRuntime extends Node:
 	func snapshot() -> Dictionary:
 		return {"phase":phase,"driver_id":driver_id,"lap_number":mini(3,laps.size()+1),"elapsed_lap_ms":2500,"lap_times_ms":laps.duplicate(),"completed":phase == "finished","finish_armed":false,"countdown":0,"speed_kph":0.0}
 	func set_paused(paused: bool) -> void:
-		phase = "paused" if paused else "running"
+		if paused and phase in ["running","roll_in"]:
+			resume_phase = phase
+			phase = "paused"
+		elif not paused and phase == "paused":
+			phase = resume_phase
+	func request_rescue() -> void:
+		if phase == "paused":
+			rescue_while_paused += 1
+		elif phase == "running":
+			rescue_count += 1
 	func cancel() -> void:
 		phase = "cancelled"
 	func get_vehicle() -> CharacterBody3D:

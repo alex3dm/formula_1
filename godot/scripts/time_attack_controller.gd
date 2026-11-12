@@ -25,6 +25,7 @@ var _previous := Vector3.ZERO
 var _discontinuous := false
 var _finished_emitted := false
 var _setup_error := ""
+@onready var _input_router: Node = get_node("/root/RaceInputRouter")
 
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -82,11 +83,11 @@ func _physics_process(_delta: float) -> void:
 		var throttle := ((START_SPEED_MPS-speed)*2.0+0.0015*START_SPEED_MPS*START_SPEED_MPS)/_car.acceleration
 		_car.set_controls(throttle,steering)
 	elif phase == "running" and player_input_enabled:
-		var axes := RaceInputRouter.driving_axes()
+		var axes: Vector2 = _input_router.driving_axes()
 		_car.set_controls(axes.x,axes.y)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if player_input_enabled and _session.snapshot().phase == "running" and RaceInputRouter.is_driving_enabled() and RaceInputRouter.accept_once(event,&"vehicle_reset"):
+	if player_input_enabled and _session.snapshot().phase == "running" and _input_router.is_driving_enabled() and _input_router.accept_once(event,&"vehicle_reset"):
 		request_rescue()
 		get_viewport().set_input_as_handled()
 
@@ -130,6 +131,8 @@ func request_rescue() -> void:
 	_discontinuous = true
 
 func set_paused(paused: bool) -> void:
+	if paused:
+		_car.set_controls(0,0)
 	_session.set_paused(paused)
 	state_changed.emit(snapshot())
 

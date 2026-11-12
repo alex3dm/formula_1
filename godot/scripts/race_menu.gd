@@ -76,6 +76,9 @@ func _button(parent: Node, node_name: String, text: String, callback: Callable, 
 	button.text = text
 	button.add_theme_font_size_override("font_size",28 if _tv_mode else 22)
 	button.add_theme_color_override("font_color",Color(0.025,0.12,0.10) if primary else INK)
+	if _tv_mode:
+		button.add_theme_color_override("font_focus_color",Color(0.025,0.12,0.10) if primary else INK)
+		button.add_theme_color_override("font_hover_color",Color(0.025,0.12,0.10) if primary else INK)
 	button.add_theme_stylebox_override("normal",_style(MINT if primary else PANEL,BORDER))
 	button.add_theme_stylebox_override("hover",_style(Color(0.43,0.96,0.82) if primary else Color(0.12,0.18,0.22),MINT))
 	button.add_theme_stylebox_override("pressed",_style(Color(0.18,0.47,0.40),MINT))
@@ -423,6 +426,11 @@ func show_pause(can_rescue: bool = false) -> void:
 func show_confirmation(message: String) -> void:
 	show()
 	_confirm.dialog_text = message
+	if _tv_mode:
+		_remember_focus()
+		var background_focus := get_viewport().gui_get_focus_owner()
+		if background_focus != null:
+			background_focus.release_focus()
 	_confirm.popup_centered(Vector2i(840,300) if _tv_mode else Vector2i(620,230))
 	if _tv_mode:
 		_confirm.get_cancel_button().call_deferred("grab_focus")

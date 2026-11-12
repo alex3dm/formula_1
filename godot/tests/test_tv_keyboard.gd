@@ -16,7 +16,10 @@ func _fixture(tree: SceneTree, names: Array[String] = []) -> Dictionary:
 		store.create_profile(name)
 	var app := (load("res://scenes/race_app.tscn") as PackedScene).instantiate()
 	app.configure(store)
-	app.get_node("Menu").configure_tv(true)
+	if app.has_method("configure_platform"):
+		app.configure_platform(true,false)
+	else:
+		app.get_node("Menu").configure_tv(true)
 	tree.root.add_child(app)
 	await _frames(tree)
 	return {"app":app,"menu":app.get_node("Menu"),"store":store,"io":io}

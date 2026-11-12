@@ -24,6 +24,7 @@ var _steering_wheel_axis := Vector3(0.0, 0.0, 1.0)
 var _wheel_spins: Array[Node3D] = []
 var _front_wheels: Array[Node3D] = []
 var _wheel_radius_m: float = 0.31
+@onready var _input_router: Node = get_node("/root/RaceInputRouter")
 
 func _ready() -> void:
 	collision_layer = 2
@@ -98,7 +99,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var step := minf(delta, 0.05)
 	if read_player_input:
-		var axes := RaceInputRouter.driving_axes()
+		var axes: Vector2 = _input_router.driving_axes()
 		set_controls(axes.x,axes.y)
 	if _throttle > 0.0:
 		_reverse_wait = 0.0
@@ -141,7 +142,7 @@ func _physics_process(delta: float) -> void:
 	# it is handled by the explicit R reset. QA treats any reset as failure.
 
 func _unhandled_input(event: InputEvent) -> void:
-	if read_player_input and RaceInputRouter.is_driving_enabled() and RaceInputRouter.accept_once(event,&"vehicle_reset"):
+	if read_player_input and _input_router.is_driving_enabled() and _input_router.accept_once(event,&"vehicle_reset"):
 		reset_to(_reset_spawn)
 		get_viewport().set_input_as_handled()
 

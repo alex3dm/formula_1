@@ -12,6 +12,7 @@ var _driving_enabled := true
 var _tv_events: Array[Dictionary] = []
 var _down: Dictionary = {}
 var _claimed: Dictionary = {}
+var _observed: Dictionary = {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -79,9 +80,7 @@ func set_driving_enabled(enabled: bool) -> void:
 
 func clear_held() -> void:
 	for source in _down.values():
-		for action in source.actions:
-			if action in DRIVE:
-				source.blocked = true
+		source.blocked = true
 	for action in DRIVE:
 		if InputMap.has_action(action):
 			Input.action_release(action)
@@ -103,14 +102,19 @@ func _actions(event: InputEvent) -> Array[StringName]:
 			actions.append(action)
 	return actions
 
-func _input(event: InputEvent) -> void:
+func _observe(event: InputEvent) -> bool:
 	var source := _source(event)
 	if source.is_empty():
-		return
+		return false
+	var previous: Dictionary = _observed.get(source,{})
+	if previous.get("id",0) == event.get_instance_id() and previous.get("pressed") == event.is_pressed() and previous.get("echo") == event.is_echo():
+		return bool(previous.fresh)
+	var observation := {"id":event.get_instance_id(),"pressed":event.is_pressed(),"echo":event.is_echo(),"fresh":false}
+	_observed[source] = observation
 	if not event.is_pressed():
 		_down.erase(source)
 		_claimed.erase(source)
-		return
+		return false
 	var actions := _actions(event)
 	var held: Dictionary = _down.get(source,{})
 	var fresh := not event.is_echo() and (held.is_empty() or (event is InputEventKey and bool(held.get("blocked",false))))
@@ -120,14 +124,25 @@ func _input(event: InputEvent) -> void:
 	elif held.is_empty():
 		# An orphan echo after suspend is not a new press.
 		_down[source] = {"actions":actions,"blocked":true,"device":event.device}
-	if not fresh:
+	observation.fresh = fresh
+	return fresh
+
+func _input(event: InputEvent) -> void:
+	var fresh := _observe(event)
+	if event.is_pressed() and not fresh:
+		var actions := _actions(event)
 		for action in [&"ui_accept",&"ui_cancel",&"race_back"]:
 			if action in actions:
 				get_viewport().set_input_as_handled()
 				break
 
 func accept_once(event: InputEvent, action: StringName) -> bool:
-	if not event.is_action_pressed(action) or event.is_echo():
+	if not InputMap.has_action(action) or not InputMap.event_is_action(event,action):
+		return false
+	# Early app/subwindow input can be consumed before the autoload's _input.
+	# Observe both edges here too; observations are idempotent per event.
+	_observe(event)
+	if not event.is_pressed() or event.is_echo():
 		return false
 	var source := _source(event)
 	if source.is_empty():
@@ -143,6 +158,12 @@ func accept_once(event: InputEvent, action: StringName) -> bool:
 	claimed.append(action)
 	_claimed[source] = claimed
 	return true
+
+func is_action_down(action: StringName) -> bool:
+	for source in _down.values():
+		if action in source.actions:
+			return true
+	return false
 
 func _strength(action: StringName) -> float:
 	var tracked := false
@@ -169,3 +190,6 @@ func _joy_connection_changed(device: int, _connected: bool) -> void:
 					Input.action_release(action)
 			_down.erase(source)
 			_claimed.erase(source)
+	for source in _observed.keys():
+		if str(source).begins_with("j:%d:" % device):
+			_observed.erase(source)

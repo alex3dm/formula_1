@@ -2,6 +2,7 @@ extends RefCounted
 
 const Store = preload("res://scripts/race_store.gd")
 const Driver = preload("res://tests/qa_lap.gd")
+const Events = preload("res://tests/fixtures/tv_events.gd")
 
 class MotionAudit extends Node:
 	var car: CharacterBody3D
@@ -35,6 +36,10 @@ class MotionAudit extends Node:
 			driver.stop_requested = true
 
 func run(tree: SceneTree, t: RefCounted) -> void:
+	await _run_flow(tree,t,false)
+	await _run_flow(tree,t,true)
+
+func _run_flow(tree: SceneTree, t: RefCounted, tv_mode: bool) -> void:
 	var directory := "user://race-flow-"+str(OS.get_process_id())+"-"+str(Time.get_ticks_usec())
 	var path := directory+"/save.json"
 	var store := Store.new(path)
@@ -46,6 +51,13 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 		return
 	var app := (load("res://scenes/race_app.tscn") as PackedScene).instantiate()
 	app.configure(store)
+	if tv_mode:
+		t.expect(app.has_method("configure_platform"),"TV physical flow has an injectable platform")
+		if not app.has_method("configure_platform"):
+			app.free()
+			store.close()
+			return
+		app.configure_platform(true,true)
 	tree.root.add_child(app)
 	await tree.process_frame
 	t.expect(app.select_profile(created.profile.id).ok and app.start_race().ok,"real application starts chosen driver")
@@ -57,6 +69,17 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 			break
 	t.expect(runtime.snapshot().phase == "running","physical rolling start completed")
 	var car := runtime.get_vehicle() as TestVehicle
+	if tv_mode:
+		var before: Dictionary = runtime.snapshot()
+		app.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+		for tick in range(90):
+			await tree.process_frame
+		app.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+		t.expect(app.get_state().screen == "pause" and runtime.snapshot().elapsed_lap_ms == before.elapsed_lap_ms,"TV full flow excludes background time and requires resume")
+		t.expect(await Events.navigate(tree,app.get_node("Menu/PausePage/RescueButton")),"TV full flow reaches pause recovery by remote")
+		await Events.tap_key(tree,KEY_ENTER)
+		t.expect(runtime.snapshot().phase == "running" and car.get_rescue_count() == 1,"TV physical flow starts after one authorized recovery")
+		t.expect(runtime.snapshot().driver_id == before.driver_id and runtime.snapshot().lap_times_ms == before.lap_times_ms,"TV recovery keeps owner and existing laps")
 	var resets_before: int = car.call("get_reset_count")
 	var rescues_before: int = car.call("get_rescue_count")
 	var finish_count := [0]
@@ -102,12 +125,14 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	if history.size() == 1:
 		t.expect(history[0].lap_times_ms == final.lap_times_ms,"restart restores each actual measured time")
 	var artifact_dir := ProjectSettings.globalize_path("res://").get_base_dir().path_join(".verification")
+	if tv_mode:
+		artifact_dir = artifact_dir.path_join("android-tv")
 	DirAccess.make_dir_recursive_absolute(artifact_dir)
-	var artifact := FileAccess.open(artifact_dir.path_join("race-flow.json"),FileAccess.WRITE)
+	var artifact := FileAccess.open(artifact_dir.path_join("tv-race-flow.json" if tv_mode else "race-flow.json"),FileAccess.WRITE)
 	if artifact != null:
-		artifact.store_string(JSON.stringify({"save":store.snapshot(),"game":final,"snapshots":audit.snapshots,"distance_m":audit.distance_m,"maximum_step_m":audit.maximum_step_m,"driver_reports":reports},"  "))
+		artifact.store_string(JSON.stringify({"save":store.snapshot(),"game":final,"snapshots":audit.snapshots,"distance_m":audit.distance_m,"maximum_step_m":audit.maximum_step_m,"driver_reports":reports,"tv_pause_recovery":tv_mode,"rescue_count":car.get_rescue_count()},"  "))
 		artifact.close()
-	print("RACE FLOW: ",JSON.stringify({"completed":final.completed,"lap_times_ms":final.lap_times_ms,"distance_m":audit.distance_m,"maximum_step_m":audit.maximum_step_m,"finish_count":finish_count[0]}))
+	print("RACE FLOW: ",JSON.stringify({"completed":final.completed,"lap_times_ms":final.lap_times_ms,"distance_m":audit.distance_m,"maximum_step_m":audit.maximum_step_m,"finish_count":finish_count[0],"tv_pause_recovery":tv_mode}))
 	audit.queue_free()
 	app.queue_free()
 	await tree.process_frame

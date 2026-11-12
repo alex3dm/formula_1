@@ -5,6 +5,7 @@ enum Mode { TOP, CHASE, COCKPIT }
 signal mode_changed(mode: int, label: String)
 
 @onready var _cameras: Array[Camera3D] = [$Top, $Chase, $Cockpit]
+@onready var _input_router: Node = get_node("/root/RaceInputRouter")
 var _vehicle: TestVehicle
 var _mode: int = Mode.CHASE
 var _anchor := Vector3.ZERO
@@ -36,15 +37,15 @@ func get_mode_label() -> String:
 	return ["Сверху", "Сзади", "Из машины"][_mode]
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not RaceInputRouter.is_driving_enabled():
+	if not _input_router.is_driving_enabled():
 		return
-	if RaceInputRouter.accept_once(event,&"camera_top"):
+	if _input_router.accept_once(event,&"camera_top"):
 		set_mode(Mode.TOP)
-	elif RaceInputRouter.accept_once(event,&"camera_chase"):
+	elif _input_router.accept_once(event,&"camera_chase"):
 		set_mode(Mode.CHASE)
-	elif RaceInputRouter.accept_once(event,&"camera_cockpit"):
+	elif _input_router.accept_once(event,&"camera_cockpit"):
 		set_mode(Mode.COCKPIT)
-	elif RaceInputRouter.accept_once(event,&"camera_cycle"):
+	elif _input_router.accept_once(event,&"camera_cycle"):
 		cycle_mode()
 	else:
 		return

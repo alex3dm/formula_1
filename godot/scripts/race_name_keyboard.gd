@@ -16,6 +16,7 @@ var _panel: Panel
 var _rows: VBoxContainer
 var _actions: HBoxContainer
 var _key_rows: Array = []
+@onready var _input_router: Node = get_node("/root/RaceInputRouter")
 
 static func _box(color: Color, border: Color) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
@@ -189,6 +190,6 @@ func cancel() -> void:
 	cancelled.emit()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_visible_in_tree() and RaceInputRouter.accept_once(event,&"race_back"):
+	if is_visible_in_tree() and _input_router.accept_once(event,&"race_back"):
 		cancel()
 		get_viewport().set_input_as_handled()
