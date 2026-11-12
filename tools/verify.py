@@ -16,6 +16,7 @@ REQUIRED_GODOT_SUITES = (
     'tv_menu',
     'tv_keyboard',
     'tv_app',
+    'tv_rendering',
 )
 
 

@@ -1,5 +1,7 @@
 extends Node3D
 
+const Platform = preload("res://scripts/race_platform.gd")
+
 # Direction from the scene toward the sun: ahead/right of the start straight,
 # about 16 degrees above the horizon (kept low enough to sit inside the
 # default chase frame). Fixed dry-day scene, no time of day.
@@ -156,18 +158,21 @@ func _setup_daylight() -> void:
 		environment.sky = sky
 		environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 		environment.ambient_light_energy = 0.8
-		environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-		environment.glow_enabled = true
 		environment.glow_intensity = 0.35
 		environment.glow_strength = 1.0
 		environment.glow_bloom = 0.05
 		environment.glow_hdr_threshold = 1.8
 		environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-		environment.fog_enabled = true
 		environment.fog_sky_affect = 0.0
 		environment.fog_light_color = Color(0.72, 0.81, 0.89)
 		environment.fog_density = 0.00045
+		apply_environment_profile(environment,Platform.is_tv())
 		var world := WorldEnvironment.new()
 		world.name = "WorldEnvironment"
 		world.environment = environment
 		add_child(world)
+
+func apply_environment_profile(environment: Environment, tv_mode: bool) -> void:
+	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR if tv_mode else Environment.TONE_MAPPER_FILMIC
+	environment.glow_enabled = not tv_mode
+	environment.fog_enabled = not tv_mode
