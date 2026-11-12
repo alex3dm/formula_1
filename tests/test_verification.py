@@ -123,7 +123,8 @@ class VerificationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='sochi-bad-suite-',dir=preferred if preferred.is_dir() else None) as directory:
             project=Path(directory)
             (project/'tests').mkdir()
-            for relative in ('project.godot','tests/run_all.gd','tests/test_helpers.gd'):
+            for relative in ('project.godot','tests/run_all.gd','tests/test_helpers.gd','scripts/race_input.gd','scripts/race_platform.gd'):
+                (project/relative).parent.mkdir(parents=True,exist_ok=True)
                 shutil.copy2(root/'godot'/relative,project/relative)
             (project/'tests/test_import.gd').write_text('extends RefCounted\nfunc run(:\n')
             try:
@@ -145,7 +146,8 @@ class VerificationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             project=Path(directory)
             (project/'tests').mkdir()
-            for relative in ('project.godot','tests/run_all.gd','tests/test_helpers.gd'):
+            for relative in ('project.godot','tests/run_all.gd','tests/test_helpers.gd','scripts/race_input.gd','scripts/race_platform.gd'):
+                (project/relative).parent.mkdir(parents=True,exist_ok=True)
                 shutil.copy2(root/'godot'/relative,project/relative)
             (project/'tests/test_import.gd').write_text('extends RefCounted\nfunc run(_tree, _t):\n\tpass\n')
             result=subprocess.run([godot,'--headless','--path',str(project),'--script','res://tests/run_all.gd','--','--suite','import'],

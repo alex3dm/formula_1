@@ -33,21 +33,7 @@ func _ready() -> void:
 	floor_stop_on_slope = true
 	safe_margin = 0.002
 	max_slides = 6
-	_ensure_inputs()
 	_bind_visual()
-
-func _ensure_inputs() -> void:
-	var defaults := {
-		"vehicle_accelerate": KEY_W, "vehicle_brake_reverse": KEY_S,
-		"vehicle_left": KEY_A, "vehicle_right": KEY_D, "vehicle_reset": KEY_R
-	}
-	for action in defaults:
-		if InputMap.has_action(action):
-			continue
-		InputMap.add_action(action)
-		var event := InputEventKey.new()
-		event.physical_keycode = defaults[action]
-		InputMap.action_add_event(action, event)
 
 func set_controls(throttle: float, steering: float) -> void:
 	_throttle = clampf(throttle, -1.0, 1.0) if is_finite(throttle) else 0.0
@@ -112,11 +98,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var step := minf(delta, 0.05)
 	if read_player_input:
-		if Input.is_action_just_pressed("vehicle_reset"):
-			reset_to(_reset_spawn)
-			return
-		set_controls(Input.get_axis("vehicle_brake_reverse", "vehicle_accelerate"),
-			Input.get_axis("vehicle_left", "vehicle_right"))
+		var axes := RaceInputRouter.driving_axes()
+		set_controls(axes.x,axes.y)
 	if _throttle > 0.0:
 		_reverse_wait = 0.0
 		if _speed < -0.05:
@@ -156,6 +139,11 @@ func _physics_process(delta: float) -> void:
 	_update_visual(step, steering_angle)
 	# No hidden automatic restart: the park has a physical floor, and leaving
 	# it is handled by the explicit R reset. QA treats any reset as failure.
+
+func _unhandled_input(event: InputEvent) -> void:
+	if read_player_input and RaceInputRouter.is_driving_enabled() and RaceInputRouter.accept_once(event,&"vehicle_reset"):
+		reset_to(_reset_spawn)
+		get_viewport().set_input_as_handled()
 
 func _bind_visual() -> void:
 	_visual = get_node_or_null("Visual") as Node3D

@@ -11,15 +11,6 @@ var _anchor := Vector3.ZERO
 var _has_anchor: bool = false
 
 func _ready() -> void:
-	var keys := {"camera_top": KEY_1, "camera_chase": KEY_2,
-		"camera_cockpit": KEY_3, "camera_cycle": KEY_TAB}
-	for action in keys:
-		if InputMap.has_action(action):
-			continue
-		InputMap.add_action(action)
-		var event := InputEventKey.new()
-		event.physical_keycode = keys[action]
-		InputMap.action_add_event(action, event)
 	set_mode(_mode)
 
 func bind(vehicle: TestVehicle) -> void:
@@ -44,16 +35,16 @@ func cycle_mode() -> void:
 func get_mode_label() -> String:
 	return ["Сверху", "Сзади", "Из машины"][_mode]
 
-func _unhandled_key_input(event: InputEvent) -> void:
-	if not event is InputEventKey or not event.pressed or event.echo:
+func _unhandled_input(event: InputEvent) -> void:
+	if not RaceInputRouter.is_driving_enabled():
 		return
-	if event.is_action_pressed("camera_top"):
+	if RaceInputRouter.accept_once(event,&"camera_top"):
 		set_mode(Mode.TOP)
-	elif event.is_action_pressed("camera_chase"):
+	elif RaceInputRouter.accept_once(event,&"camera_chase"):
 		set_mode(Mode.CHASE)
-	elif event.is_action_pressed("camera_cockpit"):
+	elif RaceInputRouter.accept_once(event,&"camera_cockpit"):
 		set_mode(Mode.COCKPIT)
-	elif event.is_action_pressed("camera_cycle"):
+	elif RaceInputRouter.accept_once(event,&"camera_cycle"):
 		cycle_mode()
 	else:
 		return

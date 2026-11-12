@@ -82,10 +82,13 @@ func _physics_process(_delta: float) -> void:
 		var throttle := ((START_SPEED_MPS-speed)*2.0+0.0015*START_SPEED_MPS*START_SPEED_MPS)/_car.acceleration
 		_car.set_controls(throttle,steering)
 	elif phase == "running" and player_input_enabled:
-		if Input.is_action_just_pressed("vehicle_reset"):
-			request_rescue()
-			return
-		_car.set_controls(Input.get_axis("vehicle_brake_reverse","vehicle_accelerate"),Input.get_axis("vehicle_left","vehicle_right"))
+		var axes := RaceInputRouter.driving_axes()
+		_car.set_controls(axes.x,axes.y)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if player_input_enabled and _session.snapshot().phase == "running" and RaceInputRouter.is_driving_enabled() and RaceInputRouter.accept_once(event,&"vehicle_reset"):
+		request_rescue()
+		get_viewport().set_input_as_handled()
 
 func _observe_physics(delta: float) -> void:
 	var phase: String = _session.snapshot().phase
