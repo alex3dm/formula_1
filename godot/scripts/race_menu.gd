@@ -6,6 +6,8 @@ const MUTED := Color(0.66,0.72,0.78)
 const MINT := Color(0.35,0.90,0.75)
 const PANEL := Color(0.075,0.105,0.135)
 const BORDER := Color(0.20,0.26,0.31)
+const Platform = preload("res://scripts/race_platform.gd")
+const TvLayout = preload("res://scripts/race_tv_layout.gd")
 
 signal profile_selected(driver_id: String)
 signal profile_create_requested(name: String)
@@ -14,6 +16,7 @@ signal history_requested()
 signal repeat_requested()
 signal profile_picker_requested()
 signal pause_resume_requested()
+signal rescue_requested()
 signal restart_requested()
 signal retry_save_requested()
 signal retry_load_requested()
@@ -22,6 +25,16 @@ signal leave_confirmed(accepted: bool)
 
 var _pages: Array[Control] = []
 var _confirm: ConfirmationDialog
+var _tv_mode := Platform.is_tv()
+var _selected_driver_id := ""
+var _active_page := ""
+var _credits_origin := "ProfilePage"
+var _focus_by_page: Dictionary = {}
+var _focus_revision := 0
+
+func configure_tv(enabled: bool) -> void:
+	assert(not is_node_ready(),"Configure TV presentation before ready")
+	_tv_mode = enabled
 
 static func format_time(value: Variant) -> String:
 	if value == null:
@@ -48,6 +61,9 @@ func _label(parent: Node, node_name: String, text: String, font_size: int = 24, 
 	label.add_theme_font_size_override("font_size",font_size)
 	label.add_theme_color_override("font_color",color)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if _tv_mode and node_name == "ErrorLabel":
+		label.max_lines_visible = 2
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(label)
 	return label
@@ -56,15 +72,19 @@ func _button(parent: Node, node_name: String, text: String, callback: Callable, 
 	var button := Button.new()
 	button.name = node_name
 	button.text = text
-	button.add_theme_font_size_override("font_size",22)
+	button.add_theme_font_size_override("font_size",28 if _tv_mode else 22)
 	button.add_theme_color_override("font_color",Color(0.025,0.12,0.10) if primary else INK)
 	button.add_theme_stylebox_override("normal",_style(MINT if primary else PANEL,BORDER))
 	button.add_theme_stylebox_override("hover",_style(Color(0.43,0.96,0.82) if primary else Color(0.12,0.18,0.22),MINT))
 	button.add_theme_stylebox_override("pressed",_style(Color(0.18,0.47,0.40),MINT))
-	button.add_theme_stylebox_override("focus",_style(Color(0,0,0,0),MINT))
+	var focus := _style(Color(0,0,0,0),INK if _tv_mode else MINT)
+	focus.set_border_width_all(3 if _tv_mode else 1)
+	button.add_theme_stylebox_override("focus",focus)
 	button.add_theme_stylebox_override("disabled",_style(PANEL,BORDER))
 	button.pressed.connect(callback)
 	parent.add_child(button)
+	if _tv_mode:
+		button.focus_entered.connect(func() -> void: _reveal_focus(button))
 	return button
 
 func _page(node_name: String) -> Control:
@@ -79,6 +99,9 @@ func _scroll(parent: Node, node_name: String) -> ScrollContainer:
 	var scroll := ScrollContainer.new()
 	scroll.name = node_name
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = _tv_mode
+	scroll.get_v_scroll_bar().focus_mode = Control.FOCUS_NONE
+	scroll.get_h_scroll_bar().focus_mode = Control.FOCUS_NONE
 	parent.add_child(scroll)
 	var rows := VBoxContainer.new()
 	rows.name = "Rows"
@@ -94,7 +117,9 @@ func _ready() -> void:
 	background.color = Color(0.035,0.05,0.07)
 	add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_label(self,"Brand","СОЧИ АВТОДРОМ  /  ЗАЕЗД НА ВРЕМЯ",23,MINT)
+	_label(self,"Brand","Race: Time Attack" if _tv_mode else "СОЧИ АВТОДРОМ  /  ЗАЕЗД НА ВРЕМЯ",28 if _tv_mode else 23,MINT)
+	var hint := _label(self,"RemoteHint","↑ ↓ ← → — выбор    OK — подтвердить    Назад — вернуться",20,INK)
+	hint.visible = _tv_mode
 	var profile := _page("ProfilePage")
 	_label(profile,"Title","Кто сегодня за рулём?",44,INK)
 	_label(profile,"Subtitle","Три круга с хода. Один лучший результат. У каждого гонщика своя история.",22)
@@ -110,9 +135,14 @@ func _ready() -> void:
 	_label(profile,"NameHint","От 1 до 24 символов · без регистрации",19)
 	_button(profile,"CreateButton","+ Создать профиль",func() -> void: profile_create_requested.emit(input.text))
 	_label(profile,"ErrorLabel","",21,Color(1,0.64,0.59))
+	var profile_details := _button(profile,"ErrorDetailsButton","Подробности ошибки",func() -> void: show_error_details(get_node("ProfilePage/ErrorLabel").text))
+	profile_details.hide()
+	profile_details.add_theme_font_size_override("font_size",20)
 	_label(profile,"SelectedInfo","Личный рекорд: —",23,INK)
 	_button(profile,"StartButton","Начать заезд →",func() -> void: start_requested.emit(),true)
 	_button(profile,"HistoryButton","Личная история",func() -> void: history_requested.emit())
+	_button(profile,"CreditsButton","Источники и лицензии",show_credits).visible = _tv_mode
+	_button(profile,"QuitButton","Выйти из игры",func() -> void: quit_requested.emit()).visible = _tv_mode
 	var result := _page("ResultPage")
 	_label(result,"DriverTitle","",36,INK)
 	_label(result,"DateLabel","",20)
@@ -125,8 +155,11 @@ func _ready() -> void:
 	laps.name = "Laps"
 	laps.add_theme_constant_override("separation",16)
 	result.add_child(laps)
-	_label(result,"SavedLabel","✓ Сохранено на этом компьютере",21,MINT)
+	_label(result,"SavedLabel","✓ Сохранено на этом устройстве" if _tv_mode else "✓ Сохранено на этом компьютере",21,MINT)
 	_label(result,"ErrorLabel","",21,Color(1,0.64,0.59))
+	var result_details := _button(result,"ErrorDetailsButton","Подробности ошибки",func() -> void: show_error_details(get_node("ResultPage/ErrorLabel").text))
+	result_details.hide()
+	result_details.add_theme_font_size_override("font_size",20)
 	_button(result,"RetrySaveButton","Повторить запись",func() -> void: retry_save_requested.emit())
 	_button(result,"RepeatButton","Ещё три круга →",func() -> void: repeat_requested.emit(),true)
 	_button(result,"HistoryButton","Личная история",func() -> void: history_requested.emit())
@@ -140,6 +173,7 @@ func _ready() -> void:
 	_label(pause,"Title","Пауза",44,INK)
 	_label(pause,"Subtitle","Машина и таймер остановлены.",24)
 	_button(pause,"ResumeButton","Продолжить →",func() -> void: pause_resume_requested.emit(),true)
+	_button(pause,"RescueButton","Вернуть на трассу",func() -> void: rescue_requested.emit()).visible = _tv_mode
 	_button(pause,"RestartButton","Заново три круга",func() -> void: restart_requested.emit())
 	_button(pause,"ProfilesButton","Выбрать гонщика",func() -> void: profile_picker_requested.emit())
 	_button(pause,"QuitButton","Выйти из игры",func() -> void: quit_requested.emit())
@@ -148,6 +182,10 @@ func _ready() -> void:
 	_label(error_page,"Message","",26)
 	_button(error_page,"RetryButton","Повторить загрузку",func() -> void: retry_load_requested.emit(),true)
 	_button(error_page,"QuitButton","Выйти",func() -> void: quit_requested.emit())
+	var credits_page := _page("CreditsPage")
+	_label(credits_page,"Title","Источники и лицензии",44,INK)
+	_scroll(credits_page,"Scroll")
+	_button(credits_page,"BackButton","← Назад",close_top_layer)
 	_confirm = ConfirmationDialog.new()
 	_confirm.name = "ConfirmDialog"
 	_confirm.title = "Подтверждение"
@@ -156,13 +194,31 @@ func _ready() -> void:
 	_confirm.confirmed.connect(func() -> void: leave_confirmed.emit(true))
 	_confirm.canceled.connect(func() -> void: leave_confirmed.emit(false))
 	add_child(_confirm)
+	if _tv_mode:
+		_confirm.get_label().add_theme_font_size_override("font_size",26)
+		for button in [_confirm.get_cancel_button(),_confirm.get_ok_button()]:
+			button.add_theme_font_size_override("font_size",28)
+			# AcceptDialog manages button minimum sizes on popup. Theme padding
+			# survives that layout pass, unlike custom_minimum_size.
+			for state in ["normal","hover","pressed"]:
+				var box := _style(PANEL,BORDER)
+				box.content_margin_top = 18
+				box.content_margin_bottom = 18
+				button.add_theme_stylebox_override(state,box)
+			var focus := _style(Color(0,0,0,0),INK)
+			focus.set_border_width_all(3)
+			button.add_theme_stylebox_override("focus",focus)
 	var credits := RichTextLabel.new()
 	credits.name = "Credits"
 	credits.bbcode_enabled = true
 	credits.scroll_active = false
 	credits.add_theme_font_size_override("normal_font_size",17)
 	credits.text = "[center]Локальные профили · Сочи 2021 · Игровая реконструкция\n[url=https://www.openstreetmap.org/copyright]© OpenStreetMap contributors · ODbL[/url]   |   [url=https://sketchfab.com/3d-models/mclaren-mp45-formula-1-3059d4532ecd48ca8da41e1cac971f22]McLaren MP4/5: dark_igorek · CC BY 4.0[/url][/center]"
-	credits.meta_clicked.connect(func(meta: Variant) -> void: OS.shell_open(str(meta)))
+	credits.meta_clicked.connect(func(meta: Variant) -> void:
+		if _tv_mode:
+			show_credits()
+		else:
+			OS.shell_open(str(meta)))
 	add_child(credits)
 	resized.connect(_layout)
 	_layout()
@@ -174,7 +230,10 @@ func _place(page: String, node_name: String, x: float, y: float, width: float, h
 	control.size = Vector2(maxf(width,1),maxf(height,1))
 
 func _layout() -> void:
-	if _pages.size() != 5:
+	if _pages.size() < 6:
+		return
+	if _tv_mode:
+		TvLayout.apply(self)
 		return
 	var w := minf(1280,size.x-80)
 	var h := minf(790,size.y-180)
@@ -228,6 +287,8 @@ func _layout() -> void:
 	_place("LoadErrorPage","QuitButton",370,h-90,170,55)
 
 func _show(page_name: String) -> void:
+	_remember_focus()
+	_active_page = page_name
 	show()
 	_confirm.hide()
 	for page in _pages:
@@ -239,7 +300,9 @@ func _clear(parent: Node) -> void:
 		child.queue_free()
 
 func show_profiles(profiles: Array[Dictionary], selected_id: String, error: String = "") -> void:
+	var first_selection := _selected_driver_id.is_empty() and not selected_id.is_empty()
 	_show("ProfilePage")
+	_selected_driver_id = selected_id
 	var rows := get_node("ProfilePage/DriverList/Rows")
 	_clear(rows)
 	var selected := {}
@@ -260,8 +323,10 @@ func show_profiles(profiles: Array[Dictionary], selected_id: String, error: Stri
 	(get_node("ProfilePage/HistoryButton") as Button).disabled = selected.is_empty()
 	(get_node("ProfilePage/SelectedInfo") as Label).text = "Личный рекорд: —" if selected.is_empty() else "Гонщик: "+selected.name+"\nЛичный рекорд: "+format_time(selected.best_ms)
 	(get_node("ProfilePage/ErrorLabel") as Label).text = error
+	get_node("ProfilePage/ErrorDetailsButton").visible = _tv_mode and not error.is_empty()
 	if error.is_empty():
 		(get_node("ProfilePage/NameInput") as LineEdit).clear()
+	_refresh_tv_focus("StartButton" if first_selection else "")
 
 func _delta(value: Variant) -> String:
 	if value == null:
@@ -296,6 +361,8 @@ func show_result(driver: Dictionary, run: Dictionary, comparison: Dictionary, sa
 	get_node("ResultPage/SavedLabel").visible = saved
 	get_node("ResultPage/RetrySaveButton").visible = not saved
 	(get_node("ResultPage/ErrorLabel") as Label).text = error
+	get_node("ResultPage/ErrorDetailsButton").visible = _tv_mode and not error.is_empty()
+	_refresh_tv_focus("RepeatButton" if saved else "RetrySaveButton")
 
 func show_history(driver: Dictionary, runs: Array[Dictionary]) -> void:
 	_show("HistoryPage")
@@ -309,27 +376,117 @@ func show_history(driver: Dictionary, runs: Array[Dictionary]) -> void:
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cell.custom_minimum_size = Vector2(150,45)
 	for run in runs:
-		var row := HBoxContainer.new()
+		var row: Control = PanelContainer.new() if _tv_mode else HBoxContainer.new()
 		rows.add_child(row)
+		var cells: Control = row
+		if _tv_mode:
+			row.focus_mode = Control.FOCUS_ALL
+			row.set_meta("run_id",str(run.id))
+			row.add_theme_stylebox_override("panel",_style(PANEL,BORDER))
+			row.focus_entered.connect(func() -> void:
+				var box := _style(PANEL,INK)
+				box.set_border_width_all(3)
+				row.add_theme_stylebox_override("panel",box)
+				_reveal_focus(row))
+			row.focus_exited.connect(func() -> void: row.add_theme_stylebox_override("panel",_style(PANEL,BORDER)))
+			cells = HBoxContainer.new()
+			row.add_child(cells)
 		var values: Array = ["№"+str(run.profile_run_number)+"\n"+_local_date(run.finished_at_utc)]
 		for ms in run.lap_times_ms:
 			values.append(format_time(ms))
 		values.append(format_time(run.lap_times_ms.min()))
 		for value in values:
-			var cell := _label(row,"Column"+str(row.get_child_count()),value,22,INK)
+			var cell := _label(cells,"Column"+str(cells.get_child_count()),value,22,INK)
 			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			cell.custom_minimum_size = Vector2(150,70)
 	if runs.is_empty():
 		_label(rows,"Empty","Ещё нет завершённых заездов. Поставьте первый рекорд!",26)
+	_refresh_tv_focus()
 
-func show_pause() -> void:
+func show_pause(can_rescue: bool = false) -> void:
 	_show("PausePage")
+	(get_node("PausePage/RescueButton") as Button).disabled = not can_rescue
+	_refresh_tv_focus("ResumeButton")
 
 func show_confirmation(message: String) -> void:
 	show()
 	_confirm.dialog_text = message
-	_confirm.popup_centered(Vector2i(620,230))
+	_confirm.popup_centered(Vector2i(840,300) if _tv_mode else Vector2i(620,230))
+	if _tv_mode:
+		_confirm.get_cancel_button().call_deferred("grab_focus")
 
 func show_load_error(message: String) -> void:
 	_show("LoadErrorPage")
 	(get_node("LoadErrorPage/Message") as Label).text = "Файл не перезаписан пустыми данными.\n"+message
+	_refresh_tv_focus("RetryButton")
+
+func _remember_focus() -> void:
+	if not _tv_mode or not is_inside_tree() or _active_page.is_empty():
+		return
+	var focus := get_viewport().gui_get_focus_owner()
+	if is_instance_valid(focus) and get_node(_active_page).is_ancestor_of(focus):
+		_focus_by_page[_active_page] = "driver:"+str(focus.get_meta("driver_id")) if focus.has_meta("driver_id") else ("run:"+str(focus.get_meta("run_id")) if focus.has_meta("run_id") else str(focus.name))
+
+func _refresh_tv_focus(preferred: String = "") -> void:
+	if not _tv_mode:
+		return
+	_layout()
+	_focus_revision += 1
+	_focus_tv_page.call_deferred(_active_page,preferred,_focus_revision)
+
+func _focus_tv_page(page: String, preferred: String, revision: int) -> void:
+	await get_tree().process_frame
+	if revision != _focus_revision or not is_visible_in_tree() or _confirm.visible:
+		return
+	TvLayout.focus_page(self,page,preferred if not preferred.is_empty() else str(_focus_by_page.get(page,"")))
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus != null:
+		_reveal_focus(focus)
+
+func _reveal_focus(control: Control) -> void:
+	await get_tree().process_frame
+	if not is_instance_valid(control) or not control.is_visible_in_tree() or not control.has_focus():
+		return
+	var parent := control.get_parent()
+	while parent != self and parent != null:
+		if parent is ScrollContainer:
+			parent.ensure_control_visible(control)
+			return
+		parent = parent.get_parent()
+
+func show_credits() -> void:
+	var sections: Array[String] = [FileAccess.get_file_as_string("res://assets/legal/third_party_notices.txt"),Engine.get_license_text()]
+	for component in Engine.get_copyright_info():
+		sections.append(str(component.name)+"\n"+JSON.stringify(component.parts))
+	var licenses := Engine.get_license_info()
+	for license_name in licenses:
+		sections.append(str(license_name)+"\n"+str(licenses[license_name]))
+	_show_text_sections("Источники и лицензии",sections)
+
+func show_error_details(message: String) -> void:
+	var sections: Array[String] = [message]
+	_show_text_sections("Подробности ошибки",sections)
+
+func _show_text_sections(title: String, sections: Array[String]) -> void:
+	if _active_page != "CreditsPage":
+		_credits_origin = _active_page
+	_show("CreditsPage")
+	get_node("CreditsPage/Title").text = title
+	var rows := get_node("CreditsPage/Scroll/Rows")
+	_clear(rows)
+	_focus_by_page.erase("CreditsPage")
+	for section in sections:
+		for offset in range(0,section.length(),320):
+			var button := _button(rows,"Section"+str(rows.get_child_count()),section.substr(offset,320),func() -> void: pass)
+			button.set_meta("credit_section",true)
+			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_refresh_tv_focus()
+
+func close_top_layer() -> bool:
+	if _active_page == "CreditsPage":
+		_show(_credits_origin)
+		_refresh_tv_focus()
+		return true
+	return false

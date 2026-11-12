@@ -13,6 +13,7 @@ REQUIRED_GODOT_SUITES = (
     'race_records', 'race_store', 'race_route', 'race_session',
     'race_drive', 'race_menu', 'race_app', 'race_flow',
     'tv_input',
+    'tv_menu',
 )
 
 
