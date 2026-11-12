@@ -10,6 +10,7 @@ var _path: String
 var _io: RefCounted
 var _document: Dictionary = Records.empty_document()
 var _writable := false
+var _writer_lease: RefCounted
 
 func _init(path: String = "user://time_attack.json", io: RefCounted = null) -> void:
 	_path = path
@@ -25,6 +26,8 @@ func _read_valid(path: String) -> Dictionary:
 	var read: Dictionary = _io.read_text(path)
 	if not read.ok:
 		return read
+	if not read.get("valid_utf8",true):
+		return {"ok":false,"error":"invalid_utf8","text":read.text}
 	var parser := JSON.new()
 	if parser.parse(read.text) != OK:
 		return {"ok": false, "error": "invalid_json", "text": read.text}
@@ -34,6 +37,11 @@ func _read_valid(path: String) -> Dictionary:
 
 func open() -> Dictionary:
 	_writable = false
+	if _writer_lease == null:
+		var acquired: Dictionary = _io.acquire_writer(_path)
+		if not acquired.ok:
+			return acquired
+		_writer_lease = acquired.lease
 	var has_primary: bool = _io.exists(_path)
 	var primary := {"ok": false, "error": "missing_primary"}
 	if has_primary:
@@ -50,12 +58,9 @@ func open() -> Dictionary:
 			return backup
 		if has_primary:
 			var archive_path := _path + ".corrupt-" + _id()
-			var archived: Dictionary = _io.write_text(archive_path, primary.text)
+			var archived: Dictionary = _io.copy_file(_path,archive_path)
 			if not archived.ok:
 				return archived
-			var check_archive: Dictionary = _io.read_text(archive_path)
-			if not check_archive.ok or check_archive.text != primary.text:
-				return {"ok": false, "error": "archive_verification_failed"}
 		var staged: Dictionary = _io.write_text(_path + ".tmp", backup.text)
 		if not staged.ok:
 			return staged
@@ -73,6 +78,10 @@ func open() -> Dictionary:
 	_document = Records.empty_document()
 	_writable = true
 	return {"ok": true, "recovered": false}
+
+func close() -> void:
+	_writable = false
+	_writer_lease = null
 
 func snapshot() -> Dictionary:
 	return _document.duplicate(true)

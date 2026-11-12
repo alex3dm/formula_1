@@ -13,8 +13,7 @@ var _pit_bounds := AABB()
 var _line_origin := Vector3.ZERO
 var _line_forward := Vector3.FORWARD
 var _line_left := Vector3.LEFT
-var _gate_low := -10.0
-var _gate_high := 10.0
+var _gates: Array[Vector2] = []
 
 func _v(value: Variant) -> Vector3:
 	if not value is Array or value.size() != 3:
@@ -69,8 +68,7 @@ func configure(manifest: Dictionary) -> Dictionary:
 	_line_forward.y = 0
 	_line_forward = _line_forward.normalized()
 	_line_left = Vector3.UP.cross(_line_forward)
-	_gate_low = -float(line.right_width_m)-10.0
-	_gate_high = float(line.left_width_m)+10.0
+	_gates = [Vector2(-float(line.right_width_m)-10.0,float(line.left_width_m)+10.0)]
 	_pit = _convert(manifest.get("pit_samples",[]))
 	if _pit.size() >= 2:
 		_pit_length = _pit[-1].s
@@ -90,12 +88,13 @@ func configure(manifest: Dictionary) -> Dictionary:
 				var b: Vector3 = _pit[index+1].p
 				var da := (a-_line_origin).dot(_line_forward)
 				var db := (b-_line_origin).dot(_line_forward)
-				if absf(db-da) > 0.000001:
+				# Only the forward pit crossing belongs to the timing area.
+				# Separate corridors must not fill the space between distant roads.
+				if db-da > 0.000001:
 					var blend := -da/(db-da)
 					if blend >= 0 and blend <= 1:
 						var lateral := (a.lerp(b,blend)-_line_origin).dot(_line_left)
-						_gate_low = minf(_gate_low,lateral-float(_pit[index].rw)-10.0)
-						_gate_high = maxf(_gate_high,lateral+float(_pit[index].lw)+10.0)
+						_gates.append(Vector2(lateral-float(_pit[index].rw)-10.0,lateral+float(_pit[index].lw)+10.0))
 	return {"ok":true}
 
 func get_length_m() -> float:
@@ -194,9 +193,12 @@ func crossing_fraction(from: Vector3, to: Vector3) -> float:
 	var fraction := -first/(last-first)
 	var point := from.lerp(to,fraction)
 	var lateral := (point-_line_origin).dot(_line_left)
-	if lateral < _gate_low or lateral > _gate_high or absf(point.y-_line_origin.y) > 5.0:
+	if absf(point.y-_line_origin.y) > 5.0:
 		return -1
-	return fraction
+	for gate in _gates:
+		if lateral >= gate.x and lateral <= gate.y:
+			return fraction
+	return -1
 
 func recovery_point(position: Vector3, hint_s_m: float, finish_armed: bool) -> Dictionary:
 	var point := _project_main(position,hint_s_m)

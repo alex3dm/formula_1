@@ -24,9 +24,12 @@ func run(_tree: SceneTree, t: RefCounted) -> void:
 		t.expect(io.files["memory/save.json"] == before and store.history(owner).is_empty(), "failure preserves disk and memory")
 		t.expect(store.save_run(run_record).ok and store.save_run(run_record).ok, "retry succeeds idempotently")
 		t.expect(store.history(owner).size() == 1, "retry creates exactly one record")
+		store.close()
 		var reopened: RefCounted = store_script.new("memory/save.json", io)
 		t.expect(reopened.open().ok and reopened.history(owner)[0].lap_times_ms == [134832,132516,131764], "reopen restores all lap times")
 		t.expect(reopened.list_profiles()[0].id == owner and reopened.list_profiles()[0].name == "Иван", "reopen restores identity")
+		reopened.close()
+		t.expect(store.open().ok,"original writer can reopen after reader closes")
 		var collision := run_record.duplicate(true)
 		collision.lap_times_ms[0] += 1
 		t.expect(not store.save_run(collision).ok, "same ID different result rejected")
@@ -45,6 +48,7 @@ func run(_tree: SceneTree, t: RefCounted) -> void:
 			preserved = true
 	t.expect(preserved, "corrupt bytes archived before replacement")
 	var future := Fixtures.document_with_history()
+	recovered.close()
 	future.schema_version = 2
 	io.files["memory/save.json"] = JSON.stringify(future)
 	var future_bytes: String = io.files["memory/save.json"]
@@ -72,9 +76,55 @@ func run(_tree: SceneTree, t: RefCounted) -> void:
 		var real_laps: Array[int] = [3000,2000,2500]
 		var next: Dictionary = real.make_run(created.profile.id, real_laps)
 		t.expect(real.save_run(next.run).ok, "real file result writes")
+		real.close()
 		var again: RefCounted = store_script.new(path)
 		t.expect(again.open().ok and again.history(created.profile.id).size() == 1, "real file restart restores history")
 	for suffix in ["", ".tmp", ".bak", ".bak.tmp"]:
 		if FileAccess.file_exists(path + suffix):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path + suffix))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(directory))
+	var exclusive_io := MemoryIO.new()
+	var writer: RefCounted = store_script.new("memory/exclusive.json",exclusive_io)
+	t.expect(writer.open().ok and writer.create_profile("Первый").ok,"exclusive owner can persist a profile")
+	var contender: RefCounted = store_script.new("memory/exclusive.json",exclusive_io)
+	t.expect(not contender.open().ok,"second live writer is rejected before a race can start")
+	t.expect(not contender.create_profile("Чужой").ok,"rejected writer cannot change acknowledged data")
+	writer = null
+	t.expect(contender.open().ok and contender.list_profiles().size() == 1,"retry acquires released writer and restores only acknowledged profiles")
+	var corrupt_dir := "user://race-corrupt-"+str(OS.get_process_id())+"-"+str(Time.get_ticks_usec())
+	var corrupt_path := corrupt_dir+"/save.json"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(corrupt_dir))
+	var original := PackedByteArray([123,34,110,97,109,101,34,58,34,255,254,34,125])
+	var corrupt_file := FileAccess.open(corrupt_path,FileAccess.WRITE)
+	corrupt_file.store_buffer(original)
+	corrupt_file.close()
+	var backup_file := FileAccess.open(corrupt_path+".bak",FileAccess.WRITE)
+	backup_file.store_string(source)
+	backup_file.close()
+	var binary_store: RefCounted = store_script.new(corrupt_path)
+	var binary_recovery: Dictionary = binary_store.open()
+	t.expect(binary_recovery.ok and binary_recovery.recovered,"valid backup can restore primary containing invalid UTF-8 bytes")
+	var binary_preserved := false
+	for name in DirAccess.get_files_at(corrupt_dir):
+		if name.begins_with("save.json.corrupt-"):
+			binary_preserved = FileAccess.get_file_as_bytes(corrupt_dir+"/"+name) == original
+	t.expect(binary_preserved,"corrupt archive preserves exact original bytes, not replacement characters")
+	binary_store.close()
+	var plausible := source.replace("Иван","BROKEN").to_utf8_buffer()
+	var invalid_index := plausible.find(0x42)
+	plausible[invalid_index] = 0xff
+	corrupt_file = FileAccess.open(corrupt_path,FileAccess.WRITE)
+	corrupt_file.store_buffer(plausible)
+	corrupt_file.close()
+	binary_store = store_script.new(corrupt_path)
+	binary_recovery = binary_store.open()
+	t.expect(binary_recovery.ok and binary_recovery.recovered,"invalid UTF-8 inside otherwise valid profile JSON is corruption, not a renamed driver")
+	var plausible_preserved := false
+	for name in DirAccess.get_files_at(corrupt_dir):
+		if name.begins_with("save.json.corrupt-"):
+			plausible_preserved = plausible_preserved or FileAccess.get_file_as_bytes(corrupt_dir+"/"+name) == plausible
+	t.expect(plausible_preserved,"well-shaped corrupt JSON is also archived byte-for-byte")
+	binary_store.close()
+	for name in DirAccess.get_files_at(corrupt_dir):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(corrupt_dir+"/"+name))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(corrupt_dir))

@@ -28,6 +28,21 @@ func run(_tree: SceneTree, t: RefCounted) -> void:
 	var after: Vector3 = actual.point_at(2.0).pose.origin
 	t.expect(actual.crossing_fraction(before,after) >= 0, "actual control line times lap")
 	t.expect(actual.crossing_fraction(actual.point_at(198.0).pose.origin,actual.point_at(202.0).pose.origin) < 0, "separate race start is not timing line")
+	var remote_from := Vector3(-10.65735245,0.2,-236.86798096)
+	var remote_to := Vector3(-11.07798099,0.2,-237.13829041)
+	var remote_start: Dictionary = actual.project(remote_from,5504.689)
+	var remote_end: Dictionary = actual.project(remote_to,remote_start.s_m)
+	t.expect(remote_start.outside_m <= 0 and remote_end.outside_m <= 0,"remote crossing reproduction stays on the actual road")
+	var remote_fraction: float = actual.crossing_fraction(remote_from,remote_to)
+	t.expect(remote_fraction < 0,"sideways motion 346m before control line is not a crossing")
+	var session := preload("res://scripts/race_session.gd").new()
+	session.begin("ivan",actual.get_length_m(),actual.get_length_m()-1.0)
+	session.tick(0.1,1.0,0.5)
+	for s in range(101,5502,100):
+		session.tick(1.0,float(s))
+	session.tick(1.0,remote_start.s_m)
+	session.tick(1.0,remote_end.s_m,remote_fraction)
+	t.expect(session.snapshot().lap_times_ms.is_empty(),"armed session cannot finish on the remote branch")
 	var pit_crossed := false
 	var last_position := Vector3.ZERO
 	var hint := 5419.0

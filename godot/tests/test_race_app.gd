@@ -47,6 +47,25 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	tree.root.add_child(app)
 	await tree.process_frame
 	t.expect(app.get_state().screen == "profiles" and app.get_runtime() == null, "startup selects profile, no automatic race")
+	for selected_id in ["marina","ivan"]:
+		await tree.process_frame
+		var rows := app.get_node("Menu/ProfilePage/DriverList/Rows")
+		var button: Button
+		for row in rows.get_children():
+			if row.get_meta("driver_id","") == selected_id:
+				button = row
+		if button != null:
+			var point := button.get_global_rect().get_center()
+			for pressed in [true,false]:
+				var event := InputEventMouseButton.new()
+				event.position = point
+				event.global_position = point
+				event.button_index = MOUSE_BUTTON_LEFT
+				event.pressed = pressed
+				tree.root.push_input(event,true)
+				await tree.process_frame
+		t.expect(store.snapshot().last_profile_id == selected_id,"real mouse selects existing driver: "+selected_id)
+		t.expect(rows.get_child_count() == 2,"selection rerender retains exactly two live profile rows")
 	t.expect(app.start_race().ok, "stored selected profile can start")
 	t.expect(not app.select_profile("marina").ok and store.snapshot().last_profile_id == "ivan", "cannot change running owner")
 	io.fail_next_rename_to("memory/app.json")

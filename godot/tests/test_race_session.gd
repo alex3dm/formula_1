@@ -58,6 +58,24 @@ func run(_tree: SceneTree, t: RefCounted) -> void:
 	for s in [398.0,2.0,398.0,2.0]:
 		bounced.tick(1.0,s,0.5 if s == 2.0 else -1.0)
 	t.expect(bounced.snapshot().lap_times_ms.is_empty(), "line bouncing earns no lap")
+	var backtracked := _started()
+	for s in [110.0,210.0,310.0,210.0,110.0,10.0,398.0]:
+		backtracked.tick(1.0,s)
+	backtracked.tick(1.0,2.0,0.5)
+	t.expect(backtracked.snapshot().lap_times_ms.is_empty() and not backtracked.snapshot().finish_armed,"armed reverse return and forward recrossing do not complete a lap")
+	for s in [102.0,202.0,302.0]:
+		backtracked.tick(1.0,s)
+	backtracked.tick(1.0,2.0,0.98)
+	t.expect(backtracked.snapshot().lap_times_ms.size() == 1,"forward revolution still finishes after rejected reverse recrossing")
+	var retained := _started()
+	for s in [110.0,210.0,310.0]:
+		retained.tick(1.0,s)
+	retained.tick(1.0,110.0,-1.0,true)
+	t.expect(retained.snapshot().finish_armed,"explicit recovery retains progress rather than treating relocation as backtracking")
+	for s in [210.0,310.0,398.0]:
+		retained.tick(1.0,s)
+	retained.tick(1.0,2.0,0.5)
+	t.expect(retained.snapshot().lap_times_ms.size() == 1,"recovered lap finishes on the next natural line crossing")
 	var rescue := _started()
 	for s in [110.0,210.0,310.0,395.0]:
 		rescue.tick(1.0,s)

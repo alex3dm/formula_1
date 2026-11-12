@@ -251,5 +251,7 @@ func _notification(what: int) -> void:
 		request_leave("quit")
 
 func _exit_tree() -> void:
+	if _store != null:
+		_store.close()
 	get_tree().paused = false
 	get_tree().auto_accept_quit = _previous_auto_quit

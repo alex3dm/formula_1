@@ -235,7 +235,8 @@ func _show(page_name: String) -> void:
 
 func _clear(parent: Node) -> void:
 	for child in parent.get_children():
-		child.free()
+		parent.remove_child(child)
+		child.queue_free()
 
 func show_profiles(profiles: Array[Dictionary], selected_id: String, error: String = "") -> void:
 	_show("ProfilePage")

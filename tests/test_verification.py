@@ -4,10 +4,46 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import select
+import time
 from tests.support import require_module
 
 
 class VerificationTests(unittest.TestCase):
+    def test_racing_save_has_one_writer_across_processes(self):
+        godot=os.environ.get('GODOT') or shutil.which('godot')
+        if not godot and Path('/Applications/Godot.app/Contents/MacOS/Godot').is_file():
+            godot='/Applications/Godot.app/Contents/MacOS/Godot'
+        if not godot:
+            self.skipTest('Godot unavailable')
+        root=Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            save=Path(directory)/'save.json'
+            command=[godot,'--headless','--path','godot','--script','res://tests/fixtures/race_lock_probe.gd','--',str(save)]
+            first=subprocess.Popen([*command,'--hold'],cwd=root,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+            try:
+                output=b''
+                deadline=time.monotonic()+15
+                while b'WRITER READY' not in output:
+                    remaining=deadline-time.monotonic()
+                    self.assertGreater(remaining,0,output.decode(errors='replace'))
+                    self.assertTrue(select.select([first.stdout],[],[],remaining)[0],'writer startup timed out')
+                    chunk=os.read(first.stdout.fileno(),4096)
+                    self.assertTrue(chunk,output.decode(errors='replace'))
+                    output+=chunk
+                before=save.read_bytes()
+                second=subprocess.run(command,cwd=root,capture_output=True,text=True,timeout=15)
+                self.assertEqual(second.returncode,2,second.stdout+second.stderr)
+                self.assertIn('WRITER BLOCKED',second.stdout)
+                self.assertEqual(save.read_bytes(),before,'rejected process must not change the save')
+            finally:
+                first.terminate()
+                first.communicate(timeout=10)
+            reopened=subprocess.run(command,cwd=root,capture_output=True,text=True,timeout=15)
+            self.assertEqual(reopened.returncode,0,reopened.stdout+reopened.stderr)
+            self.assertIn('WRITER READY',reopened.stdout)
+            self.assertEqual(save.read_bytes(),before,'process exit must release ownership without losing profiles')
+
     def test_required_racing_suites_cannot_be_omitted(self):
         verify=require_module('tools.verify')
         required=getattr(verify,'REQUIRED_GODOT_SUITES',())

@@ -4,6 +4,14 @@ var files: Dictionary = {}
 var denied_reads: Dictionary = {}
 var _write_failure := ""
 var _rename_failure := ""
+var _writers: Dictionary = {}
+
+func acquire_writer(path: String) -> Dictionary:
+	if _writers.has(path) and _writers[path].get_ref() != null:
+		return {"ok":false,"error":"writer_already_active"}
+	var lease := RefCounted.new()
+	_writers[path] = weakref(lease)
+	return {"ok":true,"lease":lease}
 
 func exists(path: String) -> bool:
 	return files.has(path)
@@ -34,6 +42,10 @@ func rename_file(from: String, to: String) -> Dictionary:
 func remove_file(path: String) -> Dictionary:
 	files.erase(path)
 	return {"ok": true}
+
+func copy_file(from: String, to: String) -> Dictionary:
+	var source := read_text(from)
+	return write_text(to,source.text) if source.ok else source
 
 func fail_next_write(path: String) -> void:
 	_write_failure = path

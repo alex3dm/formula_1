@@ -94,6 +94,7 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 		await tree.physics_frame
 	t.expect(car.global_position.is_equal_approx(stop_position) and finish_count[0] == 1,"finish freezes real car and has no fourth lap")
 	t.expect(app.get_state().screen == "results" and app.get_state().save_status == "saved","real finish saved and displayed by app")
+	store.close()
 	var reopened := Store.new(path)
 	t.expect(reopened.open().ok,"save reopens after full flow")
 	var history := reopened.history(created.profile.id)

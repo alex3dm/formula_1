@@ -27,6 +27,9 @@ func begin(driver_id: String, length_m: float, initial_s_m: float) -> Dictionary
 	return {"ok":true}
 
 func _advance_milestones() -> void:
+	# Recompute from signed progress: ordinary reverse motion earns nothing.
+	# Explicit recovery is handled before progress changes in tick().
+	_milestones = 0
 	while _milestones < 3 and _progress+0.000001 >= (_milestones+1)*_length*0.25:
 		_milestones += 1
 

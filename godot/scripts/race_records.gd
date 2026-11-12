@@ -25,7 +25,7 @@ static func normalize_name(raw: String) -> Dictionary:
 		var code := raw.unicode_at(index)
 		if code < 32 or (code >= 127 and code <= 159):
 			return _error("Имя не должно содержать управляющие символы.")
-	var name := RegEx.create_from_string("\\s+").sub(raw, " ", true).strip_edges()
+	var name := RegEx.create_from_string("[\\s\\p{Z}]+").sub(raw, " ", true).strip_edges()
 	if name.length() < 1 or name.length() > 24:
 		return _error("Введите имя от 1 до 24 символов.")
 	return {"ok": true, "name": name, "key": name.to_lower()}
