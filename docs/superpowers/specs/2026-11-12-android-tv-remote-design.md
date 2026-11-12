@@ -4,8 +4,10 @@
 
 **Статус:** пользователь согласовал визуальный макет и раскладку словами
 «все устраивает». Свежий builder-check полного дизайна завершён:
-«nothing important left». Документ ожидает отдельного утверждения
-пользователем. Реализация Android-порта не начата.
+«nothing important left». Полный дизайн с названием **Race: Time Attack**
+и application ID **`com.race.timeattack.tv`** утверждён пользователем
+ответом «да» 2026-11-12. Разрешён переход к плану реализации, не установка
+SDK/принятие лицензий или начало реализации. Реализация Android-порта не начата.
 
 ## 1. Задача
 
@@ -256,12 +258,17 @@ INTERNET permission**, необходимое для сокетов даже б�
 ## 11. Подготовка сборки и границы разрешения
 
 Использовать stock Godot **4.7.2** export templates, без сборки движка,
-нового Android-плагина или стороннего runtime framework. По текущей
-документации базовый инструментарий: OpenJDK 17, Android Platform 35,
-Build-Tools 35.0.1, Platform-Tools 35+, Command-line Tools. NDK r28b
-28.1.13356709 и CMake 3.10.2.4988404 добавлять, если выбранный путь
-экспорта действительно требует их; исполнитель сверяет требования
-конкретного экспортера. Gradle/custom template не добавлять без нужды.
+нового Android-плагина или стороннего runtime framework. Уточнение при
+планировании по исходникам точного релиза: `package/show_in_android_tv`
+требует Gradle build; поэтому нужен штатный Android build template 4.7.2,
+а не сборка движка. Его `config.gradle` задаёт OpenJDK 17, compile/target
+API 36, min API 24, Build-Tools 36.1.0 и NDK 29.0.14206865. Предварительная
+справка API 35/Build-Tools 35.0.1/NDK r28b оказалась не соответствующей
+этому релизу. Перед установкой сверить именно скачанный официальный
+template, установить Platform-Tools и Command-line Tools; NDK/CMake —
+только если требуются этим путём. Gradle/Maven-зависимости также скачиваются
+лишь после разрешения на подготовку сборки. Это техническое уточнение
+условно разрешённого дизайном пути, не разрешение на установку.
 
 Нужные SDK/templates скачиваются только из официальных источников.
 **Установка инструментов, принятие SDK-лицензий и изменение общих Editor
@@ -337,6 +344,8 @@ Settings выполняются после отдельного явного р�
 - [Xiaomi: модель и Bluetooth-пульт, региональные варианты](https://www.mi.com/global/support/faq/details/KA-569529/).
 - [Godot 4.7: экспорт Android](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_android.html).
 - [Godot 4.7: Android export options](https://docs.godotengine.org/en/4.7/classes/class_editorexportplatformandroid.html).
+- [Godot 4.7.2: проверка Gradle для Android TV](https://github.com/godotengine/godot/blob/4.7.2-stable/platform/android/export/export_plugin.cpp),
+  [точные версии инструментария](https://github.com/godotengine/godot/blob/4.7.2-stable/platform/android/java/app/config.gradle).
 - [Godot 4.7: quit/Back и мобильный жизненный цикл](https://docs.godotengine.org/en/4.7/tutorials/inputs/handling_quit_requests.html).
 - [Godot 4.7: возможности renderers](https://docs.godotengine.org/en/4.7/tutorials/rendering/renderers.html).
 - [Godot 4.7: ресурсы и non-resource export filters](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html).
