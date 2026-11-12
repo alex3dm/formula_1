@@ -8,6 +8,32 @@ from tests.support import require_module
 
 
 class VerificationTests(unittest.TestCase):
+    def test_required_racing_suites_cannot_be_omitted(self):
+        verify=require_module('tools.verify')
+        required=getattr(verify,'REQUIRED_GODOT_SUITES',())
+        self.assertIn('race_flow',required)
+        complete='\n'.join(f'SUITE {name}: PASSED (1 checks)' for name in required)
+        complete+='\nGODOT TESTS: PASSED (12 checks)'
+        self.assertEqual(verify.check_test_result('godot',0,complete,'',required_suites=required),[])
+        for missing in required:
+            text='\n'.join(f'SUITE {name}: PASSED (1 checks)' for name in required if name!=missing)
+            text+='\nGODOT TESTS: PASSED (12 checks)'
+            with self.subTest(missing=missing):
+                self.assertTrue(verify.check_test_result('godot',0,text,'',required_suites=required))
+
+    def test_graphical_smoke_requires_explicit_save_path(self):
+        godot=os.environ.get('GODOT') or shutil.which('godot')
+        if not godot and Path('/Applications/Godot.app/Contents/MacOS/Godot').is_file():
+            godot='/Applications/Godot.app/Contents/MacOS/Godot'
+        if not godot:
+            self.skipTest('Godot unavailable')
+        root=Path(__file__).resolve().parents[1]
+        for args in ([],['--save-path','relative-player-save.json']):
+            with self.subTest(args=args):
+                result=subprocess.run([godot,'--headless','--path','godot','--script','res://tools/smoke_time_attack.gd','--',*args],cwd=root,capture_output=True,text=True,timeout=15)
+                self.assertNotEqual(result.returncode,0)
+                self.assertIn('SMOKE: --save-path must be an absolute path',result.stdout+result.stderr)
+
     def test_process_timeout_preserves_partial_diagnostics(self):
         run=getattr(require_module('tools.verify'),'run_logged_process',None)
         self.assertTrue(callable(run),'logged process runner is missing')

@@ -8,6 +8,12 @@ import shutil
 import subprocess
 import sys
 
+REQUIRED_GODOT_SUITES = (
+    'import', 'vehicle', 'cameras', 'integration',
+    'race_records', 'race_store', 'race_route', 'race_session',
+    'race_drive', 'race_menu', 'race_app', 'race_flow',
+)
+
 
 def check_process(returncode: int, stdout: str, stderr: str) -> list[str]:
     errors=[]
@@ -129,7 +135,7 @@ def main(argv=None):
             return 1
         errors=check_process(result.returncode,result.stdout,result.stderr) if name=='import' else check_test_result(
             name,result.returncode,result.stdout,result.stderr,
-            required_suites=['import','vehicle','cameras','integration'] if name=='godot' else [])
+            required_suites=REQUIRED_GODOT_SUITES if name=='godot' else [])
         if errors:
             print('VERIFICATION: FAILED — '+name+'\n'+'\n'.join(errors)+'\nLogs: '+str(log_dir),file=sys.stderr)
             return 1

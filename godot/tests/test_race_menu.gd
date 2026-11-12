@@ -33,6 +33,23 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	t.expect(menu.get_node("ResultPage/BestLapLabel").text.contains("3"), "winning lap shown")
 	t.expect(menu.get_node("ResultPage/ComparisonPrevious").text.contains("−1.844") and menu.get_node("ResultPage/ComparisonRecord").text.contains("−0.476"), "both comparisons rendered")
 	t.expect(menu.get_node("ResultPage/DriverTitle").text.contains("Иван"), "result owner shown")
+	# Verification replay is also JSON input: preserve integer identity before
+	# rendering ties, instead of displaying a nonexistent winning lap zero.
+	var replay_script := load("res://tools/smoke_time_attack.gd") as Script
+	var has_replay := replay_script != null and replay_script.get_script_method_list().any(func(method: Dictionary) -> bool: return method.name == "canonical_report")
+	t.expect(has_replay,"graphical replay validates JSON number types")
+	if has_replay:
+		var tie_source := Fixtures.run_record("replay","ivan",3,[132240,132240,132240])
+		var saved_doc: Dictionary = Records.add_run(document,tie_source).document
+		var raw_report: Variant = JSON.parse_string(JSON.stringify({"save":saved_doc,"game":{"completed":true},"snapshots":[{"phase":"running","lap_number":2,"elapsed_lap_ms":27,"lap_times_ms":[132240]}]}))
+		var checked: Dictionary = replay_script.canonical_report(raw_report)
+		t.expect(checked.ok and checked.report.snapshots[0].lap_number is int,"replay snapshot has canonical lap number")
+		if checked.ok:
+			var replay_doc: Dictionary = checked.report.save
+			var replay_run: Dictionary = replay_doc.runs[-1]
+			menu.show_result(replay_doc.profiles[0],replay_run,Records.summarize(replay_doc,replay_run),true)
+			t.expect(menu.get_node("ResultPage/BestLapLabel").text == "Лучший круг: 1 из 3","JSON replay of equal laps chooses real first lap")
+			t.expect(menu.get_node("ResultPage/DriverTitle").text.ends_with("№3"),"replay run number not decimal")
 	var first_doc: Dictionary = Records.add_profile(document,"Новый","new","2026-11-11T12:00:00Z").document
 	var first := Fixtures.run_record("first","new",1,[1000,1200,1100])
 	menu.show_result(first_doc.profiles[-1],first,Records.summarize(first_doc,first),true)
