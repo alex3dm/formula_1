@@ -8,6 +8,7 @@ const PANEL := Color(0.075,0.105,0.135)
 const BORDER := Color(0.20,0.26,0.31)
 const Platform = preload("res://scripts/race_platform.gd")
 const TvLayout = preload("res://scripts/race_tv_layout.gd")
+const NameKeyboard = preload("res://scripts/race_name_keyboard.gd")
 
 signal profile_selected(driver_id: String)
 signal profile_create_requested(name: String)
@@ -30,7 +31,8 @@ var _selected_driver_id := ""
 var _active_page := ""
 var _credits_origin := "ProfilePage"
 var _focus_by_page: Dictionary = {}
-var _focus_revision := 0
+var _focus_preferred := ""
+var _keyboard: Control
 
 func configure_tv(enabled: bool) -> void:
 	assert(not is_node_ready(),"Configure TV presentation before ready")
@@ -133,7 +135,11 @@ func _ready() -> void:
 	input.text_submitted.connect(func(_text: String) -> void: profile_create_requested.emit(input.text))
 	profile.add_child(input)
 	_label(profile,"NameHint","От 1 до 24 символов · без регистрации",19)
-	_button(profile,"CreateButton","+ Создать профиль",func() -> void: profile_create_requested.emit(input.text))
+	_button(profile,"CreateButton","+ Создать профиль",func() -> void:
+		if _tv_mode:
+			_keyboard.open()
+		else:
+			profile_create_requested.emit(input.text))
 	_label(profile,"ErrorLabel","",21,Color(1,0.64,0.59))
 	var profile_details := _button(profile,"ErrorDetailsButton","Подробности ошибки",func() -> void: show_error_details(get_node("ProfilePage/ErrorLabel").text))
 	profile_details.hide()
@@ -220,6 +226,12 @@ func _ready() -> void:
 		else:
 			OS.shell_open(str(meta)))
 	add_child(credits)
+	if _tv_mode:
+		_keyboard = NameKeyboard.new()
+		_keyboard.name = "NameKeyboard"
+		_keyboard.submitted.connect(func(raw_name: String) -> void: profile_create_requested.emit(raw_name))
+		_keyboard.cancelled.connect(func() -> void: _refresh_tv_focus("CreateButton"))
+		add_child(_keyboard)
 	resized.connect(_layout)
 	_layout()
 	show_profiles([],"")
@@ -431,21 +443,25 @@ func _refresh_tv_focus(preferred: String = "") -> void:
 	if not _tv_mode:
 		return
 	_layout()
-	_focus_revision += 1
-	_focus_tv_page.call_deferred(_active_page,preferred,_focus_revision)
+	_focus_preferred = preferred
+	if not get_tree().process_frame.is_connected(_focus_tv_page):
+		get_tree().process_frame.connect(_focus_tv_page,CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 
-func _focus_tv_page(page: String, preferred: String, revision: int) -> void:
-	await get_tree().process_frame
-	if revision != _focus_revision or not is_visible_in_tree() or _confirm.visible:
+func _focus_tv_page() -> void:
+	if not is_visible_in_tree() or _confirm.visible or (_keyboard != null and _keyboard.visible):
 		return
-	TvLayout.focus_page(self,page,preferred if not preferred.is_empty() else str(_focus_by_page.get(page,"")))
+	TvLayout.focus_page(self,_active_page,_focus_preferred if not _focus_preferred.is_empty() else str(_focus_by_page.get(_active_page,"")))
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus != null:
 		_reveal_focus(focus)
 
-func _reveal_focus(control: Control) -> void:
-	await get_tree().process_frame
-	if not is_instance_valid(control) or not control.is_visible_in_tree() or not control.has_focus():
+func _reveal_focus(_control: Control) -> void:
+	if not get_tree().process_frame.is_connected(_ensure_focus_visible):
+		get_tree().process_frame.connect(_ensure_focus_visible,CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+
+func _ensure_focus_visible() -> void:
+	var control := get_viewport().gui_get_focus_owner()
+	if control == null or not control.is_visible_in_tree() or not control.has_focus():
 		return
 	var parent := control.get_parent()
 	while parent != self and parent != null:
@@ -485,8 +501,20 @@ func _show_text_sections(title: String, sections: Array[String]) -> void:
 	_refresh_tv_focus()
 
 func close_top_layer() -> bool:
+	if _keyboard != null and _keyboard.visible:
+		_keyboard.cancel()
+		return true
 	if _active_page == "CreditsPage":
 		_show(_credits_origin)
 		_refresh_tv_focus()
 		return true
 	return false
+
+func profile_create_finished(result: Dictionary) -> void:
+	if _keyboard == null or not _keyboard.visible:
+		return
+	if result.ok:
+		_keyboard.hide()
+		_refresh_tv_focus("StartButton")
+	else:
+		_keyboard.show_error(str(result.error))

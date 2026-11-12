@@ -9,6 +9,7 @@ const SUITES := {
 	"race_drive":"res://tests/test_race_drive.gd", "race_menu":"res://tests/test_race_menu.gd",
 	"race_app":"res://tests/test_race_app.gd", "race_flow":"res://tests/test_race_flow.gd",
 	"tv_input":"res://tests/test_tv_input.gd", "tv_menu":"res://tests/test_tv_menu.gd",
+	"tv_keyboard":"res://tests/test_tv_keyboard.gd",
 }
 
 func _initialize() -> void:

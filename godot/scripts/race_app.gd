@@ -76,6 +76,7 @@ func create_profile(raw_name: String) -> Dictionary:
 		return _error("Сначала вернитесь к выбору гонщика.")
 	var result: Dictionary = _store.create_profile(raw_name)
 	_render_profiles("" if result.ok else result.error)
+	_menu.profile_create_finished(result)
 	return result
 
 func select_profile(driver_id: String) -> Dictionary:

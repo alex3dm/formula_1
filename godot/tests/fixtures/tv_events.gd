@@ -47,3 +47,27 @@ static func restore_bindings(saved: Dictionary) -> void:
 		InputMap.add_action(action,saved[action].deadzone)
 		for event in saved[action].events:
 			InputMap.action_add_event(action,event)
+
+static func navigate(tree: SceneTree, target: Control) -> bool:
+	var start := tree.root.gui_get_focus_owner()
+	if start == null or target == null:
+		return false
+	var paths: Dictionary = {start:[]}
+	var queue: Array[Control] = [start]
+	var directions := {"left":KEY_LEFT,"right":KEY_RIGHT,"top":KEY_UP,"bottom":KEY_DOWN}
+	while not queue.is_empty() and not paths.has(target):
+		var control: Control = queue.pop_front()
+		for direction in directions:
+			var path: NodePath = control.get("focus_neighbor_"+direction)
+			var neighbor := control.get_node_or_null(path) as Control if not path.is_empty() else null
+			if neighbor == null or paths.has(neighbor) or not neighbor.is_visible_in_tree():
+				continue
+			var route: Array = paths[control].duplicate()
+			route.append(directions[direction])
+			paths[neighbor] = route
+			queue.append(neighbor)
+	if not paths.has(target):
+		return false
+	for code in paths[target]:
+		await tap_key(tree,code)
+	return tree.root.gui_get_focus_owner() == target

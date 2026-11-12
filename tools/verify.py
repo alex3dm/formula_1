@@ -14,6 +14,7 @@ REQUIRED_GODOT_SUITES = (
     'race_drive', 'race_menu', 'race_app', 'race_flow',
     'tv_input',
     'tv_menu',
+    'tv_keyboard',
 )
 
 
