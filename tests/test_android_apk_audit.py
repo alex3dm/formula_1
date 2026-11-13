@@ -112,9 +112,9 @@ class AndroidApkAuditTests(unittest.TestCase):
             path.chmod(0o755)
         return sdk, godot
 
-    def external_tools(self, *, signature=SIGNATURE, probe='pass', badging=BADGING, xmltree=XMLTREE):
+    def external_tools(self, *, signature=SIGNATURE, probe='pass', badging=BADGING, xmltree=XMLTREE, version_stderr=False):
         def run(command, **kwargs):
-            text, code = '', 0
+            text, code, stderr = '', 0, ''
             executable, args = Path(command[0]).name, list(command[1:])
             if executable == 'apksigner':
                 if args == ['version']:
@@ -126,6 +126,8 @@ class AndroidApkAuditTests(unittest.TestCase):
             elif executable == 'aapt2':
                 if args == ['version']:
                     text = 'Android Asset Packaging Tool (aapt) 2.19-fixture\n'
+                    if version_stderr:
+                        text, stderr = '', text
                 elif args[:2] == ['dump', 'badging']:
                     text = badging
                 elif args[:2] == ['dump', 'permissions']:
@@ -159,8 +161,31 @@ class AndroidApkAuditTests(unittest.TestCase):
                     raise AssertionError(command)
             else:
                 raise AssertionError(command)
-            return subprocess.CompletedProcess(command, code, text, '')
+            return subprocess.CompletedProcess(command, code, text, stderr)
         return run
+
+    def test_build_tools_36_1_namespace_boolean_integer_and_badging_format(self):
+        module = self.module()
+        xml = (ROOT/'tests/fixtures/android_manifest_aapt2_36_1.txt').read_text()
+        badging = BADGING.replace("sdkVersion:'24'", "minSdkVersion:'24'")
+        self.assertEqual(module.manifest_errors(badging, xml, PERMISSIONS), [])
+        for wrong in (xml.replace('=24\n', '=23\n'),
+                      xml.replace('glEsVersion(0x01010281)=0x00030000', 'glEsVersion(0x01010281)=0x00020000'),
+                      xml.replace('required(0x0101028e)=false', 'required(0x0101028e)=true'),
+                      xml.replace('android.intent.category.LEANBACK_LAUNCHER', 'android.intent.category.LAUNCHER')):
+            self.assertTrue(module.manifest_errors(badging, wrong, PERMISSIONS))
+
+    def test_tool_version_on_stderr_is_preserved_in_report(self):
+        module = self.module()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sdk, godot = self.fixture_tools(root)
+            apk = root/'fixture.apk'
+            self.make_apk(apk)
+            with patch.object(module.subprocess, 'run', side_effect=self.external_tools(version_stderr=True)):
+                report = module.audit(apk, sdk=sdk, godot=godot, out=root/'audit')
+            self.assertEqual(report['status'], 'passed', report)
+            self.assertIn('Android Asset Packaging Tool', report['tool_versions']['aapt2'])
 
     def test_rejects_wrong_manifest_signature_or_abi(self):
         module = self.module()

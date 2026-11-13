@@ -82,14 +82,20 @@ def _xmltree(text):
             node = ET.SubElement(stack[-1][1], element[2])
             stack.append((indent, node))
             continue
-        attribute = re.match(r'^\s*A: ([\w:.-]+)(?:\(0x[0-9a-fA-F]+\))?=(.*)$', line)
+        attribute = re.match(r'^\s*A: ([^\s(=]+)(?:\(0x[0-9a-fA-F]+\))?=(.*)$', line)
         if attribute:
+            name = attribute[1]
+            namespace = 'http://schemas.android.com/apk/res/android:'
+            if name.startswith(namespace):
+                name = 'android:'+name.removeprefix(namespace)
             value = attribute[2].strip()
             if value.startswith('"'):
                 value = json.JSONDecoder().raw_decode(value)[0]
             elif re.fullmatch(r'\(type 0x[0-9a-fA-F]+\)0x[0-9a-fA-F]+', value):
                 value = str(int(value.split(')0x', 1)[1], 16))
-            stack[-1][1].set(attribute[1], value)
+            elif re.fullmatch(r'0x[0-9a-fA-F]+', value):
+                value = str(int(value, 16))
+            stack[-1][1].set(name, value)
     return root
 
 
@@ -104,7 +110,7 @@ def _activity_name(name):
 def manifest_errors(badging: str, xmltree: str, permissions: str) -> list[str]:
     errors = []
     checks = ((r"(?m)^package: name='com\.race\.timeattack\.tv'(?:\s|$)", 'package ID'),
-              (r"(?m)^sdkVersion:'24'$", 'min SDK 24'),
+              (r"(?m)^(?:sdkVersion|minSdkVersion):'24'$", 'min SDK 24'),
               (r"(?m)^targetSdkVersion:'36'$", 'target SDK 36'),
               (r"(?m)^application-label:'Race: Time Attack'$", 'application label'))
     for pattern, description in checks:
@@ -249,7 +255,7 @@ def _run(command, *, cwd, out, label, timeout=60):
     errors = check_process(result.returncode, result.stdout, result.stderr)
     if errors:
         raise ValueError(label+': '+'; '.join(errors))
-    return result.stdout
+    return result.stdout+('\n' if result.stdout and result.stderr else '')+result.stderr
 
 
 def _command_line(data):
