@@ -10,6 +10,27 @@ from tests.support import require_module
 
 
 class VerificationTests(unittest.TestCase):
+    def test_resource_checks_honor_gdignore_without_hiding_game_errors(self):
+        checker = require_module('tools.verify').resource_path_errors
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            scripts = root/'scripts'
+            scripts.mkdir()
+            (scripts/'game.gd').write_text('const SCENE = "res://missing-game.tscn"\n')
+            vendor = root/'android/build'
+            vendor.mkdir(parents=True)
+            (vendor/'.gdignore').write_text('\n')
+            (vendor/'instrumented.tscn').write_text('[ext_resource path="res://vendor-fixture.gd"]\n')
+            (vendor/'gradle-report.json').write_text('{"sdk":"/Users/vendor/Android/sdk"}')
+            errors = checker(root)
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn('scripts/game.gd', errors[0])
+            self.assertIn('missing-game.tscn', errors[0])
+            (vendor/'.gdignore').unlink()
+            errors = checker(root)
+            self.assertTrue(any('instrumented.tscn' in e for e in errors))
+            self.assertTrue(any('host-absolute path' in e for e in errors))
+
     def test_racing_save_has_one_writer_across_processes(self):
         godot=os.environ.get('GODOT') or shutil.which('godot')
         if not godot and Path('/Applications/Godot.app/Contents/MacOS/Godot').is_file():

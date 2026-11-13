@@ -84,7 +84,10 @@ Template Manager, затем Project → Install Android Build Template. Про�
 `godot/android/.build_version` и `godot/android/build/config.gradle`.
 В preset `gradle_build/gradle_build_directory="res://android"` — это **база**,
 экспортёр сам добавляет `build`; указание `res://android/build` даёт лишний
-`build/build`. Generated vendor/build файлы не коммитятся.
+`build/build`. Generated vendor/build файлы не коммитятся. Проверка путей
+исходников учитывает `.gdignore`, как редактор: vendor instrumentation и
+Gradle reports внутри build не считаются игровыми ресурсами. Проверки
+действительного APK payload и его import/remap targets при этом не ослабляются.
 
 ```bash
 python3 tools/prepare_android_tv.py --build-dir godot/android/build --banner godot/assets/branding/tv_banner.png

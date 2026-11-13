@@ -68,14 +68,23 @@ def check_test_result(kind, returncode, stdout, stderr, *, required_suites=()):
     return errors
 
 
+def _project_source_files(root):
+    """Mirror the editor's explicit ignore markers, not generated vendor trees."""
+    for directory, folders, names in os.walk(root):
+        folders[:] = sorted(p for p in folders if p not in {'.godot', '.backups'})
+        if '.gdignore' in names:
+            folders.clear()
+            continue
+        for name in sorted(names):
+            yield Path(directory)/name
+
+
 def resource_path_errors(root):
     """Validate component spelling, not Path.exists on case-folding filesystems."""
     root=Path(root)
     errors=[]
     extensions={'.gd','.tscn','.tres','.godot','.json','.import'}
-    for source in sorted(root.rglob('*')):
-        if any(p in {'.godot','.backups'} for p in source.relative_to(root).parts):
-            continue
+    for source in _project_source_files(root):
         if not source.is_file() or source.suffix not in extensions:
             continue
         if source.suffix=='.import':
