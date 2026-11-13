@@ -85,11 +85,12 @@ def miniature_entries():
             'assets/_cl_': command_line('--fullscreen', '--xr_mode_regular'),
             'assets/assets/track/track_manifest.json': b'{"circuit_id":"sochi-2021"}',
             'assets/assets/legal/third_party_notices.txt': b'legal-fixture',
-            'assets/scenes/race_app.tscn.remap': b'[remap]\npath="res://.godot/exported/app.scn"',
-            'assets/assets/track/sochi_2021.glb.import': b'[remap]\npath="res://.godot/imported/track.scn"',
-            'assets/assets/cars/mclaren_mp45.glb.import': b'[remap]\npath="res://.godot/imported/car.scn"',
-            'assets/.godot/exported/app.scn': b'app-fixture', 'assets/.godot/imported/track.scn': b'track-fixture',
-            'assets/.godot/imported/car.scn': b'car-fixture',
+            'assets/scenes/race_app.tscn.remap': b'[remap]\npath="res://.godot/exported/1/export-11111111111111111111111111111111-race_app.scn"',
+            'assets/assets/track/sochi_2021.glb.import': b'[remap]\npath="res://.godot/imported/sochi_2021.glb-22222222222222222222222222222222.scn"',
+            'assets/assets/cars/mclaren_mp45.glb.import': b'[remap]\npath="res://.godot/imported/mclaren_mp45.glb-33333333333333333333333333333333.scn"',
+            'assets/.godot/exported/1/export-11111111111111111111111111111111-race_app.scn': b'app-fixture',
+            'assets/.godot/imported/sochi_2021.glb-22222222222222222222222222222222.scn': b'track-fixture',
+            'assets/.godot/imported/mclaren_mp45.glb-33333333333333333333333333333333.scn': b'car-fixture',
             'res/drawable/tv_banner.png': (ROOT/'godot/assets/branding/tv_banner.png').read_bytes()}
 
 
@@ -147,6 +148,7 @@ class AndroidApkAuditTests(unittest.TestCase):
                         report.write_text(json.dumps({'payload_loaded': True, 'android_tv': True,
                             'sparse_index_loaded': True, 'effective_renderer': 'gl_compatibility',
                             'application_name': 'Race: Time Attack', 'viewport': [1920, 1080],
+                            'main_scene': 'res://scenes/race_menu.tscn' if probe == 'wrong_main_scene_report' else 'res://scenes/race_app.tscn',
                             'fullscreen': True, 'phase': 'roll_in', 'physics_frames': 8,
                             'mesh_count': 80, 'material_count': 50, 'texture_count': 32,
                             'payload_root': payload, 'android_runtime': 'not_run'}))
@@ -215,6 +217,16 @@ class AndroidApkAuditTests(unittest.TestCase):
                           'assets/private.keystore', 'assets/.godot/editor/cache.cfg', 'assets/fallback.pck'):
             self.assertTrue(check(names+[forbidden]), forbidden)
 
+    def test_inventory_rejects_raw_models_screenshots_and_unapproved_dependencies(self):
+        check = self.module().payload_entry_errors
+        names = list(miniature_entries())
+        for forbidden in ('assets/assets/cars/mclaren-mp45-formula-1/scene.gltf',
+                          'assets/screenshots/menu.png', 'assets/assets/track/menu.png',
+                          'assets/scripts/qa_lap.gdc',
+                          'assets/.godot/imported/menu.png-0123456789abcdef0123456789abcdef.ctex'):
+            with self.subTest(forbidden=forbidden):
+                self.assertTrue(check(names+[forbidden]), forbidden+' must not be accepted as game payload')
+
     def test_extract_rejects_traversal_duplicates_and_nonempty_destination(self):
         extract = self.module().extract_payload
         with tempfile.TemporaryDirectory() as directory:
@@ -253,7 +265,7 @@ class AndroidApkAuditTests(unittest.TestCase):
 
     def test_zero_exit_without_payload_marker_is_failure(self):
         module = self.module()
-        for mode in ('missing_marker', 'missing_report', 'error'):
+        for mode in ('missing_marker', 'missing_report', 'error', 'wrong_main_scene_report'):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 sdk, godot = self.fixture_tools(root)
@@ -314,11 +326,26 @@ class AndroidApkAuditTests(unittest.TestCase):
                                      'Android TV', str(resource_zip)], capture_output=True, text=True, timeout=60)
             checker = require_module('tools.verify').check_process
             self.assertEqual(checker(result.returncode, result.stdout, result.stderr), [])
-            for mode in ('intact', 'lost_json', 'lost_import'):
+            for mode in ('intact', 'lost_json', 'lost_import', 'wrong_main_scene'):
                 with self.subTest(mode=mode):
                     payload = root/mode
                     payload.mkdir()
-                    with zipfile.ZipFile(resource_zip) as archive:
+                    source_zip = resource_zip
+                    if mode == 'wrong_main_scene':
+                        source = root/'wrong-startup-source'
+                        shutil.copytree(ROOT/'godot', source,
+                            ignore=shutil.ignore_patterns('.godot', 'android', 'tests', 'tools', '.verification'))
+                        project = source/'project.godot'
+                        project.write_text(project.read_text().replace('run/main_scene="res://scenes/race_app.tscn"',
+                            'run/main_scene="res://scenes/race_menu.tscn"'))
+                        source_zip = root/'wrong-startup-resources.zip'
+                        changed = subprocess.run([godot, '--headless', '--path', str(source), '--export-pack',
+                            'Android TV', str(source_zip)], capture_output=True, text=True, timeout=60)
+                        self.assertEqual(checker(changed.returncode, changed.stdout, changed.stderr), [])
+                    with zipfile.ZipFile(source_zip) as archive:
+                        inventory_errors = self.module().payload_entry_errors(
+                            ['assets/'+name for name in archive.namelist()]+['assets/assets.sparsepck','assets/_cl_'])
+                        self.assertEqual(inventory_errors, [], 'approved cold export dependency inventory must remain loadable')
                         archive.extractall(payload)
                     if mode == 'lost_json':
                         (payload/'assets/track/track_manifest.json').unlink()
@@ -336,6 +363,7 @@ class AndroidApkAuditTests(unittest.TestCase):
                         self.assertIn('ANDROID PAYLOAD: PASSED', result.stdout)
                         report = json.loads(report_path.read_text())
                         self.assertTrue(report['payload_loaded'])
+                        self.assertEqual(report['main_scene'], 'res://scenes/race_app.tscn')
                         self.assertFalse(report['sparse_index_loaded'], 'ZIP fixture cannot claim real APK sparse evidence')
                         self.assertGreater(report['physics_frames'], 0)
                     else:

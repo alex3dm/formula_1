@@ -24,6 +24,49 @@ from tools.verify import check_process
 PACKAGE = 'com.race.timeattack.tv'
 ABIS = ('armeabi-v7a', 'arm64-v8a')
 BUILD_TOOLS = '36.1.0'
+RUNTIME_SCENES = frozenset(('race_app', 'race_menu', 'time_attack', 'main', 'track_root',
+                            'test_vehicle', 'camera_rig', 'hud'))
+RUNTIME_SCRIPTS = frozenset(('race_app', 'race_menu', 'main', 'test_vehicle', 'camera_rig', 'hud',
+    'race_input', 'race_platform', 'race_name_keyboard',
+    'race_tv_layout', 'race_records', 'race_store', 'race_file_io', 'race_route', 'race_session',
+    'time_attack_controller', 'track_loader'))
+TRACK_TEXTURES = ('fencesteel_color', 'barrierconcrete_color', 'concrete_normal', 'roadwhite_color',
+    'fencemesh_color', 'kerbred_color', 'facadeglass_color', 'facadesilver_color', 'roofwhite_color',
+    'parkgrass_color', 'facadeblue_color', 'facadepaleblue_color', 'seatblue_color', 'parkpavinglight_color',
+    'parkpaving_color', 'treebark_color', 'treeleaf_color', 'roadbase_color', 'asphalt_normal',
+    'runoffblue_color', 'vergegreen_color')
+CAR_TEXTURES = ('wheels_mat_BaseColor.jpg', 'wheels_mat_Metallic-wheels_mat_Roughness.png', 'wheels_mat_Normal.png',
+    'bottom_details_mat_BaseColor.jpg', 'bottom_details_mat_Metallic-bottom_details_mat_Roughness.png',
+    'bottom_details_mat_Normal.png', 'body_mat_BaseColor.jpg', 'body_mat_Metallic-body_mat_Roughness.png',
+    'body_mat_Normal.png', 'glass_details_mat_BaseColor-glass_details_mat_Alpha.png',
+    'glass_details_mat_Metallic-glass_details_mat_Roughness.png', 'glass_details_mat_Emissive.jpg',
+    'glass_details_mat_Normal.png', 'interior_mat_BaseColor.jpg',
+    'interior_mat_Metallic-interior_mat_Roughness.png', 'interior_mat_Normal.png')
+RUNTIME_ASSETS = frozenset(('assets/track/sochi_2021.glb', 'assets/cars/mclaren_mp45.glb',
+    *('assets/track/sochi_2021_sochi_'+name+'.png' for name in TRACK_TEXTURES),
+    *('assets/cars/mclaren_mp45_'+name for name in CAR_TEXTURES)))
+
+
+def _approved_payload_entry(path):
+    """A release-specific inventory contract, independent of source-tree files."""
+    if not path or path.endswith('/'):
+        return True  # Empty directory entries cannot carry extra content.
+    if path in {'project.binary', 'assets.sparsepck', '_cl_', '.godot/global_script_class_cache.cfg',
+                '.godot/uid_cache.bin', '.godot/extension_list.cfg',
+                'assets/track/track_manifest.json', 'assets/legal/third_party_notices.txt'}:
+        return True
+    if path in {p+suffix for p in RUNTIME_ASSETS for suffix in ('', '.import', '.remap')}:
+        return True
+    if path in {'scripts/'+name+suffix for name in RUNTIME_SCRIPTS for suffix in ('.gd', '.gdc', '.gd.remap')}:
+        return True
+    if path in {'scenes/'+name+suffix for name in RUNTIME_SCENES for suffix in ('.tscn', '.tscn.remap')}:
+        return True
+    imported = re.fullmatch(r'\.godot/imported/(.+)-[0-9a-f]{32}\.(scn|(?:s3tc\.|etc2\.|bptc\.|astc\.)?ctex)', path)
+    if imported:
+        return any(PurePosixPath(p).name == imported[1] and
+                   (p.endswith('.glb') == (imported[2] == 'scn')) for p in RUNTIME_ASSETS)
+    exported = re.fullmatch(r'\.godot/exported/\d+/export-[0-9a-f]{32}-(.+)\.scn', path)
+    return bool(exported and exported[1] in RUNTIME_SCENES)
 
 
 def _xmltree(text):
@@ -134,12 +177,13 @@ def payload_entry_errors(names: list[str]) -> list[str]:
     for name in names:
         if not name.startswith('assets/'):
             continue
-        relative = name.removeprefix('assets/').lower()
-        parts = PurePosixPath(relative).parts
-        if (any(p in {'tests', 'tools', 'android', '.backups', '.verification', '.git', 'raw', '.gradle'} for p in parts)
-                or relative.startswith(('.godot/editor/', 'assets/cars/mercedes'))
-                or relative.endswith(('.blend', '.blend1', '.bak', '.log', '.keystore', '.jks', '.pck', '.zip'))
-                or relative in {'project.godot', 'override.cfg'}):
+        relative = name.removeprefix('assets/')
+        lower = relative.lower()
+        parts = PurePosixPath(lower).parts
+        if (any(p in {'tests', 'tools', 'android', '.backups', '.verification', '.git', 'raw', '.gradle', 'screenshots'} for p in parts)
+                or lower.startswith(('.godot/editor/', 'assets/cars/mercedes', 'assets/cars/mclaren-mp45-formula-1/'))
+                or lower.endswith(('.blend', '.blend1', '.bak', '.log', '.keystore', '.jks', '.pck', '.zip'))
+                or lower in {'project.godot', 'override.cfg'} or not _approved_payload_entry(relative)):
             errors.append('Payload: forbidden entry '+name)
     return errors
 
@@ -306,6 +350,7 @@ def audit(apk: Path, *, sdk: Path, godot: Path, out: Path) -> dict:
             raise ValueError('Payload success marker/report missing')
         loaded = json.loads(probe_report.read_text())
         expected = {'payload_loaded': True, 'sparse_index_loaded': True, 'android_tv': True,
+                    'main_scene': 'res://scenes/race_app.tscn',
                     'effective_renderer': 'gl_compatibility', 'application_name': 'Race: Time Attack',
                     'viewport': [1920, 1080], 'fullscreen': True, 'phase': 'roll_in',
                     'payload_root': str(payload.resolve()), 'android_runtime': 'not_run'}

@@ -128,6 +128,41 @@ func _running(tree: SceneTree, app: Node, t: RefCounted) -> void:
 			break
 	t.expect(app.get_runtime().snapshot().phase == "running","actual 75m rolling start crosses timing line")
 
+func test_load_error_exit_cancel_restores_retry(tree: SceneTree, t: RefCounted) -> void:
+	for cancel_with in ["back","stay"]:
+		var io := MemoryIO.new()
+		io.files["load-error.json"] = JSON.stringify(Fixtures.document_with_history())
+		io.denied_reads["load-error.json"] = true
+		var store := Store.new("load-error.json",io)
+		var app := (load("res://scenes/race_app.tscn") as PackedScene).instantiate()
+		app.configure(store)
+		app.configure_platform(true,true)
+		tree.root.add_child(app)
+		await _frames(tree)
+		var menu: Control = app.get_node("Menu")
+		var diagnostic: String = menu.get_node("LoadErrorPage/Message").text
+		t.expect(app.get_state().screen == "load_error","unreadable save opens recovery screen")
+		await Events.tap_key(tree,KEY_ESCAPE)
+		await _frames(tree)
+		t.expect(app.get_state().screen == "confirm","load error root exit is safely confirmed")
+		if cancel_with == "back":
+			await _pair(tree,app)
+			await _release(tree)
+		else:
+			t.expect(menu.get_node("ConfirmDialog").get_cancel_button().has_focus(),"Stay remains the safe default")
+			await Events.tap_key(tree,KEY_ENTER)
+			await _frames(tree)
+		t.expect(app.get_state().screen == "load_error" and menu.get_node("LoadErrorPage/RetryButton").is_visible_in_tree(),"cancel exit restores load error Retry via "+cancel_with)
+		t.expect(menu.get_node("LoadErrorPage/Message").text == diagnostic,"cancel exit preserves original load diagnostic")
+		t.expect(tree.root.gui_get_focus_owner() == menu.get_node("LoadErrorPage/RetryButton"),"cancel exit restores usable Retry focus")
+		io.denied_reads.erase("load-error.json")
+		if menu.get_node("LoadErrorPage/RetryButton").is_visible_in_tree():
+			await Events.tap_key(tree,KEY_ENTER)
+			await _frames(tree)
+		t.expect(app.get_state().screen == "profiles" and store.snapshot().profiles.size() == 2 and store.snapshot().runs.size() == 3,"remote retry recovers original profiles/history after "+cancel_with)
+		app.free()
+		await _frames(tree)
+
 func test_background_and_reconnect_clear_controls(tree: SceneTree, t: RefCounted) -> void:
 	var fixture := await _fixture(tree,true)
 	var app: Node = fixture.app
@@ -206,6 +241,7 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	RaceInputRouter.set_driving_enabled(false)
 	await test_android_back_pair_echo_and_next_press(tree,t)
 	await test_back_top_layer_and_safe_root_exit(tree,t)
+	await test_load_error_exit_cancel_restores_retry(tree,t)
 	await test_background_and_reconnect_clear_controls(tree,t)
 	await test_pause_rescue_eligibility_and_progress(tree,t)
 	t.expect(tree.quit_on_go_back == previous_back and not tree.paused,"application cleanup restores host Back/pause configuration")

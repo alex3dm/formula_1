@@ -17,6 +17,7 @@ var _record_before: Variant = null
 var _pending := {}
 var _comparison := {}
 var _save_error := ""
+var _load_error := ""
 var _confirm_action := ""
 var _before_confirm := ""
 var _previous_auto_quit := true
@@ -83,10 +84,16 @@ func _load() -> void:
 	var opened: Dictionary = _store.open()
 	_loaded = opened.ok
 	if not opened.ok:
-		_screen = "load_error"
-		_menu.show_load_error(opened.error)
+		_show_load_error(opened.error)
 	else:
+		_load_error = ""
 		_render_profiles("История восстановлена из резервной копии." if opened.recovered else "")
+
+func _show_load_error(message: String) -> void:
+	_input_router.set_driving_enabled(false)
+	_load_error = message
+	_screen = "load_error"
+	_menu.show_load_error(message)
 
 func _error(message: String) -> Dictionary:
 	return {"ok":false,"error":message}
@@ -168,8 +175,7 @@ func _on_finished(result: Dictionary) -> void:
 			times.append(value)
 	var made: Dictionary = _store.make_run(str(_active_driver.id),times)
 	if not made.ok:
-		_screen = "load_error"
-		_menu.show_load_error("Не удалось подготовить результат: "+str(made.error))
+		_show_load_error("Не удалось подготовить результат: "+str(made.error))
 		return
 	_pending = made.run
 	_comparison = _store.comparison(_pending)
@@ -267,6 +273,8 @@ func confirm_leave(accepted: bool) -> void:
 		_menu.show_pause(_pause_origin == "running")
 	elif _before_confirm == "history":
 		_show_history()
+	elif _before_confirm == "load_error":
+		_show_load_error(_load_error)
 	elif not _pending.is_empty():
 		_render_result()
 	else:

@@ -46,6 +46,13 @@ func _run() -> void:
 	_report.effective_renderer = ProjectSettings.get_setting_with_override("rendering/renderer/rendering_method")
 	_report.viewport = [ProjectSettings.get_setting("display/window/size/viewport_width"),ProjectSettings.get_setting("display/window/size/viewport_height")]
 	_report.fullscreen = ProjectSettings.get_setting_with_override("display/window/size/mode") == Window.MODE_FULLSCREEN
+	var entry := str(ProjectSettings.get_setting("application/run/main_scene",""))
+	if entry.begins_with("uid://"):
+		var identity := ResourceUID.text_to_id(entry)
+		if ResourceUID.has_id(identity):
+			entry = ResourceUID.get_id_path(identity)
+	_report.main_scene = entry
+	_check(entry == "res://scenes/race_app.tscn","exported configured entry point must be the complete race application")
 	_check(_report.application_name == "Race: Time Attack","wrong TV application name")
 	_check(_report.effective_renderer == "gl_compatibility" and ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile") == "gl_compatibility","exported TV/native renderer mismatch")
 	_check(_report.viewport == [1920,1080] and _report.fullscreen,"exported 1080p/fullscreen settings missing")
@@ -70,7 +77,7 @@ func _run() -> void:
 		model.free()
 	_check(_report.mesh_count > 0 and _report.material_count > 0 and _report.texture_count > 0,"models/materials/textures did not load")
 	var store_script := load("res://scripts/race_store.gd") as Script
-	var app_scene := load("res://scenes/race_app.tscn") as PackedScene
+	var app_scene := load(entry) as PackedScene
 	if not _check(store_script != null and app_scene != null,"exported store/app failed to load") or not _errors.is_empty():
 		await _finish()
 		return

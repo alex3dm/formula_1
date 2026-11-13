@@ -160,11 +160,17 @@ Godot 4.7.2 Android payload — loose `assets/` + `assets/assets.sparsepck`,
 экспортированные `.godot/imported`/remap/кэш глобальных классов; это игровые
 зависимости **из APK**, не копия editor cache. Никакого `--import` payload,
 копирования файлов checkout или соседнего `--export-pack`.
+Inventory ограничен утверждёнными runtime scripts/scenes, конкретными моделями
+и текстурами и их штатными import/export remaps. Лишние raw-модели, screenshots,
+QA-код и неутверждённые imported-файлы отклоняются даже если игра их не загружает.
 
 Внешний `tools/android_payload_probe.gd` загружает actual binary project,
 штатный sparse index и remaps matching Godot, проверяет `android_tv` без
 `--tv-preview`, настройки/трассу/машину/материалы/текстуры/legal, коммитит
 изолированный профиль и двигает настоящий roll_in несколько physics frames.
+Он разрешает и запускает именно экспортированный `application/run/main_scene`,
+который должен указывать на полное приложение `race_app.tscn`; отдельное меню
+вместо игры не может пройти проверку. Entry point записывается в probe report.
 Это **payload load on desktop**, не Android runtime. Он выполняет код из APK:
 запускать только для доверенной собственной сборки, не как malware sandbox.
 
