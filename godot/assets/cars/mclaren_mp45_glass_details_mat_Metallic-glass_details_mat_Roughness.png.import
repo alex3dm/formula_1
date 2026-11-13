@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bed6352fk44f8"
 path.s3tc="res://.godot/imported/mclaren_mp45_glass_details_mat_Metallic-glass_details_mat_Roughness.png-7ada18fcaa8745664c685e4f36b2aca9.s3tc.ctex"
+path.etc2="res://.godot/imported/mclaren_mp45_glass_details_mat_Metallic-glass_details_mat_Roughness.png-7ada18fcaa8745664c685e4f36b2aca9.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cars/mclaren_mp45_glass_details_mat_Metallic-glass_details_mat_Roughness.png"
-dest_files=["res://.godot/imported/mclaren_mp45_glass_details_mat_Metallic-glass_details_mat_Roughness.png-7ada18fcaa8745664c685e4f36b2aca9.s3tc.ctex"]
+dest_files=["res://.godot/imported/mclaren_mp45_glass_details_mat_Metallic-glass_details_mat_Roughness.png-7ada18fcaa8745664c685e4f36b2aca9.s3tc.ctex", "res://.godot/imported/mclaren_mp45_glass_details_mat_Metallic-glass_details_mat_Roughness.png-7ada18fcaa8745664c685e4f36b2aca9.etc2.ctex"]
 
 [params]
 

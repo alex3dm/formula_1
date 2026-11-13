@@ -122,11 +122,57 @@ python3 tools/prepare_android_tv.py --build-dir godot/android/build --banner god
 "$GODOT" --headless --path godot --export-debug "Android TV" "$OUT/race-time-attack-tv-debug.apk"
 ```
 
-Preset отбирает зависимости игровых сцен и явный динамический GLB трассы,
-McLaren; JSON трассы и legal txt — точные non-resource includes. Tests/tools,
+Preset явно перечисляет небольшой runtime-набор scripts/scenes (selected-resource
+export не обходит все GDScript preload/load) и динамический GLB трассы,
+McLaren с их ресурсными зависимостями; JSON трассы и legal txt — точные non-resource includes. Tests/tools,
 raw/unused Mercedes, backup/cache/ключи не поставляются. Не исключать runtime
 `.godot/imported`: remap должен разрешаться в реальном экспортированном payload.
 Root application name не переименовывать: это изменило бы ПК `user://`.
+
+Car texture imports генерируются в двух вариантах: прежний S3TC для ПК и
+дополнительный ETC2 для Android (`import_etc2_astc=true`). Не изменяются
+оригинальные изображения, материалы/GLB или параметры компрессии. Без этого
+Godot может экспортировать VRAM `.import` без Android-цели, даже с exit 0.
+SDK-free resource ZIP в Python-тестах проверяет холодную загрузку зависимости;
+он **не** заменяет проверку APK и никогда не используется как fallback аудита.
+
+## Аудит готового APK
+
+После успешной сборки, до передачи APK:
+
+```bash
+python3 tools/audit_android_apk.py --apk "$OUT/race-time-attack-tv-debug.apk" --sdk "$SDK" --godot "$GODOT" --out "$OUT/audit"
+```
+
+Аудитор ничего не подписывает и не меняет. Использует строго Build-Tools
+36.1.0: `apksigner verify --verbose --print-certs`, `aapt2 dump`
+(`badging`, `xmltree --file AndroidManifest.xml`, `permissions`, `resources`),
+`zipalign -c -P 16 -v 4`. stdout/stderr/exit каждого процесса сохраняются
+отдельно. Нет инструмента/подписи/fingerprint, одной ABI, JSON/remap/текстуры,
+баннера, TV-launcher/GLES3, маркера probe или содержательного отчёта — FAIL,
+включая Godot errors при exit 0. Required Vulkan и неожиданные permissions
+тоже отклоняются. Stock immersive mode доказывается `--fullscreen` в `assets/_cl_`
+и экспортированными настройками, а не выдуманным manifest-атрибутом fullscreen.
+
+Godot 4.7.2 Android payload — loose `assets/` + `assets/assets.sparsepck`,
+не обычный `game.pck`. Извлекается только фактическое содержимое этого APK,
+с проверкой traversal/duplicates/symlinks и новым каталогом. Внутри есть
+экспортированные `.godot/imported`/remap/кэш глобальных классов; это игровые
+зависимости **из APK**, не копия editor cache. Никакого `--import` payload,
+копирования файлов checkout или соседнего `--export-pack`.
+
+Внешний `tools/android_payload_probe.gd` загружает actual binary project,
+штатный sparse index и remaps matching Godot, проверяет `android_tv` без
+`--tv-preview`, настройки/трассу/машину/материалы/текстуры/legal, коммитит
+изолированный профиль и двигает настоящий roll_in несколько physics frames.
+Это **payload load on desktop**, не Android runtime. Он выполняет код из APK:
+запускать только для доверенной собственной сборки, не как malware sandbox.
+
+`audit/report.json` связывает APK SHA-256, certificate SHA-256, ID, обе ABI,
+tool versions и probe/log paths; по умолчанию `android_runtime="not_run"`.
+Хэш проверяется повторно после аудита. Повторный аудит требует нового `out`,
+не перезаписывает чужие отчёты. После source-исправлений APK пересобрать и
+проверить заново; старый hash/отчёт не переносить на новый файл.
 
 ## Установка и обновление — отдельный device gate
 

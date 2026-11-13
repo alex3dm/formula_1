@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dcsckwryfc7df"
 path.s3tc="res://.godot/imported/mclaren_mp45_body_mat_Metallic-body_mat_Roughness.png-049e0560910331b193ff5765b8c178c5.s3tc.ctex"
+path.etc2="res://.godot/imported/mclaren_mp45_body_mat_Metallic-body_mat_Roughness.png-049e0560910331b193ff5765b8c178c5.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cars/mclaren_mp45_body_mat_Metallic-body_mat_Roughness.png"
-dest_files=["res://.godot/imported/mclaren_mp45_body_mat_Metallic-body_mat_Roughness.png-049e0560910331b193ff5765b8c178c5.s3tc.ctex"]
+dest_files=["res://.godot/imported/mclaren_mp45_body_mat_Metallic-body_mat_Roughness.png-049e0560910331b193ff5765b8c178c5.s3tc.ctex", "res://.godot/imported/mclaren_mp45_body_mat_Metallic-body_mat_Roughness.png-049e0560910331b193ff5765b8c178c5.etc2.ctex"]
 
 [params]
 

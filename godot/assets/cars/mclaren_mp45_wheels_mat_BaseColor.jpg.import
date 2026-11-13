@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://vio1vmhiu0m3"
 path.s3tc="res://.godot/imported/mclaren_mp45_wheels_mat_BaseColor.jpg-d551f4d98d6d56473919253f37947068.s3tc.ctex"
+path.etc2="res://.godot/imported/mclaren_mp45_wheels_mat_BaseColor.jpg-d551f4d98d6d56473919253f37947068.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cars/mclaren_mp45_wheels_mat_BaseColor.jpg"
-dest_files=["res://.godot/imported/mclaren_mp45_wheels_mat_BaseColor.jpg-d551f4d98d6d56473919253f37947068.s3tc.ctex"]
+dest_files=["res://.godot/imported/mclaren_mp45_wheels_mat_BaseColor.jpg-d551f4d98d6d56473919253f37947068.s3tc.ctex", "res://.godot/imported/mclaren_mp45_wheels_mat_BaseColor.jpg-d551f4d98d6d56473919253f37947068.etc2.ctex"]
 
 [params]
 

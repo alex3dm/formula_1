@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+import zipfile
 
 from tests.support import require_module
 
@@ -61,6 +62,20 @@ func _initialize() -> void:
 \t\tfor key in config.get_section_keys(section):
 \t\t\tresult[section][key] = config.get_value(section,key)
 \tprint("CONFIG_JSON: ",JSON.stringify(result))
+\tquit(0)
+'''
+
+EXPORTED_CLOSURE_PROBE = '''extends SceneTree
+func _initialize() -> void:
+\tfor path in ["res://scripts/race_platform.gd","res://scripts/race_store.gd","res://scenes/time_attack.tscn"]:
+\t\tif not ResourceLoader.exists(path) or load(path) == null:
+\t\t\tprint("CLOSURE: missing runtime dependency ",path)
+\t\t\tquit(1)
+\t\t\treturn
+\tif not OS.has_feature("android_tv"):
+\t\tquit(1)
+\t\treturn
+\tprint("EXPORTED CLOSURE: PASSED")
 \tquit(0)
 '''
 
@@ -122,14 +137,18 @@ def preset_errors(config):
 
 
 class AndroidTvExportTests(unittest.TestCase):
-    def read_preset(self):
-        path = ROOT/'godot/export_presets.cfg'
-        self.assertTrue(path.is_file(), 'Android TV export preset is missing')
+    def godot(self):
         godot = os.environ.get('GODOT') or shutil.which('godot')
         if not godot and Path('/Applications/Godot.app/Contents/MacOS/Godot').is_file():
             godot = '/Applications/Godot.app/Contents/MacOS/Godot'
         if not godot:
             self.skipTest('Godot required to parse ConfigFile; SDK is not required')
+        return godot
+
+    def read_preset(self):
+        path = ROOT/'godot/export_presets.cfg'
+        self.assertTrue(path.is_file(), 'Android TV export preset is missing')
+        godot = self.godot()
         with tempfile.TemporaryDirectory() as directory:
             script = Path(directory)/'read_config.gd'
             script.write_text(CONFIG_READER)
@@ -139,6 +158,27 @@ class AndroidTvExportTests(unittest.TestCase):
         rows = [s.removeprefix('CONFIG_JSON: ') for s in result.stdout.splitlines() if s.startswith('CONFIG_JSON: ')]
         self.assertEqual(len(rows), 1, result.stdout+result.stderr)
         return json.loads(rows[0])
+
+    def test_sdk_free_export_keeps_gdscript_preload_dependencies(self):
+        godot = self.godot()
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory)/'synthetic-resources.zip'
+            exported = subprocess.run([godot, '--headless', '--path', str(ROOT/'godot'), '--export-pack',
+                                       'Android TV', str(fixture)], capture_output=True, text=True, timeout=60)
+            checker = require_module('tools.verify').check_process
+            self.assertEqual(checker(exported.returncode, exported.stdout, exported.stderr), [])
+            self.assertTrue(fixture.is_file(), 'SDK-free resource export must produce a real ZIP')
+            payload = Path(directory)/'payload'
+            payload.mkdir()
+            with zipfile.ZipFile(fixture) as archive:
+                archive.extractall(payload)  # Our own trusted resource fixture, not a supplied APK.
+            script = Path(directory)/'closure.gd'
+            script.write_text(EXPORTED_CLOSURE_PROBE)
+            result = subprocess.run([godot, '--headless', '--rendering-method', 'gl_compatibility',
+                                     '--path', str(payload), '--script', str(script)], cwd=payload,
+                                    capture_output=True, text=True, timeout=20)
+            self.assertEqual(checker(result.returncode, result.stdout, result.stderr), [], result.stdout+result.stderr)
+            self.assertIn('EXPORTED CLOSURE: PASSED', result.stdout)
 
     def test_tv_preset_identity_abi_features_and_filters(self):
         config = self.read_preset()
