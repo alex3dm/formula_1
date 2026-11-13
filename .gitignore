@@ -20,3 +20,10 @@ __pycache__/
 
 *.tmp
 *.swp
+
+# Android vendor template, build caches and local signing credentials.
+godot/android/
+.gradle/
+export_credentials.cfg
+*.keystore
+*.jks

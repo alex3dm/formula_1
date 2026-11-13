@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180">
+  <title>Race: Time Attack</title>
+  <desc>Original racing-line emblem and outlined wordmark. No external fonts or trademarks.</desc>
+  <rect width="320" height="180" fill="#111f29"/>
+  <path d="M0 162H320" stroke="#24414b" stroke-width="2"/>
+  <path d="M22 52H62Q87 52 87 77V107Q87 130 64 130H42Q22 130 22 110V90Q22 80 32 80H48Q58 80 58 70V52" fill="none" stroke="#59e6bf" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M85 86H93M85 94H93M85 102H93" stroke="#f2f7fc" stroke-width="3"/>
+  <path d="M20 142H64M20 148H50" stroke="#59e6bf" stroke-width="2"/>
+  <g transform="translate(111 48)" fill="none" stroke="#f2f7fc" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M0 26V0H12Q19 0 19 7Q19 14 12 14H0M11 14L20 26"/>
+    <path d="M28 26L38 0L48 26M32 17H44"/>
+    <path d="M77 3Q73 0 67 0Q57 0 57 13Q57 26 67 26Q73 26 77 23"/>
+    <path d="M105 0H87V26H105M87 13H101"/>
+    <path d="M117 7V8M117 20V21" stroke="#59e6bf" stroke-width="4"/>
+  </g>
+  <g transform="translate(111 94)" fill="none" stroke="#59e6bf" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M0 0H12M6 0V16M18 0H26M22 0V16M18 16H26M32 16V0L38 9L44 0V16M62 0H50V16H62M50 8H59"/>
+    <path d="M76 16L82 0L88 16M78 11H86M94 0H106M100 0V16M112 0H124M118 0V16M130 16L136 0L142 16M132 11H140M160 2Q157 0 154 0Q148 0 148 8Q148 16 154 16Q157 16 160 14M166 0V16M178 0L166 9L178 16"/>
+  </g>
+  <path d="M111 128H290" stroke="#24414b" stroke-width="2"/>
+  <path d="M111 128H174" stroke="#59e6bf" stroke-width="2"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Race: Time Attack</title>
+  <rect width="512" height="512" rx="100" fill="#111f29"/>
+  <path d="M142 132H310Q370 132 370 192V294Q370 366 300 366H192Q132 366 132 306V242Q132 208 166 208H246Q280 208 280 174V132" fill="none" stroke="#59e6bf" stroke-width="26" stroke-linejoin="round"/>
+  <path d="M166 156H306Q346 156 346 196V292Q346 342 296 342H194Q156 342 156 304V244Q156 232 170 232H244Q304 232 304 172" fill="none" stroke="#f2f7fc" stroke-width="5"/>
+  <path d="M357 242H383M357 260H383M357 278H383" stroke="#f2f7fc" stroke-width="8"/>
+  <path d="M84 396H230M84 414H180" stroke="#59e6bf" stroke-width="8" stroke-linecap="round"/>
+</svg>
