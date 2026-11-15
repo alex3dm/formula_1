@@ -8,7 +8,10 @@ const DESKTOP := {"vehicle_accelerate":KEY_W,"vehicle_brake_reverse":KEY_S,
 	"camera_top":KEY_1,"camera_chase":KEY_2,"camera_cockpit":KEY_3,"camera_cycle":KEY_TAB,
 	"race_back":KEY_ESCAPE}
 
+signal controls_cleared()
+
 var _driving_enabled := true
+var _touch_axes := Vector2.ZERO
 var _tv_events: Array[Dictionary] = []
 var _down: Dictionary = {}
 var _claimed: Dictionary = {}
@@ -84,6 +87,14 @@ func clear_held() -> void:
 	for action in DRIVE:
 		if InputMap.has_action(action):
 			Input.action_release(action)
+	clear_touch_axes()
+	controls_cleared.emit()
+
+func set_touch_axes(axes: Vector2) -> void:
+	_touch_axes = Vector2(clampf(axes.x,-1,1),clampf(axes.y,-1,1)) if _driving_enabled and axes.is_finite() else Vector2.ZERO
+
+func clear_touch_axes() -> void:
+	_touch_axes = Vector2.ZERO
 
 func _source(event: InputEvent) -> String:
 	if event is InputEventKey:
@@ -179,8 +190,8 @@ func _strength(action: StringName) -> float:
 func driving_axes() -> Vector2:
 	if not _driving_enabled:
 		return Vector2.ZERO
-	return Vector2(_strength(&"vehicle_accelerate")-_strength(&"vehicle_brake_reverse"),
-		_strength(&"vehicle_right")-_strength(&"vehicle_left"))
+	return Vector2(clampf(_strength(&"vehicle_accelerate")-_strength(&"vehicle_brake_reverse")+_touch_axes.x,-1,1),
+		clampf(_strength(&"vehicle_right")-_strength(&"vehicle_left")+_touch_axes.y,-1,1))
 
 func _joy_connection_changed(device: int, _connected: bool) -> void:
 	for source in _down.keys():
