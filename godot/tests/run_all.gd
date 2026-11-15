@@ -12,6 +12,7 @@ const SUITES := {
 	"tv_keyboard":"res://tests/test_tv_keyboard.gd",
 	"tv_app":"res://tests/test_tv_app.gd",
 	"tv_rendering":"res://tests/test_tv_rendering.gd",
+	"touch_input":"res://tests/test_touch_input.gd",
 }
 
 func _initialize() -> void:

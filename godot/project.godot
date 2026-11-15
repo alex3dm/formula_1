@@ -12,6 +12,8 @@ config_version=5
 
 config/name="Сочи Автодром — реконструкция 2021"
 config/name.android_tv="Race: Time Attack"
+config/name.android_touch="Race: Time Attack"
+config/version="0.1.0"
 run/main_scene="res://scenes/race_app.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 
@@ -27,6 +29,9 @@ window/size/window_width_override=1280
 window/size/window_height_override=720
 window/size/mode.android_tv=3
 window/handheld/orientation.android_tv=0
+window/size/mode.android_touch=3
+window/handheld/orientation.android_touch=0
+window/stretch/aspect.android_touch="expand"
 window/stretch/mode="viewport"
 
 [rendering]
@@ -34,5 +39,6 @@ window/stretch/mode="viewport"
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="gl_compatibility"
 renderer/rendering_method.android_tv="gl_compatibility"
+renderer/rendering_method.android_touch="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0.38, 0.55, 0.74, 1)

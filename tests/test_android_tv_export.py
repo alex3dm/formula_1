@@ -12,7 +12,7 @@ import unittest
 import xml.etree.ElementTree as ET
 import zipfile
 
-from tests.support import require_module
+from tests.support import require_module, read_godot_config
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,22 +49,6 @@ TEMPLATE_MANIFEST = '''<?xml version="1.0" encoding="utf-8"?>
 </manifest>
 '''
 
-CONFIG_READER = '''extends SceneTree
-func _initialize() -> void:
-\tvar config := ConfigFile.new()
-\tvar error := config.load(OS.get_cmdline_user_args()[0])
-\tif error != OK:
-\t\tquit(1)
-\t\treturn
-\tvar result := {}
-\tfor section in config.get_sections():
-\t\tresult[section] = {}
-\t\tfor key in config.get_section_keys(section):
-\t\t\tresult[section][key] = config.get_value(section,key)
-\tprint("CONFIG_JSON: ",JSON.stringify(result))
-\tquit(0)
-'''
-
 EXPORTED_CLOSURE_PROBE = '''extends SceneTree
 func _initialize() -> void:
 \tfor path in ["res://scripts/race_platform.gd","res://scripts/race_store.gd","res://scenes/time_attack.tscn"]:
@@ -84,9 +68,9 @@ def preset_errors(config):
     """Test oracle: mutations must be rejected for the same reasons as source."""
     errors = []
     presets = [v for k, v in config.items() if k.startswith('preset.') and '.options' not in k]
-    mobile = [p for p in presets if p.get('platform') in {'Android', 'iOS', 'visionOS'}]
-    if len(mobile) != 1 or mobile[0].get('name') != 'Android TV':
-        errors.append('sole mobile preset must be Android TV')
+    tv = [p for p in presets if 'android_tv' in p.get('custom_features', '').split(',')]
+    if len(tv) != 1 or tv[0].get('name') != 'Android TV':
+        errors.append('exactly one TV preset required')
     preset = config.get('preset.0', {})
     options = config.get('preset.0.options', {})
     expected = {'package/unique_name': 'com.race.timeattack.tv', 'package/name': 'Race: Time Attack',
@@ -148,16 +132,7 @@ class AndroidTvExportTests(unittest.TestCase):
     def read_preset(self):
         path = ROOT/'godot/export_presets.cfg'
         self.assertTrue(path.is_file(), 'Android TV export preset is missing')
-        godot = self.godot()
-        with tempfile.TemporaryDirectory() as directory:
-            script = Path(directory)/'read_config.gd'
-            script.write_text(CONFIG_READER)
-            result = subprocess.run([godot, '--headless', '--path', str(ROOT/'godot'), '--script', str(script),
-                                     '--', str(path)], capture_output=True, text=True, timeout=20)
-        self.assertEqual(require_module('tools.verify').check_process(result.returncode, result.stdout, result.stderr), [])
-        rows = [s.removeprefix('CONFIG_JSON: ') for s in result.stdout.splitlines() if s.startswith('CONFIG_JSON: ')]
-        self.assertEqual(len(rows), 1, result.stdout+result.stderr)
-        return json.loads(rows[0])
+        return read_godot_config(ROOT, path)
 
     def test_sdk_free_export_keeps_gdscript_preload_dependencies(self):
         godot = self.godot()
@@ -196,8 +171,8 @@ class AndroidTvExportTests(unittest.TestCase):
         bad['preset.0']['include_filter'] = 'assets/legal/third_party_notices.txt'
         self.assertTrue(any('track_manifest.json' in e for e in preset_errors(bad)))
         bad = copy.deepcopy(config)
-        bad['preset.1'] = {'name': 'Phone', 'platform': 'Android', 'custom_features': ''}
-        self.assertIn('sole mobile preset must be Android TV', preset_errors(bad))
+        bad['preset.5'] = {'name': 'Duplicate TV', 'platform': 'Android', 'custom_features': 'android_tv'}
+        self.assertIn('exactly one TV preset required', preset_errors(bad))
 
     def test_overlay_preserves_template_and_is_idempotent(self):
         overlay = getattr(require_module('tools.prepare_android_tv'), 'apply_tv_overlay', None)

@@ -1,5 +1,9 @@
 # Race: Time Attack — Android TV
 
+Общая матрица пяти платформ: [building.md](building.md). Этот документ
+описывает **только TV**. Его Gradle-overlay не применяется к обычному
+`Android` preset, использующему stock prebuilt template без Gradle.
+
 Цель: Xiaomi TV A 50 2026; пакет `com.race.timeattack.tv`, один
 debug-подписанный APK ARMv7 + ARM64. Не AAB, не отдельный tester.
 Игра автономна: INTERNET нужен только существующей блокировке файла через

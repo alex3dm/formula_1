@@ -1,5 +1,50 @@
 """Test fixtures, never a source of real circuit geometry."""
 import importlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+
+CONFIG_READER = '''extends SceneTree
+func _initialize() -> void:
+\tvar config := ConfigFile.new()
+\tif config.load(OS.get_cmdline_user_args()[0]) != OK:
+\t\tquit(1)
+\t\treturn
+\tvar result := {}
+\tfor section in config.get_sections():
+\t\tresult[section] = {}
+\t\tfor key in config.get_section_keys(section):
+\t\t\tresult[section][key] = config.get_value(section,key)
+\tprint("CONFIG_JSON: ",JSON.stringify(result))
+\tquit(0)
+'''
+
+
+def read_godot_config(root: Path, path: Path) -> dict:
+    godot = os.environ.get("GODOT") or shutil.which("godot")
+    if not godot and Path("/Applications/Godot.app/Contents/MacOS/Godot").is_file():
+        godot = "/Applications/Godot.app/Contents/MacOS/Godot"
+    if not godot:
+        raise unittest.SkipTest("Godot required to parse ConfigFile; SDK is not required")
+    with tempfile.TemporaryDirectory() as directory:
+        script = Path(directory) / "read_config.gd"
+        script.write_text(CONFIG_READER)
+        result = subprocess.run([godot, "--headless", "--path", str(root / "godot"),
+                                 "--script", str(script), "--", str(path)],
+                                cwd=root, capture_output=True, text=True, timeout=20)
+    errors = require_module("tools.verify").check_process(result.returncode, result.stdout, result.stderr)
+    if errors:
+        raise AssertionError(errors)
+    rows = [line.removeprefix("CONFIG_JSON: ") for line in result.stdout.splitlines()
+            if line.startswith("CONFIG_JSON: ")]
+    if len(rows) != 1:
+        raise AssertionError(result.stdout + result.stderr)
+    return json.loads(rows[0])
 
 
 def require_module(name):
