@@ -18,6 +18,7 @@ REQUIRED_GODOT_SUITES = (
     'tv_app',
     'tv_rendering',
     'touch_input',
+    'touch_state',
 )
 
 
