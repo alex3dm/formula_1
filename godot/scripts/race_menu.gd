@@ -9,6 +9,8 @@ const BORDER := Color(0.20,0.26,0.31)
 const Platform = preload("res://scripts/race_platform.gd")
 const TvLayout = preload("res://scripts/race_tv_layout.gd")
 const NameKeyboard = preload("res://scripts/race_name_keyboard.gd")
+const TouchLayout = preload("res://scripts/race_touch_layout.gd")
+const TouchMenuLayout = preload("res://scripts/race_touch_menu_layout.gd")
 
 signal profile_selected(driver_id: String)
 signal profile_create_requested(name: String)
@@ -27,6 +29,12 @@ signal leave_confirmed(accepted: bool)
 var _pages: Array[Control] = []
 var _confirm: ConfirmationDialog
 var _tv_mode := Platform.is_tv()
+var _touch_mode := Platform.is_touch()
+var _touch_metrics: Dictionary = {}
+var _touch_metrics_provider: Callable
+var _touch_draft := ""
+var _name_submit_in_flight := false
+var _name_submit_frame := -1
 var _selected_driver_id := ""
 var _active_page := ""
 var _credits_origin := "ProfilePage"
@@ -37,6 +45,59 @@ var _keyboard: Control
 func configure_tv(enabled: bool) -> void:
 	assert(not is_node_ready(),"Configure TV presentation before ready")
 	_tv_mode = enabled
+	if enabled:
+		_touch_mode = false
+
+func configure_touch(enabled: bool, metrics_provider: Callable = Callable()) -> void:
+	assert(not is_node_ready(),"Configure touch presentation before ready")
+	_touch_mode = enabled and not _tv_mode
+	_touch_metrics_provider = metrics_provider
+
+func get_control(path: String) -> Control:
+	var slash := path.find("/")
+	if _touch_mode and slash >= 0:
+		return get_node(path.substr(0,slash)+"/TouchScroll/Content/"+path.substr(slash+1)) as Control
+	return get_node(path) as Control
+
+func refresh_touch_layout(force: bool = false) -> void:
+	if not _touch_mode or not is_node_ready():
+		return
+	var metrics: Dictionary = _touch_metrics_provider.call() if _touch_metrics_provider.is_valid() else TouchLayout.canvas_metrics(self)
+	if not force and metrics == _touch_metrics:
+		return
+	_touch_metrics = metrics.duplicate(true)
+	TouchMenuLayout.apply(self,metrics)
+	_ensure_touch_input_visible.call_deferred()
+
+func _ensure_touch_input_visible() -> void:
+	if not _touch_mode or not is_visible_in_tree():
+		return
+	var field := get_control("ProfilePage/NameInput") as LineEdit
+	if field.is_visible_in_tree() and field.has_focus():
+		(get_node("ProfilePage/TouchScroll") as ScrollContainer).ensure_control_visible(field)
+
+func dismiss_touch_keyboard() -> bool:
+	if not _touch_mode or not has_node("ProfilePage/TouchScroll/Content/NameInput"):
+		return false
+	var field := get_control("ProfilePage/NameInput") as LineEdit
+	if not field.has_focus() and float(_touch_metrics.get("keyboard_height",0)) <= 0:
+		return false
+	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		DisplayServer.virtual_keyboard_hide()
+	field.release_focus()
+	return true
+
+func _submit_touch_name() -> void:
+	if _name_submit_in_flight or _name_submit_frame == Engine.get_process_frames():
+		return
+	_name_submit_frame = Engine.get_process_frames()
+	_name_submit_in_flight = true
+	_touch_draft = (get_control("ProfilePage/NameInput") as LineEdit).text
+	profile_create_requested.emit(_touch_draft)
+
+func _process(_delta: float) -> void:
+	if _touch_mode and is_visible_in_tree():
+		refresh_touch_layout()
 
 static func format_time(value: Variant) -> String:
 	if value == null:
@@ -63,7 +124,7 @@ func _label(parent: Node, node_name: String, text: String, font_size: int = 24, 
 	label.add_theme_font_size_override("font_size",font_size)
 	label.add_theme_color_override("font_color",color)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if _tv_mode and node_name == "ErrorLabel":
+	if (_tv_mode or _touch_mode) and node_name == "ErrorLabel":
 		label.max_lines_visible = 2
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -74,7 +135,7 @@ func _button(parent: Node, node_name: String, text: String, callback: Callable, 
 	var button := Button.new()
 	button.name = node_name
 	button.text = text
-	button.add_theme_font_size_override("font_size",28 if _tv_mode else 22)
+	button.add_theme_font_size_override("font_size",28 if _tv_mode else (24 if _touch_mode else 22))
 	button.add_theme_color_override("font_color",Color(0.025,0.12,0.10) if primary else INK)
 	if _tv_mode:
 		button.add_theme_color_override("font_focus_color",Color(0.025,0.12,0.10) if primary else INK)
@@ -98,13 +159,25 @@ func _page(node_name: String) -> Control:
 	page.add_theme_stylebox_override("panel",_style(PANEL,BORDER))
 	add_child(page)
 	_pages.append(page)
+	if _touch_mode:
+		var scroll := ScrollContainer.new()
+		scroll.name = "TouchScroll"
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.follow_focus = true
+		page.add_child(scroll)
+		var content := Control.new()
+		content.name = "Content"
+		content.mouse_filter = Control.MOUSE_FILTER_PASS
+		content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(content)
+		return content
 	return page
 
 func _scroll(parent: Node, node_name: String) -> ScrollContainer:
 	var scroll := ScrollContainer.new()
 	scroll.name = node_name
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = _tv_mode
+	scroll.follow_focus = _tv_mode or _touch_mode
 	scroll.get_v_scroll_bar().focus_mode = Control.FOCUS_NONE
 	scroll.get_h_scroll_bar().focus_mode = Control.FOCUS_NONE
 	parent.add_child(scroll)
@@ -122,7 +195,7 @@ func _ready() -> void:
 	background.color = Color(0.035,0.05,0.07)
 	add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_label(self,"Brand","Race: Time Attack" if _tv_mode else "СОЧИ АВТОДРОМ  /  ЗАЕЗД НА ВРЕМЯ",28 if _tv_mode else 23,MINT)
+	_label(self,"Brand","Race: Time Attack" if _tv_mode or _touch_mode else "СОЧИ АВТОДРОМ  /  ЗАЕЗД НА ВРЕМЯ",28 if _tv_mode else 23,MINT)
 	var hint := _label(self,"RemoteHint","↑ ↓ ← → — выбор    OK — подтвердить    Назад — вернуться",20,INK)
 	hint.visible = _tv_mode
 	var profile := _page("ProfilePage")
@@ -135,23 +208,33 @@ func _ready() -> void:
 	input.name = "NameInput"
 	input.placeholder_text = "Имя гонщика"
 	input.add_theme_font_size_override("font_size",26)
-	input.text_submitted.connect(func(_text: String) -> void: profile_create_requested.emit(input.text))
+	input.text_submitted.connect(func(_text: String) -> void:
+		if _touch_mode:
+			_submit_touch_name()
+		else:
+			profile_create_requested.emit(input.text))
+	if _touch_mode:
+		input.virtual_keyboard_enabled = true
+		input.virtual_keyboard_show_on_focus = true
+		input.focus_entered.connect(func() -> void: _ensure_touch_input_visible.call_deferred())
 	profile.add_child(input)
 	_label(profile,"NameHint","От 1 до 24 символов · без регистрации",19)
 	_button(profile,"CreateButton","+ Создать профиль",func() -> void:
 		if _tv_mode:
 			_keyboard.open()
+		elif _touch_mode:
+			_submit_touch_name()
 		else:
 			profile_create_requested.emit(input.text))
 	_label(profile,"ErrorLabel","",21,Color(1,0.64,0.59))
-	var profile_details := _button(profile,"ErrorDetailsButton","Подробности ошибки",func() -> void: show_error_details(get_node("ProfilePage/ErrorLabel").text))
+	var profile_details := _button(profile,"ErrorDetailsButton","Подробности ошибки",func() -> void: show_error_details(get_control("ProfilePage/ErrorLabel").text))
 	profile_details.hide()
 	profile_details.add_theme_font_size_override("font_size",20)
 	_label(profile,"SelectedInfo","Личный рекорд: —",23,INK)
 	_button(profile,"StartButton","Начать заезд →",func() -> void: start_requested.emit(),true)
 	_button(profile,"HistoryButton","Личная история",func() -> void: history_requested.emit())
-	_button(profile,"CreditsButton","Источники и лицензии",show_credits).visible = _tv_mode
-	_button(profile,"QuitButton","Выйти из игры",func() -> void: quit_requested.emit()).visible = _tv_mode
+	_button(profile,"CreditsButton","Источники и лицензии",show_credits).visible = _tv_mode or _touch_mode
+	_button(profile,"QuitButton","Выйти из игры",func() -> void: quit_requested.emit()).visible = _tv_mode or _touch_mode
 	var result := _page("ResultPage")
 	_label(result,"DriverTitle","",36,INK)
 	_label(result,"DateLabel","",20)
@@ -164,9 +247,9 @@ func _ready() -> void:
 	laps.name = "Laps"
 	laps.add_theme_constant_override("separation",16)
 	result.add_child(laps)
-	_label(result,"SavedLabel","✓ Сохранено на этом устройстве" if _tv_mode else "✓ Сохранено на этом компьютере",21,MINT)
+	_label(result,"SavedLabel","✓ Сохранено на этом устройстве" if _tv_mode or _touch_mode else "✓ Сохранено на этом компьютере",21,MINT)
 	_label(result,"ErrorLabel","",21,Color(1,0.64,0.59))
-	var result_details := _button(result,"ErrorDetailsButton","Подробности ошибки",func() -> void: show_error_details(get_node("ResultPage/ErrorLabel").text))
+	var result_details := _button(result,"ErrorDetailsButton","Подробности ошибки",func() -> void: show_error_details(get_control("ResultPage/ErrorLabel").text))
 	result_details.hide()
 	result_details.add_theme_font_size_override("font_size",20)
 	_button(result,"RetrySaveButton","Повторить запись",func() -> void: retry_save_requested.emit())
@@ -182,7 +265,7 @@ func _ready() -> void:
 	_label(pause,"Title","Пауза",44,INK)
 	_label(pause,"Subtitle","Машина и таймер остановлены.",24)
 	_button(pause,"ResumeButton","Продолжить →",func() -> void: pause_resume_requested.emit(),true)
-	_button(pause,"RescueButton","Вернуть на трассу",func() -> void: rescue_requested.emit()).visible = _tv_mode
+	_button(pause,"RescueButton","Вернуть на трассу",func() -> void: rescue_requested.emit()).visible = _tv_mode or _touch_mode
 	_button(pause,"RestartButton","Заново три круга",func() -> void: restart_requested.emit())
 	_button(pause,"ProfilesButton","Выбрать гонщика",func() -> void: profile_picker_requested.emit())
 	_button(pause,"QuitButton","Выйти из игры",func() -> void: quit_requested.emit())
@@ -224,7 +307,7 @@ func _ready() -> void:
 	credits.add_theme_font_size_override("normal_font_size",17)
 	credits.text = "[center]Локальные профили · Сочи 2021 · Игровая реконструкция\n[url=https://www.openstreetmap.org/copyright]© OpenStreetMap contributors · ODbL[/url]   |   [url=https://sketchfab.com/3d-models/mclaren-mp45-formula-1-3059d4532ecd48ca8da41e1cac971f22]McLaren MP4/5: dark_igorek · CC BY 4.0[/url][/center]"
 	credits.meta_clicked.connect(func(meta: Variant) -> void:
-		if _tv_mode:
+		if _tv_mode or _touch_mode:
 			show_credits()
 		else:
 			OS.shell_open(str(meta)))
@@ -236,11 +319,15 @@ func _ready() -> void:
 		_keyboard.cancelled.connect(func() -> void: _refresh_tv_focus("CreateButton"))
 		add_child(_keyboard)
 	resized.connect(_layout)
+	if _touch_mode:
+		visibility_changed.connect(func() -> void:
+			if not is_visible_in_tree():
+				dismiss_touch_keyboard())
 	_layout()
 	show_profiles([],"")
 
 func _place(page: String, node_name: String, x: float, y: float, width: float, height: float) -> void:
-	var control := get_node(page+"/"+node_name) as Control
+	var control := get_control(page+"/"+node_name)
 	control.position = Vector2(x,y)
 	control.size = Vector2(maxf(width,1),maxf(height,1))
 
@@ -249,6 +336,9 @@ func _layout() -> void:
 		return
 	if _tv_mode:
 		TvLayout.apply(self)
+		return
+	if _touch_mode:
+		refresh_touch_layout(true)
 		return
 	var w := minf(1280,size.x-80)
 	var h := minf(790,size.y-180)
@@ -302,12 +392,16 @@ func _layout() -> void:
 	_place("LoadErrorPage","QuitButton",370,h-90,170,55)
 
 func _show(page_name: String) -> void:
+	if _touch_mode and page_name != _active_page:
+		dismiss_touch_keyboard()
 	_remember_focus()
 	_active_page = page_name
 	show()
 	_confirm.hide()
 	for page in _pages:
 		page.visible = page.name == page_name
+	if _touch_mode:
+		refresh_touch_layout(true)
 
 func _clear(parent: Node) -> void:
 	for child in parent.get_children():
@@ -318,7 +412,7 @@ func show_profiles(profiles: Array[Dictionary], selected_id: String, error: Stri
 	var first_selection := _selected_driver_id.is_empty() and not selected_id.is_empty()
 	_show("ProfilePage")
 	_selected_driver_id = selected_id
-	var rows := get_node("ProfilePage/DriverList/Rows")
+	var rows := get_control("ProfilePage/DriverList/Rows")
 	_clear(rows)
 	var selected := {}
 	for profile in profiles:
@@ -334,14 +428,16 @@ func show_profiles(profiles: Array[Dictionary], selected_id: String, error: Stri
 			button.add_theme_stylebox_override("normal",_style(Color(0.08,0.18,0.18),MINT))
 	if profiles.is_empty():
 		_label(rows,"Empty","Пока нет гонщиков. Создайте первый профиль.",24)
-	(get_node("ProfilePage/StartButton") as Button).disabled = selected.is_empty()
-	(get_node("ProfilePage/HistoryButton") as Button).disabled = selected.is_empty()
-	(get_node("ProfilePage/SelectedInfo") as Label).text = "Личный рекорд: —" if selected.is_empty() else "Гонщик: "+selected.name+"\nЛичный рекорд: "+format_time(selected.best_ms)
-	(get_node("ProfilePage/ErrorLabel") as Label).text = error
-	get_node("ProfilePage/ErrorDetailsButton").visible = _tv_mode and not error.is_empty()
+	(get_control("ProfilePage/StartButton") as Button).disabled = selected.is_empty()
+	(get_control("ProfilePage/HistoryButton") as Button).disabled = selected.is_empty()
+	(get_control("ProfilePage/SelectedInfo") as Label).text = "Личный рекорд: —" if selected.is_empty() else "Гонщик: "+selected.name+"\nЛичный рекорд: "+format_time(selected.best_ms)
+	(get_control("ProfilePage/ErrorLabel") as Label).text = error
+	get_control("ProfilePage/ErrorDetailsButton").visible = (_tv_mode or _touch_mode) and not error.is_empty()
 	if error.is_empty():
-		(get_node("ProfilePage/NameInput") as LineEdit).clear()
+		(get_control("ProfilePage/NameInput") as LineEdit).clear()
 	_refresh_tv_focus("StartButton" if first_selection else "")
+	if _touch_mode:
+		refresh_touch_layout(true)
 
 func _delta(value: Variant) -> String:
 	if value == null:
@@ -357,14 +453,14 @@ func _local_date(utc: String) -> String:
 
 func show_result(driver: Dictionary, run: Dictionary, comparison: Dictionary, saved: bool, error: String = "") -> void:
 	_show("ResultPage")
-	(get_node("ResultPage/DriverTitle") as Label).text = str(driver.name)+" · Заезд №"+str(run.profile_run_number)
-	(get_node("ResultPage/DateLabel") as Label).text = "Три круга завершены · "+_local_date(run.finished_at_utc)
-	(get_node("ResultPage/RecordLabel") as Label).text = ("Первый личный рекорд" if comparison.record_before_ms == null else "Новый личный рекорд") if comparison.is_record else "Лучший круг заезда"
-	(get_node("ResultPage/BestTimeLabel") as Label).text = format_time(comparison.best_ms)
-	(get_node("ResultPage/BestLapLabel") as Label).text = "Лучший круг: "+str(comparison.best_lap_number)+" из 3"
-	(get_node("ResultPage/ComparisonPrevious") as Label).text = "Первый заезд · пока не с чем сравнить" if comparison.previous_best_ms == null else "Предыдущий заезд: "+format_time(comparison.previous_best_ms)+"\n"+_delta(comparison.delta_previous_ms)
-	(get_node("ResultPage/ComparisonRecord") as Label).text = "Личный рекорд устанавливается впервые" if comparison.record_before_ms == null else "Рекорд до заезда: "+format_time(comparison.record_before_ms)+"\n"+_delta(comparison.delta_record_ms)
-	var laps := get_node("ResultPage/Laps")
+	(get_control("ResultPage/DriverTitle") as Label).text = str(driver.name)+" · Заезд №"+str(run.profile_run_number)
+	(get_control("ResultPage/DateLabel") as Label).text = "Три круга завершены · "+_local_date(run.finished_at_utc)
+	(get_control("ResultPage/RecordLabel") as Label).text = ("Первый личный рекорд" if comparison.record_before_ms == null else "Новый личный рекорд") if comparison.is_record else "Лучший круг заезда"
+	(get_control("ResultPage/BestTimeLabel") as Label).text = format_time(comparison.best_ms)
+	(get_control("ResultPage/BestLapLabel") as Label).text = "Лучший круг: "+str(comparison.best_lap_number)+" из 3"
+	(get_control("ResultPage/ComparisonPrevious") as Label).text = "Первый заезд · пока не с чем сравнить" if comparison.previous_best_ms == null else "Предыдущий заезд: "+format_time(comparison.previous_best_ms)+"\n"+_delta(comparison.delta_previous_ms)
+	(get_control("ResultPage/ComparisonRecord") as Label).text = "Личный рекорд устанавливается впервые" if comparison.record_before_ms == null else "Рекорд до заезда: "+format_time(comparison.record_before_ms)+"\n"+_delta(comparison.delta_record_ms)
+	var laps := get_control("ResultPage/Laps")
 	_clear(laps)
 	for index in range(3):
 		var column := VBoxContainer.new()
@@ -373,24 +469,37 @@ func show_result(driver: Dictionary, run: Dictionary, comparison: Dictionary, sa
 		var winning: bool = index+1 == int(comparison.best_lap_number)
 		_label(column,"LapLabel","Круг "+str(index+1)+(" · лучший" if winning else ""),22,MINT if winning else MUTED)
 		_label(column,"TimeLabel",format_time(run.lap_times_ms[index]),36,INK)
-	get_node("ResultPage/SavedLabel").visible = saved
-	get_node("ResultPage/RetrySaveButton").visible = not saved
-	(get_node("ResultPage/ErrorLabel") as Label).text = error
-	get_node("ResultPage/ErrorDetailsButton").visible = _tv_mode and not error.is_empty()
+	get_control("ResultPage/SavedLabel").visible = saved
+	get_control("ResultPage/RetrySaveButton").visible = not saved
+	(get_control("ResultPage/ErrorLabel") as Label).text = error
+	get_control("ResultPage/ErrorDetailsButton").visible = (_tv_mode or _touch_mode) and not error.is_empty()
 	_refresh_tv_focus("RepeatButton" if saved else "RetrySaveButton")
+	if _touch_mode:
+		refresh_touch_layout(true)
 
 func show_history(driver: Dictionary, runs: Array[Dictionary]) -> void:
 	_show("HistoryPage")
-	(get_node("HistoryPage/DriverTitle") as Label).text = "История: "+str(driver.name)
-	var rows := get_node("HistoryPage/Scroll/Rows")
+	(get_control("HistoryPage/DriverTitle") as Label).text = "История: "+str(driver.name)
+	var rows := get_control("HistoryPage/Scroll/Rows")
 	_clear(rows)
 	var header := HBoxContainer.new()
 	rows.add_child(header)
+	header.visible = not _touch_mode
 	for text in ["Заезд / дата","Круг 1","Круг 2","Круг 3","Лучший"]:
 		var cell := _label(header,"Column"+str(header.get_child_count()),text,20)
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cell.custom_minimum_size = Vector2(150,45)
 	for run in runs:
+		if _touch_mode:
+			var card := PanelContainer.new()
+			card.add_theme_stylebox_override("panel",_style(PANEL,BORDER))
+			rows.add_child(card)
+			var times: Array[String] = []
+			for ms in run.lap_times_ms:
+				times.append(format_time(ms))
+			var summary := _label(card,"Summary","№"+str(run.profile_run_number)+" · "+_local_date(run.finished_at_utc)+"\nКруги: "+" · ".join(times)+"\nЛучший: "+format_time(run.lap_times_ms.min()),24,INK)
+			summary.custom_minimum_size = Vector2(0,144)
+			continue
 		var row: Control = PanelContainer.new() if _tv_mode else HBoxContainer.new()
 		rows.add_child(row)
 		var cells: Control = row
@@ -417,28 +526,40 @@ func show_history(driver: Dictionary, runs: Array[Dictionary]) -> void:
 	if runs.is_empty():
 		_label(rows,"Empty","Ещё нет завершённых заездов. Поставьте первый рекорд!",26)
 	_refresh_tv_focus()
+	if _touch_mode:
+		refresh_touch_layout(true)
 
 func show_pause(can_rescue: bool = false) -> void:
 	_show("PausePage")
-	(get_node("PausePage/RescueButton") as Button).disabled = not can_rescue
+	(get_control("PausePage/RescueButton") as Button).disabled = not can_rescue
 	_refresh_tv_focus("ResumeButton")
 
 func show_confirmation(message: String) -> void:
 	show()
+	if _touch_mode:
+		dismiss_touch_keyboard()
 	_confirm.dialog_text = message
 	if _tv_mode:
 		_remember_focus()
 		var background_focus := get_viewport().gui_get_focus_owner()
 		if background_focus != null:
 			background_focus.release_focus()
-	_confirm.popup_centered(Vector2i(840,300) if _tv_mode else Vector2i(620,230))
-	if _tv_mode:
+	if _touch_mode:
+		var safe: Rect2 = _touch_metrics.safe_rect
+		var s: float = _touch_metrics.scale
+		var popup_size := Vector2(minf(840*s,safe.size.x-48*s),minf(360*s,safe.size.y-48*s))
+		_confirm.popup(Rect2i(safe.position+(safe.size-popup_size)*0.5,popup_size))
+	else:
+		_confirm.popup_centered(Vector2i(840,300) if _tv_mode else Vector2i(620,230))
+	if _tv_mode or _touch_mode:
 		_confirm.get_cancel_button().call_deferred("grab_focus")
 
 func show_load_error(message: String) -> void:
 	_show("LoadErrorPage")
-	(get_node("LoadErrorPage/Message") as Label).text = "Файл не перезаписан пустыми данными.\n"+message
+	(get_control("LoadErrorPage/Message") as Label).text = "Файл не перезаписан пустыми данными.\n"+message
 	_refresh_tv_focus("RetryButton")
+	if _touch_mode:
+		refresh_touch_layout(true)
 
 func _remember_focus() -> void:
 	if not _tv_mode or not is_inside_tree() or _active_page.is_empty():
@@ -495,8 +616,8 @@ func _show_text_sections(title: String, sections: Array[String]) -> void:
 	if _active_page != "CreditsPage":
 		_credits_origin = _active_page
 	_show("CreditsPage")
-	get_node("CreditsPage/Title").text = title
-	var rows := get_node("CreditsPage/Scroll/Rows")
+	get_control("CreditsPage/Title").text = title
+	var rows := get_control("CreditsPage/Scroll/Rows")
 	_clear(rows)
 	_focus_by_page.erase("CreditsPage")
 	for section in sections:
@@ -507,8 +628,12 @@ func _show_text_sections(title: String, sections: Array[String]) -> void:
 			button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_refresh_tv_focus()
+	if _touch_mode:
+		refresh_touch_layout(true)
 
 func close_top_layer() -> bool:
+	if dismiss_touch_keyboard():
+		return true
 	if _keyboard != null and _keyboard.visible:
 		_keyboard.cancel()
 		return true
@@ -519,6 +644,18 @@ func close_top_layer() -> bool:
 	return false
 
 func profile_create_finished(result: Dictionary) -> void:
+	if _touch_mode:
+		_name_submit_in_flight = false
+		var field := get_control("ProfilePage/NameInput") as LineEdit
+		if result.ok:
+			dismiss_touch_keyboard()
+			field.clear()
+			_touch_draft = ""
+		else:
+			field.text = _touch_draft
+			field.grab_focus()
+		refresh_touch_layout(true)
+		return
 	if _keyboard == null or not _keyboard.visible:
 		return
 	if result.ok:

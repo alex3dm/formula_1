@@ -124,6 +124,7 @@ class MultiplatformExportTests(unittest.TestCase):
         self.assertEqual(multiplatform_errors(config), [])
         required = {"res://scenes/race_app.tscn", "res://assets/track/sochi_2021.glb",
                     "res://assets/cars/mclaren_mp45.glb", "res://scripts/race_platform.gd"}
+        required.update({"res://scripts/race_touch_layout.gd", "res://scripts/race_touch_menu_layout.gd"})
         for index in range(5):
             self.assertTrue(required <= set(config[f"preset.{index}"]["export_files"]))
 

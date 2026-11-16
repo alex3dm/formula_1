@@ -69,7 +69,7 @@ class VerificationTests(unittest.TestCase):
         verify=require_module('tools.verify')
         required=getattr(verify,'REQUIRED_GODOT_SUITES',())
         self.assertIn('race_flow',required)
-        for name in ('tv_input','tv_menu','tv_keyboard','tv_app','tv_rendering','touch_input','touch_state','touch_ui'):
+        for name in ('tv_input','tv_menu','tv_keyboard','tv_app','tv_rendering','touch_input','touch_state','touch_ui','touch_menu'):
             self.assertIn(name,required,'TV coverage must not silently disappear')
         complete='\n'.join(f'SUITE {name}: PASSED (1 checks)' for name in required)
         complete+='\nGODOT TESTS: PASSED (12 checks)'
