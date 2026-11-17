@@ -1,6 +1,44 @@
 # Проверки платформ
 
-## macOS — фактически проверено
+## 2026-11-17 — подготовка пяти платформ и Android touch
+
+- Проверена конфигурация пяти presets: Android TV/Android ARMv7+ARM64,
+  macOS Universal, Windows/Linux x86-64. TV Gradle-манифест изолирован от
+  stock non-Gradle mobile; общие физика, ruleset и сохранения не изменены.
+- `python3 tools/verify.py --all`: **84 Python-теста**, Blender **48 tests
+  (1 skip)**, импорт без ошибок, **22 Godot-suite / 24 022 проверки**.
+  Evidence: `.verification/20261117T181756001150Z/`. Skip — недоступный
+  raw W14, поставленный ассет не пересобирался.
+- SDK-free resource ZIP всех пяти профилей загружены из собственного
+  payload без исходников/editor cache; удаление новых touch helpers и
+  platform resolver обнаруживается отрицательными тестами TV/mobile.
+  Это проверка ресурсов, **не нативный экспорт приложения**.
+- Настоящие touch events проверили дробный поворот/движение тела, камеру,
+  подводку, паузу/фон/rescue, Back/IME-дедупликацию, scroll/retry и владельца
+  результата. Существующие физические трёхкруговые desktop/TV flows сохранены.
+- Godot GPU touch-preview на Apple M3 / Compatibility: **51 PNG**, по 17
+  снимков **1280×720, 1600×720, 960×720**. Просмотрены профили, HUD B,
+  пауза, результат и безопасное подтверждение во всех трёх aspect.
+  Найденный выход диалога за область при resize исправлен и покрыт
+  реальным stretched-viewport тестом, включая касание «Остаться».
+  Evidence: `.verification/touch-preview-final-20261117T183513629742Z/`.
+- Отдельные GPU regression smoke: TV/Compatibility —
+  `.verification/multiplatform-preview-20261117T182749970841Z/tv/`;
+  desktop/Metal 3.2 Mobile —
+  `.verification/desktop-mobile-regression-20261117T182910295990Z/`.
+  Логи завершились без engine errors, изображения просмотрены; пути
+  сохранений новые и разные. Это запуски проекта на Mac, не `.app` export.
+- Touch report явно помечает синтетические indices/Unicode и replay
+  поздних HUD/результата из настоящего физического flow. Эти GPU-прогоны
+  **не** означают три новых графических круга, native IME или FPS телефона.
+- В этой ревизии **native APK/APP/EXE export и artifact audit: not_run**;
+  Android/TV runtime, Android IME/аппаратный multitouch, Universal Intel,
+  Windows/Linux runtime: **not_run — вне объёма этапа**. Статические профили
+  и desktop-preview не меняют этот статус; новых FPS-гарантий нет.
+- SDK/templates/ключи не устанавливались и не создавались; приложения
+  не собирались и не устанавливались. Команды: [building.md](../building.md).
+
+## macOS — исторические проверки первой поставки
 
 - Apple M3, 16 ГиБ; Godot 4.7.2, Blender 5.2.1 LTS.
 - Реальный GLB-импорт, физические import/vehicle/cameras/integration suites.
@@ -19,7 +57,7 @@
   реконструкция с ограничениями, не как фотореализм; см. `performance.md` и
   `visual-audit.md`.
 
-## Linux и Windows
+## Linux и Windows — прежние ограничения
 
 **Не проверены на реальных машинах.** Исходный проект не использует абсолютные
 пути текущего Mac. Это подготовка к переносимости, не обещание отсутствия

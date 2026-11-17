@@ -6,6 +6,9 @@ const Records = preload("res://scripts/race_records.gd")
 const AppScene = preload("res://scenes/race_app.tscn")
 const AppTests = preload("res://tests/test_race_app.gd")
 const Events = preload("res://tests/fixtures/tv_events.gd")
+const TouchEvents = preload("res://tests/fixtures/touch_events.gd")
+const TouchMenuTests = preload("res://tests/test_touch_menu.gd")
+const Platform = preload("res://scripts/race_platform.gd")
 
 class FailResultIO extends IO:
 	var primary := ""
@@ -25,6 +28,10 @@ var _capture_dir := ""
 var _app: Node
 var _store: RefCounted
 var _io: RefCounted
+var _touch_captures: Array[String] = []
+var _touch_source_path := ""
+var _touch_raw: Variant
+var _touch_failed := false
 
 static func canonical_report(raw: Variant) -> Dictionary:
 	if not raw is Dictionary or not raw.get("game") is Dictionary or raw.game.get("completed") != true:
@@ -46,6 +53,19 @@ static func canonical_report(raw: Variant) -> Dictionary:
 			return {"ok":false,"error":"invalid_flow_snapshot_lap"}
 	return {"ok":true,"report":report}
 
+static func touch_capture_report(captures: Array[String], source_report: String, raw: Variant) -> Dictionary:
+	var checked := canonical_report(raw)
+	if not checked.ok:
+		return checked
+	return {"ok":true,"report":{
+		"environment":"desktop Compatibility GPU, not Android",
+		"desktop_touch_preview":true,"android_runtime":"not_run","native_ime":"not_run",
+		"native_exports":"not_run","universal_intel_runtime":"not_run",
+		"windows_runtime":"not_run","linux_runtime":"not_run",
+		"multitouch_source":"synthetic_indices","finish_data_replayed":true,
+		"source_report":source_report,"captures":captures.duplicate(),
+		"lap_times_ms":checked.report.save.runs[-1].lap_times_ms.duplicate()}}
+
 func _arg(name: String) -> String:
 	var args := OS.get_cmdline_user_args()
 	var index := args.find(name)
@@ -62,16 +82,26 @@ func _run() -> void:
 		quit(2)
 		return
 	var automated := OS.get_cmdline_user_args().has("--auto-capture")
-	if automated and (DisplayServer.get_name() == "headless" or not _capture_dir.is_absolute_path()):
-		print("SMOKE: graphical --auto-capture requires a display and an absolute --capture-dir")
-		quit(2)
-		return
 	if automated:
 		for suffix in ["",".bak",".tmp",".bak.tmp"]:
 			if FileAccess.file_exists(_save_path+suffix):
 				print("SMOKE: automated capture requires a fresh isolated save path")
 				quit(2)
 				return
+	if automated and (DisplayServer.get_name() == "headless" or not _capture_dir.is_absolute_path()):
+		print("SMOKE: graphical --auto-capture requires a display and an absolute --capture-dir")
+		quit(2)
+		return
+	if automated and Platform.is_touch():
+		_touch_source_path = _arg("--source-report")
+		if _touch_source_path.is_empty():
+			_touch_source_path = ProjectSettings.globalize_path("res://").get_base_dir().path_join(".verification/race-flow.json")
+		if FileAccess.file_exists(_touch_source_path):
+			_touch_raw = JSON.parse_string(FileAccess.get_file_as_string(_touch_source_path))
+		if not touch_capture_report([],_touch_source_path,_touch_raw).ok:
+			print("SMOKE: successful physical race-flow report is required for labelled touch replay")
+			quit(2)
+			return
 	var io := FailResultIO.new()
 	io.primary = _save_path
 	io.armed = OS.get_cmdline_user_args().has("--fail-result-save")
@@ -82,8 +112,10 @@ func _run() -> void:
 	root.add_child(_app)
 	await process_frame
 	if automated:
-		if OS.get_cmdline_user_args().has("--tv-preview"):
+		if Platform.is_tv():
 			await _automated_tv()
+		elif Platform.is_touch():
+			await _automated_touch()
 		else:
 			await _automated()
 
@@ -191,6 +223,180 @@ func _automated() -> void:
 	print("SMOKE: graphical capture complete; lap 2/3 and final data are labelled headless-result replays, not a manual full-race claim")
 	_app.free()
 	quit(0)
+
+func _touch_check(condition: bool, message: String) -> bool:
+	if not condition:
+		_touch_failed = true
+		print("SMOKE: ",message)
+		quit(1)
+	return condition
+
+func _capture_touch(label: String) -> void:
+	DirAccess.make_dir_recursive_absolute(_capture_dir)
+	for window_size in [Vector2i(1280,720),Vector2i(1600,720),Vector2i(960,720)]:
+		root.size = window_size
+		for frame in range(3):
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var image := root.get_texture().get_image()
+		if image.get_size() != window_size:
+			image.resize(window_size.x,window_size.y,Image.INTERPOLATE_BILINEAR)
+		var path := _capture_dir.path_join(label+"-"+str(window_size.x)+"x"+str(window_size.y)+".png")
+		if not _touch_check(image.save_png(path) == OK,"touch capture failed: "+path):
+			return
+		_touch_captures.append(path)
+		print("SMOKE CAPTURE: ",path)
+
+func _touch_menu(path: String) -> bool:
+	var menu: Control = _app.get_node("Menu")
+	if not _touch_check(await TouchMenuTests.new()._reveal(self,menu,path),"touch control is not reachable: "+path):
+		return false
+	await TouchEvents.tap(self,menu.get_control(path).get_global_rect().get_center())
+	return true
+
+func _automated_touch() -> void:
+	await _capture_touch("touch01-empty-profiles")
+	for name_ in ["А".repeat(24),"Ёж7"]:
+		if not await _touch_menu("ProfilePage/NameInput"):
+			return
+		await TouchEvents.type_text(self,name_)
+		if not await _touch_menu("ProfilePage/CreateButton"):
+			return
+	if not _touch_check(_store.list_profiles().size() == 2,"touch text/create did not persist two profiles"):
+		return
+	if not await _touch_menu("ProfilePage/SelectedInfo"):
+		return
+	await _capture_touch("touch02-saved-profiles")
+	# Scroll the real profile list; the gesture must not select a different owner.
+	var menu: Control = _app.get_node("Menu")
+	if not await _touch_menu("ProfilePage/ListLabel"):
+		return
+	var list: Control = menu.get_control("ProfilePage/DriverList")
+	var owner: String = _store.snapshot().last_profile_id
+	await TouchMenuTests.new()._swipe(self,list.get_global_rect())
+	if not _touch_check(_store.snapshot().last_profile_id == owner,"profile swipe accidentally selected a row"):
+		return
+	if not await _touch_menu("ProfilePage/HistoryButton"):
+		return
+	await _capture_touch("touch03-empty-history")
+	await Events.tap_key(self,KEY_ESCAPE)
+	if not await _touch_menu("ProfilePage/CreditsButton"):
+		return
+	await _capture_touch("touch04-offline-credits")
+	await Events.tap_key(self,KEY_ESCAPE)
+	if not await _touch_menu("ProfilePage/StartButton"):
+		return
+	var runtime: Node = _app.get_runtime()
+	if not _touch_check(runtime != null,"touch did not start real runtime"):
+		return
+	await _capture_touch("touch05-real-roll-in")
+	for tick in range(300):
+		await physics_frame
+		if runtime.snapshot().phase == "running":
+			break
+	if not _touch_check(runtime.snapshot().phase == "running","touch rolling start did not finish"):
+		return
+	var controls: Control = _app.get_touch_controls()
+	var zones: Dictionary = controls.get_zones()
+	var stick: Rect2 = zones[&"steer"]
+	var gas: Vector2 = zones[&"accelerate"].get_center()
+	var turn := stick.get_center()+Vector2(45.92*stick.size.y/140,0)
+	var car: CharacterBody3D = runtime.get_vehicle()
+	var before := car.global_transform
+	TouchEvents.send(TouchEvents.touch(0,gas,true))
+	TouchEvents.send(TouchEvents.touch(1,stick.get_center(),true))
+	TouchEvents.send(TouchEvents.drag(1,turn))
+	if not _touch_check(root.get_node("RaceInputRouter").driving_axes().is_equal_approx(Vector2(1,0.5)),"touch did not reach fractional steering"):
+		return
+	for tick in range(12):
+		await physics_frame
+	if not _touch_check(car.global_position.distance_to(before.origin) > 1 and (-car.global_basis.z).distance_to(-before.basis.z) > 0.005,"touch did not move/turn the real car"):
+		return
+	TouchEvents.send(TouchEvents.touch(0,gas,false))
+	TouchEvents.send(TouchEvents.touch(1,turn,false))
+	await _capture_touch("touch06-real-running-hud")
+	await TouchEvents.tap(self,controls.get_zones()[&"camera"].get_center(),2)
+	await _capture_touch("touch07-real-camera")
+	await TouchEvents.tap(self,controls.get_zones()[&"pause"].get_center(),2)
+	if not _touch_check(_app.get_state().screen == "pause","touch pause clicked through"):
+		return
+	await _capture_touch("touch08-real-pause")
+	var rescues: int = car.get_rescue_count()
+	if not await _touch_menu("PausePage/RescueButton"):
+		return
+	if not _touch_check(car.get_rescue_count() == rescues+1 and _app.get_state().screen == "race","touch pause rescue failed"):
+		return
+	await _capture_touch("touch09-real-recovery")
+	_app.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	var frozen_ms: int = runtime.snapshot().elapsed_lap_ms
+	for tick in range(90):
+		await physics_frame
+	_app.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	if not _touch_check(_app.get_state().screen == "pause" and runtime.snapshot().elapsed_lap_ms == frozen_ms,"touch background advanced/resumed the clock"):
+		return
+	await _capture_touch("touch10-simulated-background-pause")
+	if not await _touch_menu("PausePage/ResumeButton"):
+		return
+	_app.set_paused(true)
+	_app.get_node("Menu").hide()
+	var checked := canonical_report(_touch_raw)
+	var report: Dictionary = checked.report
+	var source_run: Dictionary = report.save.runs[-1]
+	var source_driver := {}
+	for profile in report.save.profiles:
+		if profile.id == source_run.driver_id:
+			source_driver = profile
+	# Later HUD/finish are labelled replays, never a graphical three-lap claim.
+	for snapshot in report.snapshots:
+		if snapshot.phase == "running" and snapshot.lap_number in [2,3]:
+			runtime.get_node("World/HudLayer/Hud").set_race_state(snapshot,str(source_driver.name),null)
+			await _capture_touch("touch11-replayed-hud-lap-"+str(snapshot.lap_number))
+	_app.free()
+	await process_frame
+	_app = AppScene.instantiate()
+	_app.configure(Store.new(_save_path,_io),func() -> Node: return AppTests.StubRuntime.new())
+	root.add_child(_app)
+	if not await _touch_menu("ProfilePage/StartButton"):
+		return
+	_io.armed = true
+	var times: Array[int] = []
+	times.assign(source_run.lap_times_ms)
+	_app.get_runtime().finish_for_test(times)
+	await _capture_touch("touch12-replayed-result-save-error")
+	if not await _touch_menu("ResultPage/ProfilesButton"):
+		return
+	await _capture_touch("touch13-unsaved-result-confirmation")
+	await Events.tap_key(self,KEY_ESCAPE)
+	if not await _touch_menu("ResultPage/RetrySaveButton"):
+		return
+	if not _touch_check(_app.get_state().save_status == "saved","touch retry did not save result"):
+		return
+	if not await _touch_menu("ResultPage/BestTimeLabel"):
+		return
+	await _capture_touch("touch14-replayed-result-saved")
+	if not await _touch_menu("ResultPage/HistoryButton"):
+		return
+	await _capture_touch("touch15-history-of-replayed-result")
+	_app.free()
+	await process_frame
+	_app = AppScene.instantiate()
+	var reopened := Store.new(_save_path)
+	_app.configure(reopened)
+	root.add_child(_app)
+	if not _touch_check(reopened.list_profiles().size() == 2 and reopened.snapshot().runs.size() == 1,"touch isolated save did not reload"):
+		return
+	await _capture_touch("touch16-real-reload-profiles")
+	var final := touch_capture_report(_touch_captures,_touch_source_path,_touch_raw)
+	final.report.save_path = _save_path
+	var output := FileAccess.open(_capture_dir.path_join("touch-preview-report.json"),FileAccess.WRITE)
+	if not _touch_check(output != null,"touch report file could not be created"):
+		return
+	output.store_string(JSON.stringify(final.report,"  "))
+	output.close()
+	_app.free()
+	if not _touch_failed:
+		print("SMOKE: graphical touch capture complete (synthetic indices/Unicode, labelled physical-flow finish replay; native Android/IME/performance not tested)")
+		quit(0)
 
 func _tv_press(control: Control) -> bool:
 	await process_frame

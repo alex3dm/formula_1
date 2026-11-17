@@ -144,3 +144,39 @@ if ($LASTEXITCODE -ne 0) { throw "TV export failed" }
 - Resource ZIP/cold-load на Mac не подтверждает APK manifest/подпись/ABI,
   Universal Intel runtime, Windows/Linux runtime, native IME или FPS телефона.
   При выпуске приложений потребуется отдельная проверка артефактов и устройств.
+
+## Проверка touch на desktop без SDK
+
+Для preview нужны только уже установленный Godot и импортированные ресурсы.
+Команды ниже **не экспортируют приложение** и не читают профили игрока.
+Мышь моделирует один палец; `--auto-capture` отправляет независимые touch
+indices и Unicode в настоящий UI. Системная Android IME этим не проверяется.
+`--rendering-method gl_compatibility` выбирается при запуске, не в рантайме.
+
+Из корня checkout, с уже заданным абсолютным `GODOT`:
+
+```bash
+set -eu
+: "${GODOT:?Укажите путь к Godot 4.7.2}"
+ROOT="$(pwd -P)"
+"$GODOT" --headless --path "$ROOT/godot" --import
+python3 "$ROOT/tools/verify.py" --all
+OUT="$ROOT/.verification/touch-preview-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+mkdir "$OUT" "$OUT/images"
+"$GODOT" --path "$ROOT/godot" --rendering-method gl_compatibility \
+  --script res://tools/smoke_time_attack.gd -- \
+  --touch-preview --save-path "$OUT/save.json" --capture-dir "$OUT/images" \
+  --source-report "$ROOT/godot/.verification/race-flow.json" --auto-capture
+```
+
+Не переиспользуйте каталог/файл предыдущего запуска. Без `--auto-capture`
+тот же smoke открывает интерактивный touch-preview с изолированным
+`--save-path`; автоматические снимки и replay тогда не выполняются.
+
+Снимки: **1280×720, 1600×720, 960×720**. Мир, начало движения, камера, пауза
+и rescue настоящие. Поздние HUD/результат — явно помеченный replay реальных
+времён из предыдущего успешного физического `race_flow`, не новый полный
+графический заезд. Неверный source-report не заменяется выдуманными временами.
+`touch-preview-report.json` перечисляет снимки, источник и native `not_run`.
+`--tv-preview` имеет приоритет над `--touch-preview`; старые desktop/TV
+smoke используют отдельные новые `--save-path` и `--capture-dir`.

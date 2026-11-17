@@ -545,10 +545,7 @@ func show_confirmation(message: String) -> void:
 		if background_focus != null:
 			background_focus.release_focus()
 	if _touch_mode:
-		var safe: Rect2 = _touch_metrics.safe_rect
-		var s: float = _touch_metrics.scale
-		var popup_size := Vector2(minf(840*s,safe.size.x-48*s),minf(360*s,safe.size.y-48*s))
-		_confirm.popup(Rect2i(safe.position+(safe.size-popup_size)*0.5,popup_size))
+		TouchMenuLayout.fit_confirmation(self,_touch_metrics,true)
 	else:
 		_confirm.popup_centered(Vector2i(840,300) if _tv_mode else Vector2i(620,230))
 	if _tv_mode or _touch_mode:

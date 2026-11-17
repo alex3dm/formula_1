@@ -203,6 +203,37 @@ func test_unicode_validation_and_failed_create_draft(tree: SceneTree, t: RefCoun
 	menu.free()
 	fixture.store.close()
 
+func test_confirmation_reflows_inside_real_stretched_viewport(tree: SceneTree, t: RefCounted) -> void:
+	var saved_size := tree.root.size
+	var saved_aspect := tree.root.content_scale_aspect
+	tree.root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	tree.root.size = Vector2i(960,720)
+	var menu := (load("res://scenes/race_menu.tscn") as PackedScene).instantiate() as Control
+	menu.configure_tv(false)
+	menu.configure_touch(true)
+	tree.root.add_child(menu)
+	var answers: Array[bool] = []
+	menu.connect("leave_confirmed",func(accepted: bool) -> void: answers.append(accepted))
+	await _frames(tree)
+	menu.show_confirmation("Результат ещё не сохранён. Продолжить и потерять только этот заезд?")
+	var dialog := menu.get_node("ConfirmDialog") as ConfirmationDialog
+	for window_size in [Vector2i(960,720),Vector2i(1280,720),Vector2i(1600,720)]:
+		tree.root.size = window_size
+		await _frames(tree)
+		var metrics: Dictionary = menu.get("_touch_metrics")
+		var safe: Rect2 = metrics.safe_rect
+		var decorated := Rect2(dialog.get_position_with_decorations(),dialog.get_size_with_decorations())
+		t.expect(safe.encloses(decorated),"full confirmation stays inside stretched safe area "+str(window_size))
+		for button in [dialog.get_cancel_button(),dialog.get_ok_button()]:
+			var target := Rect2(Vector2(dialog.position)+button.get_global_rect().position,button.size)
+			t.expect(safe.encloses(target) and button.size.y/float(metrics.scale) >= 95.99,"safe full-size confirmation action "+str(window_size))
+	await Events.tap(tree,Vector2(dialog.position)+dialog.get_cancel_button().get_global_rect().get_center())
+	t.expect(answers == [false],"real touch on safe Stay cancels exactly once")
+	menu.free()
+	tree.root.content_scale_aspect = saved_aspect
+	tree.root.size = saved_size
+	await _frames(tree)
+
 func run(tree: SceneTree, t: RefCounted) -> void:
 	var probe := (load("res://scenes/race_menu.tscn") as PackedScene).instantiate()
 	var available := probe.has_method("configure_touch")
@@ -219,5 +250,6 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	await test_zero_height_ime_back_preserves_draft(tree,t)
 	await test_done_and_tap_are_one_commit_and_retry_is_fresh(tree,t)
 	await test_unicode_validation_and_failed_create_draft(tree,t)
+	await test_confirmation_reflows_inside_real_stretched_viewport(tree,t)
 	Input.emulate_mouse_from_touch = saved
 	Input.emulate_touch_from_mouse = saved_touch

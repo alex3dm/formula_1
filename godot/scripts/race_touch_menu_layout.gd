@@ -72,6 +72,7 @@ static func apply(menu: Control, metrics: Dictionary) -> void:
 			var rows: Control = menu.get_control(page_name+"/"+rows_path)
 			rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var dialog := menu.get_node("ConfirmDialog") as ConfirmationDialog
+	dialog.dialog_autowrap = true
 	dialog.get_label().add_theme_font_size_override("font_size",maxi(18,roundi(26*s)))
 	for button in [dialog.get_cancel_button(),dialog.get_ok_button()]:
 		button.add_theme_font_size_override("font_size",maxi(18,roundi(26*s)))
@@ -84,3 +85,22 @@ static func apply(menu: Control, metrics: Dictionary) -> void:
 			style.content_margin_top = 34*s
 			style.content_margin_bottom = 34*s
 			button.add_theme_stylebox_override(state,style)
+	if dialog.visible:
+		fit_confirmation(menu,metrics)
+
+static func fit_confirmation(menu: Control, metrics: Dictionary, open: bool = false) -> void:
+	var dialog := menu.get_node("ConfirmDialog") as ConfirmationDialog
+	var safe: Rect2 = metrics.safe_rect
+	var s: float = metrics.scale
+	# Window decorations are outside its content rectangle. Bound both, and
+	# recompute when safe area/aspect changes while the dialog is already open.
+	var decoration_offset := Vector2(dialog.position-dialog.get_position_with_decorations())
+	var decoration_size := Vector2(dialog.get_size_with_decorations()-dialog.size)
+	var outer_size := Vector2(minf(840*s,safe.size.x-48*s),minf(360*s,safe.size.y-48*s))
+	var content_size := Vector2i(outer_size-decoration_size)
+	var position := Vector2i(safe.get_center()-outer_size*0.5+decoration_offset)
+	if open:
+		dialog.popup(Rect2i(position,content_size))
+	else:
+		dialog.size = content_size
+		dialog.position = position

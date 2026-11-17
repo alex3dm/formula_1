@@ -101,6 +101,89 @@ class VerificationTests(unittest.TestCase):
     def test_tv_smoke_requires_isolated_save(self):
         self._assert_smoke_requires_explicit_save_path(['--tv-preview'])
 
+    def test_touch_smoke_requires_isolated_save(self):
+        self._assert_smoke_requires_explicit_save_path(['--touch-preview'])
+
+    def test_touch_auto_capture_rejects_headless_or_reused_paths(self):
+        godot = os.environ.get('GODOT') or shutil.which('godot')
+        if not godot and Path('/Applications/Godot.app/Contents/MacOS/Godot').is_file():
+            godot = '/Applications/Godot.app/Contents/MacOS/Godot'
+        if not godot:
+            self.skipTest('Godot unavailable')
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            save = Path(directory) / 'save.json'
+            command = [godot, '--headless', '--path', 'godot', '--script',
+                       'res://tools/smoke_time_attack.gd', '--', '--touch-preview',
+                       '--save-path', str(save), '--capture-dir', str(Path(directory) / 'images'),
+                       '--auto-capture']
+            result = subprocess.run(command, cwd=root, capture_output=True, text=True, timeout=15)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('requires a display', result.stdout + result.stderr)
+            self.assertFalse(save.exists(), 'rejected capture must not create/open a save')
+            self.assertEqual(require_module('tools.verify').check_process(0, result.stdout, result.stderr), [])
+            for suffix in ('', '.bak', '.tmp', '.bak.tmp'):
+                previous = Path(str(save) + suffix)
+                previous.write_text('existing-isolated-save')
+                result = subprocess.run(command, cwd=root, capture_output=True, text=True, timeout=15)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('requires a fresh isolated save', result.stdout + result.stderr)
+                self.assertEqual(previous.read_text(), 'existing-isolated-save')
+                self.assertEqual(require_module('tools.verify').check_process(0, result.stdout, result.stderr), [])
+                previous.unlink()
+
+    def test_touch_smoke_requires_valid_replay_report(self):
+        godot = os.environ.get('GODOT') or shutil.which('godot')
+        if not godot and Path('/Applications/Godot.app/Contents/MacOS/Godot').is_file():
+            godot = '/Applications/Godot.app/Contents/MacOS/Godot'
+        if not godot:
+            self.skipTest('Godot unavailable')
+        root = Path(__file__).resolve().parents[1]
+        source = '''extends SceneTree
+func _initialize() -> void:
+\tvar smoke: Script = load("res://tools/smoke_time_attack.gd")
+\tif not smoke.has_method("touch_capture_report"):
+\t\tprint("TOUCH REPORT: missing pure replay contract")
+\t\tquit(1)
+\t\treturn
+\tvar fixtures: Script = load("res://tests/fixtures/race_fixtures.gd")
+\tvar raw := {"game":{"completed":true},"save":fixtures.document_with_history(),
+\t\t"snapshots":[{"phase":"running","lap_number":2.0,"elapsed_lap_ms":1234.0}]}
+\tvar captures: Array[String] = ["fixture-capture.png"]
+\tvar empty_captures: Array[String] = []
+\tvar good: Dictionary = smoke.touch_capture_report(captures,"unit-replay.json",raw)
+\tif not good.ok:
+\t\tquit(1)
+\t\treturn
+\tfor invalid in [{},{"game":{"completed":false},"save":raw.save,"snapshots":raw.snapshots},
+\t\t{"game":{"completed":true},"save":{},"snapshots":[]},
+\t\t{"game":{"completed":true},"save":raw.save,"snapshots":[{"lap_number":2.5,"elapsed_lap_ms":1}]}]:
+\t\tif smoke.touch_capture_report(empty_captures,"",invalid).ok:
+\t\t\tprint("TOUCH REPORT: invalid replay accepted")
+\t\t\tquit(1)
+\t\t\treturn
+\tprint("TOUCH REPORT: "+JSON.stringify(good.report))
+\tquit(0)
+'''
+        with tempfile.TemporaryDirectory() as directory:
+            script = Path(directory) / 'touch-report.gd'
+            script.write_text(source)
+            result = subprocess.run([godot, '--headless', '--path', 'godot', '--script', str(script)],
+                                    cwd=root, capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(require_module('tools.verify').check_process(0, result.stdout, result.stderr), [])
+        import json
+        report = json.loads(next(line.removeprefix('TOUCH REPORT: ') for line in result.stdout.splitlines()
+                                 if line.startswith('TOUCH REPORT: ')))
+        self.assertTrue(report['desktop_touch_preview'])
+        for key in ('android_runtime', 'native_ime', 'native_exports', 'universal_intel_runtime',
+                    'windows_runtime', 'linux_runtime'):
+            self.assertEqual(report[key], 'not_run')
+        self.assertEqual(report['multitouch_source'], 'synthetic_indices')
+        self.assertEqual(report['captures'], ['fixture-capture.png'])
+        self.assertEqual(report['source_report'], 'unit-replay.json')
+        self.assertTrue(report['finish_data_replayed'])
+
     def test_process_timeout_preserves_partial_diagnostics(self):
         run=getattr(require_module('tools.verify'),'run_logged_process',None)
         self.assertTrue(callable(run),'logged process runner is missing')
