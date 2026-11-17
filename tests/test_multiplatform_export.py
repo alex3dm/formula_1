@@ -103,6 +103,11 @@ func _initialize() -> void:
 \t\tif load(path) == null:
 \t\t\tquit(1)
 \t\t\treturn
+\tfor path in ["res://scripts/race_touch_state.gd","res://scripts/race_touch_controls.gd"]:
+\t\tvar helper: Script = load(path)
+\t\tif helper == null or not helper.can_instantiate():
+\t\t\tquit(1)
+\t\t\treturn
 \tfor path in ["res://assets/track/track_manifest.json","res://assets/legal/third_party_notices.txt"]:
 \t\tif FileAccess.get_file_as_string(path).is_empty():
 \t\t\tquit(1)
@@ -125,6 +130,7 @@ class MultiplatformExportTests(unittest.TestCase):
         required = {"res://scenes/race_app.tscn", "res://assets/track/sochi_2021.glb",
                     "res://assets/cars/mclaren_mp45.glb", "res://scripts/race_platform.gd"}
         required.update({"res://scripts/race_touch_layout.gd", "res://scripts/race_touch_menu_layout.gd"})
+        required.update({"res://scripts/race_touch_state.gd", "res://scripts/race_touch_controls.gd"})
         for index in range(5):
             self.assertTrue(required <= set(config[f"preset.{index}"]["export_files"]))
 
@@ -177,11 +183,19 @@ class MultiplatformExportTests(unittest.TestCase):
                     loaded = subprocess.run(command, cwd=payload, capture_output=True, text=True, timeout=25)
                     self.assertEqual(check_process(loaded.returncode, loaded.stdout, loaded.stderr), [])
                     self.assertIn("PAYLOAD: PASSED", loaded.stdout)
-                    if name == "Android":
-                        for target in (payload / "scripts").glob("race_platform.gd*"):
-                            target.unlink()
-                        broken = subprocess.run(command, cwd=payload, capture_output=True, text=True, timeout=25)
-                        self.assertTrue(check_process(broken.returncode, broken.stdout, broken.stderr))
+                    if name in ("Android TV", "Android"):
+                        for helper in ("race_platform", "race_touch_state", "race_touch_controls"):
+                            targets = {target: target.read_bytes()
+                                       for target in (payload / "scripts").glob(helper + ".gd*")}
+                            self.assertTrue(targets, helper + ": exported helper missing")
+                            for target in targets:
+                                target.unlink()
+                            broken = subprocess.run(command, cwd=payload, capture_output=True, text=True, timeout=25)
+                            self.assertTrue(check_process(broken.returncode, broken.stdout, broken.stderr),
+                                            helper + ": missing helper was not detected")
+                            self.assertNotIn("PAYLOAD: PASSED", broken.stdout)
+                            for target, data in targets.items():
+                                target.write_bytes(data)
 
 
 if __name__ == "__main__":

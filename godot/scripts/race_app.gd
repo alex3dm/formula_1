@@ -4,6 +4,7 @@ extends Node
 const Store = preload("res://scripts/race_store.gd")
 const RuntimeScene = preload("res://scenes/time_attack.tscn")
 const Platform = preload("res://scripts/race_platform.gd")
+const TouchControls = preload("res://scripts/race_touch_controls.gd")
 
 var _store: RefCounted
 var _runtime_factory: Callable
@@ -24,6 +25,12 @@ var _previous_auto_quit := true
 var _previous_back_quit := true
 var _previous_driving_enabled := true
 var _tv_mode := Platform.is_tv()
+var _touch_mode := Platform.is_touch()
+var _touch_controls: Control
+var _touch_preview_configured := false
+var _previous_touch_emulation := false
+var _previous_mouse_emulation := true
+var _previous_scale_aspect := Window.CONTENT_SCALE_ASPECT_IGNORE
 var _android_back_notifications := Platform.uses_android_back()
 var _pause_origin := ""
 var _input_router: Node
@@ -36,9 +43,10 @@ func configure(store: RefCounted, runtime_factory: Callable = Callable()) -> voi
 	_store = store
 	_runtime_factory = runtime_factory
 
-func configure_platform(tv_mode: bool, android_back_notifications: bool) -> void:
+func configure_platform(tv_mode: bool, android_back_notifications: bool, touch_mode: bool = false) -> void:
 	assert(not is_inside_tree(),"Configure platform before entering the tree")
 	_tv_mode = tv_mode
+	_touch_mode = touch_mode and not tv_mode
 	_android_back_notifications = android_back_notifications
 
 func _enter_tree() -> void:
@@ -53,6 +61,15 @@ func _enter_tree() -> void:
 	_input_router.set_driving_enabled(false)
 	_menu = get_node("Menu") as RaceMenu
 	_menu.configure_tv(_tv_mode)
+	_menu.configure_touch(_touch_mode)
+	if _touch_mode and not OS.has_feature("android"):
+		_touch_preview_configured = true
+		_previous_touch_emulation = Input.emulate_touch_from_mouse
+		_previous_mouse_emulation = Input.emulate_mouse_from_touch
+		_previous_scale_aspect = get_tree().root.content_scale_aspect
+		Input.emulate_touch_from_mouse = true
+		Input.emulate_mouse_from_touch = true
+		get_tree().root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 
 func _ready() -> void:
 	_menu.profile_create_requested.connect(create_profile)
@@ -68,16 +85,56 @@ func _ready() -> void:
 	_menu.retry_load_requested.connect(_load)
 	_menu.quit_requested.connect(func() -> void: request_leave("quit"))
 	_menu.leave_confirmed.connect(confirm_leave)
-	if _tv_mode or _android_back_notifications:
+	if _tv_mode or _touch_mode or _android_back_notifications:
 		var dialog := _menu.get_node("ConfirmDialog") as ConfirmationDialog
 		# Native AcceptDialog handles Escape before window_input, so let the
 		# application own cancellation as well as the pending native request.
 		dialog.dialog_close_on_escape = false
 		dialog.window_input.connect(func(event: InputEvent) -> void: _route_back_event(event,dialog))
 	Input.joy_connection_changed.connect(_joy_connection_changed)
+	if _touch_mode:
+		_touch_controls = TouchControls.new()
+		_touch_controls.name = "TouchControls"
+		_touch_controls.axes_changed.connect(_input_router.set_touch_axes)
+		_touch_controls.command_requested.connect(_on_touch_command)
+		_input_router.controls_cleared.connect(_touch_controls.reset)
+		add_child(_touch_controls)
 	if _store == null:
 		_store = Store.new()
 	_load()
+
+func get_touch_controls() -> Control:
+	return _touch_controls
+
+func _sync_touch_context() -> void:
+	if not is_instance_valid(_touch_controls):
+		return
+	var phase: String = str(_runtime.snapshot().phase) if is_instance_valid(_runtime) else ""
+	var active := _screen == "race" and phase in ["roll_in","running"]
+	_touch_controls.set_context(active,phase == "running")
+
+func _on_touch_command(command: StringName) -> void:
+	if _screen != "race" or not is_instance_valid(_runtime) or _runtime.snapshot().phase not in ["roll_in","running"]:
+		return
+	if command == &"camera_cycle":
+		var rig := _runtime.get_node_or_null("World/CameraRig")
+		if rig != null:
+			rig.cycle_mode()
+	elif command == &"race_back":
+		handle_back()
+
+func _configure_runtime_presentation() -> void:
+	if not is_instance_valid(_runtime):
+		return
+	var hud := _runtime.get_node_or_null("World/HudLayer/Hud")
+	if hud != null:
+		hud.set_tv_mode(_tv_mode)
+		hud.set_touch_mode(_touch_mode)
+	var world := _runtime.get_node_or_null("World")
+	if world != null and world.has_method("apply_environment_profile"):
+		var environment := world.get_node_or_null("WorldEnvironment") as WorldEnvironment
+		if environment != null:
+			world.apply_environment_profile(environment.environment,_tv_mode or _touch_mode)
 
 func _load() -> void:
 	_input_router.set_driving_enabled(false)
@@ -94,6 +151,7 @@ func _show_load_error(message: String) -> void:
 	_load_error = message
 	_screen = "load_error"
 	_menu.show_load_error(message)
+	_sync_touch_context()
 
 func _error(message: String) -> Dictionary:
 	return {"ok":false,"error":message}
@@ -111,6 +169,7 @@ func _render_profiles(error: String = "") -> void:
 	_input_router.set_driving_enabled(false)
 	_screen = "profiles"
 	_menu.show_profiles(_store.list_profiles(),_selected_id(),error)
+	_sync_touch_context()
 
 func create_profile(raw_name: String) -> Dictionary:
 	if not _loaded or _screen != "profiles":
@@ -139,14 +198,17 @@ func start_race() -> Dictionary:
 	_runtime.finished.connect(_on_finished)
 	_runtime.state_changed.connect(_on_runtime_state)
 	get_node("RuntimeHost").add_child(_runtime)
+	_configure_runtime_presentation()
 	_screen = "race"
 	_menu.get_node("ConfirmDialog").hide()
 	_menu.hide()
+	_menu.dismiss_touch_keyboard()
 	_input_router.set_driving_enabled(true)
 	var started: Dictionary = _runtime.start(profile.id)
 	if not started.ok:
 		_discard_runtime()
 		_render_profiles(started.error)
+	_sync_touch_context()
 	return started
 
 func get_runtime() -> Node:
@@ -159,9 +221,9 @@ func get_state() -> Dictionary:
 func _on_runtime_state(state: Dictionary) -> void:
 	if not is_instance_valid(_runtime) or _active_driver.is_empty():
 		return
+	_sync_touch_context()
 	var hud := _runtime.get_node_or_null("World/HudLayer/Hud")
 	if hud != null:
-		hud.call("set_tv_mode",_tv_mode)
 		hud.call("set_race_state",state,str(_active_driver.name),_record_before)
 
 func _on_finished(result: Dictionary) -> void:
@@ -187,6 +249,7 @@ func _render_result() -> void:
 	_input_router.set_driving_enabled(false)
 	_screen = "results"
 	_menu.show_result(_driver(str(_pending.driver_id)),_pending,_comparison,_save_status == "saved",_save_error)
+	_sync_touch_context()
 
 func save_pending_result() -> Dictionary:
 	if _pending.is_empty():
@@ -209,7 +272,8 @@ func _show_history() -> void:
 	_screen = "history"
 	_input_router.set_driving_enabled(false)
 	_menu.show_history(profile,_store.history(id))
-	_menu.get_node("HistoryPage/BackButton").text = "← К результату" if not _pending.is_empty() else "← К профилю"
+	_menu.get_control("HistoryPage/BackButton").text = "← К результату" if not _pending.is_empty() else "← К профилю"
+	_sync_touch_context()
 
 func _back_or_profiles() -> void:
 	if _screen == "history" and not _pending.is_empty():
@@ -236,6 +300,7 @@ func set_paused(paused: bool) -> void:
 		_menu.show_pause(_pause_origin == "running")
 	else:
 		_menu.hide()
+	_sync_touch_context()
 
 func rescue_from_pause() -> Dictionary:
 	if _screen != "pause" or _pause_origin != "running" or not is_instance_valid(_runtime):
@@ -248,7 +313,7 @@ func request_leave(action: String) -> void:
 	if action not in ["restart","profiles","quit"] or not _confirm_action.is_empty():
 		return
 	var unsaved := not _pending.is_empty() and _save_status != "saved"
-	if _is_active() or unsaved or (_tv_mode and action == "quit"):
+	if _is_active() or unsaved or ((_tv_mode or _touch_mode) and action == "quit"):
 		_before_confirm = _screen
 		if _is_active():
 			set_paused(true)
@@ -257,6 +322,7 @@ func request_leave(action: String) -> void:
 		_input_router.set_driving_enabled(false)
 		var message := "Результат ещё не сохранён. Продолжить и потерять только этот заезд?" if unsaved else ("Заезд не завершён. Прервать его без сохранения?" if _is_active() else "Выйти из игры?")
 		_menu.show_confirmation(message)
+		_sync_touch_context()
 	else:
 		_execute_leave(action)
 
@@ -279,6 +345,7 @@ func confirm_leave(accepted: bool) -> void:
 		_render_result()
 	else:
 		_render_profiles()
+	_sync_touch_context()
 
 func _discard_runtime() -> void:
 	_input_router.set_driving_enabled(false)
@@ -290,6 +357,7 @@ func _discard_runtime() -> void:
 		_runtime.queue_free()
 	_runtime = null
 	_active_driver = {}
+	_sync_touch_context()
 
 func _execute_leave(action: String) -> void:
 	_discard_runtime()
@@ -305,7 +373,9 @@ func _execute_leave(action: String) -> void:
 		start_race()
 
 func handle_back() -> void:
-	if _screen == "confirm":
+	if _touch_mode and _menu.dismiss_touch_keyboard():
+		return
+	elif _screen == "confirm":
 		confirm_leave(false)
 	elif _menu.close_top_layer():
 		return
@@ -315,7 +385,7 @@ func handle_back() -> void:
 		_back_or_profiles()
 	elif _screen == "results":
 		request_leave("profiles")
-	elif _screen in ["profiles","load_error"] and _tv_mode:
+	elif _screen in ["profiles","load_error"] and (_tv_mode or _touch_mode):
 		request_leave("quit")
 
 func _route_back_event(event: InputEvent, source_viewport: Viewport) -> void:
@@ -328,7 +398,7 @@ func _route_back_event(event: InputEvent, source_viewport: Viewport) -> void:
 	source_viewport.set_input_as_handled()
 
 func _input(event: InputEvent) -> void:
-	if _tv_mode or _android_back_notifications:
+	if _tv_mode or _touch_mode or _android_back_notifications:
 		_route_back_event(event,get_viewport())
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -375,10 +445,16 @@ func _notification(what: int) -> void:
 		request_leave("quit")
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and _android_back_notifications:
 		_queue_native_back()
-	elif what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED] and (_tv_mode or _android_back_notifications):
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED] and (_tv_mode or _touch_mode or _android_back_notifications):
 		_suspend()
 
 func _exit_tree() -> void:
+	if is_instance_valid(_touch_controls):
+		_touch_controls.reset()
+	if _touch_preview_configured:
+		Input.emulate_touch_from_mouse = _previous_touch_emulation
+		Input.emulate_mouse_from_touch = _previous_mouse_emulation
+		get_tree().root.content_scale_aspect = _previous_scale_aspect
 	if _store != null:
 		_store.close()
 	get_tree().paused = false

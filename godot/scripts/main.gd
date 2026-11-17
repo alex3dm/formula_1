@@ -166,7 +166,7 @@ func _setup_daylight() -> void:
 		environment.fog_sky_affect = 0.0
 		environment.fog_light_color = Color(0.72, 0.81, 0.89)
 		environment.fog_density = 0.00045
-		apply_environment_profile(environment,Platform.is_tv())
+		apply_environment_profile(environment,Platform.is_tv() or Platform.is_touch())
 		var world := WorldEnvironment.new()
 		world.name = "WorldEnvironment"
 		world.environment = environment

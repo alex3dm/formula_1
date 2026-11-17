@@ -3,23 +3,51 @@ extends Control
 
 const RaceView = preload("res://scripts/race_menu.gd")
 const Platform = preload("res://scripts/race_platform.gd")
+const TouchLayout = preload("res://scripts/race_touch_layout.gd")
 const TV_CONTROLS := "↑ — газ   ↓ — тормоз / реверс   ←/→ — поворот   OK — камера   Назад — пауза\nВернуть на трассу — в паузе"
+const TOUCH_CONTROLS := "Стик — поворот\nГаз / тормоз — удерживать\nВернуть на трассу — в паузе"
 
 @onready var _speed: Label = $SpeedLabel
 @onready var _mode: Label = $ModeLabel
 @onready var _normal_controls: String = $ControlsLabel.text
 var _tv_mode := Platform.is_tv()
 var _tv_applied := false
+var _touch_mode := Platform.is_touch()
+var _touch_applied := false
+var _touch_metrics: Dictionary = {}
 var _desktop_rects: Dictionary = {}
 
 func _ready() -> void:
 	$Attribution.meta_clicked.connect(func(meta: Variant) -> void:
-		if not _tv_mode:
+		if not _tv_mode and not _touch_mode:
 			OS.shell_open(str(meta)))
 	for node_name in ["HeaderPanel","Title","StatusPanel","SpeedLabel","ModeLabel","ControlsLabel","AttributionPanel","Attribution","EstimateNotice","RacePanel","RaceStats"]:
 		var control := get_node(node_name) as Control
 		_desktop_rects[node_name] = Rect2(control.offset_left,control.offset_top,control.offset_right-control.offset_left,control.offset_bottom-control.offset_top)
 	set_tv_mode(_tv_mode)
+	set_touch_mode(_touch_mode)
+
+func set_touch_mode(enabled: bool) -> void:
+	var touch := enabled and not _tv_mode
+	if _touch_applied and touch == _touch_mode:
+		return
+	_touch_applied = true
+	_touch_mode = touch
+	if touch:
+		$Title.text = "Race: Time Attack"
+		$ControlsLabel.text = TOUCH_CONTROLS
+		_refresh_touch_layout(true)
+
+func _refresh_touch_layout(force: bool = false) -> void:
+	if not _touch_mode:
+		return
+	var metrics: Dictionary = TouchLayout.canvas_metrics(self)
+	if force or metrics != _touch_metrics:
+		_touch_metrics = metrics.duplicate(true)
+		TouchLayout.apply_hud(self,metrics)
+
+func _process(_delta: float) -> void:
+	_refresh_touch_layout()
 
 func _offsets(control: Control, rect: Rect2) -> void:
 	control.offset_left = rect.position.x
@@ -52,7 +80,7 @@ func set_race_state(state: Dictionary, driver_name: String, record_ms: Variant) 
 	$RacePanel.show()
 	$RaceStats.show()
 	$RacePanel/DriverLabel.text = driver_name
-	$ControlsLabel.text = TV_CONTROLS if _tv_mode else _normal_controls.replace("R — на старт","R — на трассу") + "   Esc — пауза"
+	$ControlsLabel.text = TOUCH_CONTROLS if _touch_mode else (TV_CONTROLS if _tv_mode else _normal_controls.replace("R — на старт","R — на трассу") + "   Esc — пауза")
 	if state.phase == "roll_in":
 		$RacePanel/LapLabel.text = "Старт с хода · 120 км/ч"
 		$RacePanel/TimerLabel.text = str(clampi(int(state.get("countdown",3)),1,3))
@@ -69,4 +97,4 @@ func set_race_state(state: Dictionary, driver_name: String, record_ms: Variant) 
 func clear_race_state() -> void:
 	$RacePanel.hide()
 	$RaceStats.hide()
-	$ControlsLabel.text = TV_CONTROLS if _tv_mode else _normal_controls
+	$ControlsLabel.text = TOUCH_CONTROLS if _touch_mode else (TV_CONTROLS if _tv_mode else _normal_controls)

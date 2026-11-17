@@ -245,7 +245,7 @@ class AndroidApkAuditTests(unittest.TestCase):
     def test_inventory_rejects_raw_models_screenshots_and_unapproved_dependencies(self):
         check = self.module().payload_entry_errors
         names = list(miniature_entries())
-        for name in ('race_touch_layout', 'race_touch_menu_layout'):
+        for name in ('race_touch_layout', 'race_touch_menu_layout', 'race_touch_state', 'race_touch_controls'):
             self.assertEqual(check(names+['assets/scripts/'+name+'.gdc']), [])
         for forbidden in ('assets/assets/cars/mclaren-mp45-formula-1/scene.gltf',
                           'assets/screenshots/menu.png', 'assets/assets/track/menu.png',

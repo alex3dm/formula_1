@@ -16,6 +16,7 @@ const SUITES := {
 	"touch_state":"res://tests/test_touch_state.gd",
 	"touch_ui":"res://tests/test_touch_ui.gd",
 	"touch_menu":"res://tests/test_touch_menu.gd",
+	"touch_app":"res://tests/test_touch_app.gd",
 }
 
 func _initialize() -> void:

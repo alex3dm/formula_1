@@ -21,6 +21,7 @@ REQUIRED_GODOT_SUITES = (
     'touch_state',
     'touch_ui',
     'touch_menu',
+    'touch_app',
 )
 
 
