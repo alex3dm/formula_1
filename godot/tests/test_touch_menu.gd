@@ -161,6 +161,47 @@ func test_zero_height_ime_back_preserves_draft(tree: SceneTree, t: RefCounted) -
 	menu.free()
 	fixture.store.close()
 
+func test_positive_height_ime_dismissal_is_consumed_once(tree: SceneTree, t: RefCounted) -> void:
+	var fixture := await _fixture(tree)
+	var menu: Control = fixture.menu
+	fixture.box[0] = (load("res://scripts/race_touch_layout.gd") as Script).make_metrics(Rect2(0,0,1280,720),Rect2(),240)
+	menu.refresh_touch_layout()
+	var field: LineEdit = menu.get_control("ProfilePage/NameInput")
+	field.text = "Ёж7"
+	field.grab_focus()
+	t.expect(menu.dismiss_touch_keyboard(),"positive-height IME consumes first Back")
+	t.expect(not menu.dismiss_touch_keyboard(),"asynchronous old IME height cannot consume another Back")
+	t.expect(field.text == "Ёж7","positive-height dismissal keeps draft")
+	field.grab_focus()
+	t.expect(menu.dismiss_touch_keyboard(),"new field focus can dismiss a newly opened IME")
+	menu.free()
+	fixture.store.close()
+
+func test_history_card_interior_swipe_scrolls_inner_history(tree: SceneTree, t: RefCounted) -> void:
+	var fixture := await _fixture(tree)
+	var menu: Control = fixture.menu
+	var runs: Array[Dictionary] = []
+	for index in range(80):
+		runs.append(Fixtures.run_record("r"+str(index),"ivan",index+1,[100000,110000,120000]))
+	menu.show_history(Fixtures.document_with_history().profiles[0],runs)
+	t.expect(await _reveal(tree,menu,"HistoryPage/Scroll"),"inner history viewport can be revealed")
+	var scroll: ScrollContainer = menu.get_control("HistoryPage/Scroll")
+	var card := menu.get_control("HistoryPage/Scroll/Rows").get_child(1) as Control
+	var point := card.get_global_rect().get_center()
+	t.expect(scroll.get_global_rect().has_point(point),"history gesture starts inside an actual visible card")
+	var before := scroll.scroll_vertical
+	Events.send(Events.touch(0,point,true))
+	await tree.process_frame
+	Events.send(Events.drag(0,point-Vector2(0,60)))
+	await tree.process_frame
+	Events.send(Events.drag(0,point-Vector2(0,120)))
+	await tree.process_frame
+	Events.send(Events.touch(0,point-Vector2(0,120),false))
+	await _frames(tree)
+	t.expect(scroll.scroll_vertical > before,"normal card-interior swipe changes INNER history offset")
+	menu.free()
+	fixture.store.close()
+
 func test_done_and_tap_are_one_commit_and_retry_is_fresh(tree: SceneTree, t: RefCounted) -> void:
 	var fixture := await _fixture(tree)
 	var menu: Control = fixture.menu
@@ -248,6 +289,8 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	await test_all_mobile_pages_fit_scroll_and_keep_actions(tree,t)
 	await test_scroll_does_not_select_or_start(tree,t)
 	await test_zero_height_ime_back_preserves_draft(tree,t)
+	await test_positive_height_ime_dismissal_is_consumed_once(tree,t)
+	await test_history_card_interior_swipe_scrolls_inner_history(tree,t)
 	await test_done_and_tap_are_one_commit_and_retry_is_fresh(tree,t)
 	await test_unicode_validation_and_failed_create_draft(tree,t)
 	await test_confirmation_reflows_inside_real_stretched_viewport(tree,t)

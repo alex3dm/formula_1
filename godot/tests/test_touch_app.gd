@@ -185,6 +185,29 @@ func test_mobile_back_ime_confirmation_priority(tree: SceneTree, t: RefCounted) 
 	await _release(tree)
 	await _cleanup(tree,app)
 
+func test_hidden_ime_cache_cannot_block_back_or_touch_pause(tree: SceneTree, t: RefCounted) -> void:
+	var fixture := await _fixture(tree,false)
+	var app: Node = fixture.app
+	var menu: Control = fixture.menu
+	var layout: Script = load("res://scripts/race_touch_layout.gd")
+	var box: Array[Dictionary] = [layout.make_metrics(menu.get_viewport_rect(),Rect2(),240)]
+	menu.set("_touch_metrics_provider",func() -> Dictionary: return box[0])
+	menu.refresh_touch_layout(true)
+	var field: LineEdit = menu.get_control("ProfilePage/NameInput")
+	field.text = "Ёж7"
+	field.grab_focus()
+	t.expect(app.start_race().ok,"selected profile starts with positive-height name IME")
+	# The OS hides IME after start; hidden menu layout deliberately stays cached.
+	box[0] = layout.make_metrics(menu.get_viewport_rect(),Rect2(),0)
+	t.expect(float(menu.get("_touch_metrics").keyboard_height) > 0,"fixture retains the old hidden layout height")
+	await _pair(tree,app,false)
+	t.expect(app.get_state().screen == "pause","real Back pauses despite stale hidden IME layout")
+	await _release(tree)
+	app.set_paused(false)
+	await Events.tap(tree,app.get_touch_controls().get_zones()[&"pause"].get_center(),2)
+	t.expect(app.get_state().screen == "pause","touch pause also ignores stale hidden IME layout")
+	await _cleanup(tree,app)
+
 func test_touch_rescue_and_result_retry_preserve_owner(tree: SceneTree, t: RefCounted) -> void:
 	var fixture := await _fixture(tree)
 	var app: Node = fixture.app
@@ -274,6 +297,7 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	await test_touch_roll_in_running_and_camera_once(tree,t)
 	await test_touch_pause_click_through_and_background(tree,t)
 	await test_mobile_back_ime_confirmation_priority(tree,t)
+	await test_hidden_ime_cache_cannot_block_back_or_touch_pause(tree,t)
 	await test_touch_rescue_and_result_retry_preserve_owner(tree,t)
 	await test_non_touch_modes_have_no_overlay(tree,t)
 	await test_touch_compatibility_environment_preserves_scene(tree,t)

@@ -35,6 +35,7 @@ var _touch_metrics_provider: Callable
 var _touch_draft := ""
 var _name_submit_in_flight := false
 var _name_submit_frame := -1
+var _touch_keyboard_dismissed := false
 var _selected_driver_id := ""
 var _active_page := ""
 var _credits_origin := "ProfilePage"
@@ -80,10 +81,15 @@ func dismiss_touch_keyboard() -> bool:
 	if not _touch_mode or not has_node("ProfilePage/TouchScroll/Content/NameInput"):
 		return false
 	var field := get_control("ProfilePage/NameInput") as LineEdit
-	if not field.has_focus() and float(_touch_metrics.get("keyboard_height",0)) <= 0:
+	# Hidden menus stop layout refreshes. Read current IME state, and do not
+	# consume Back again while a hide animation still reports the old height.
+	var metrics: Dictionary = _touch_metrics_provider.call() if _touch_metrics_provider.is_valid() else TouchLayout.canvas_metrics(self)
+	var keyboard_visible := not _touch_keyboard_dismissed and float(metrics.get("keyboard_height",0)) > 0
+	if not field.has_focus() and not keyboard_visible:
 		return false
 	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 		DisplayServer.virtual_keyboard_hide()
+	_touch_keyboard_dismissed = true
 	field.release_focus()
 	return true
 
@@ -216,7 +222,9 @@ func _ready() -> void:
 	if _touch_mode:
 		input.virtual_keyboard_enabled = true
 		input.virtual_keyboard_show_on_focus = true
-		input.focus_entered.connect(func() -> void: _ensure_touch_input_visible.call_deferred())
+		input.focus_entered.connect(func() -> void:
+			_touch_keyboard_dismissed = false
+			_ensure_touch_input_visible.call_deferred())
 	profile.add_child(input)
 	_label(profile,"NameHint","От 1 до 24 символов · без регистрации",19)
 	_button(profile,"CreateButton","+ Создать профиль",func() -> void:
@@ -492,6 +500,7 @@ func show_history(driver: Dictionary, runs: Array[Dictionary]) -> void:
 	for run in runs:
 		if _touch_mode:
 			var card := PanelContainer.new()
+			card.mouse_filter = Control.MOUSE_FILTER_PASS
 			card.add_theme_stylebox_override("panel",_style(PANEL,BORDER))
 			rows.add_child(card)
 			var times: Array[String] = []
