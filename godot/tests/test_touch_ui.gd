@@ -83,6 +83,7 @@ func test_controls_emit_independent_axes_and_reset(tree: SceneTree, t: RefCounte
 	control.reset()
 	Events.send(Events.drag(1,center+Vector2(60,0)))
 	t.expect(fixture.axes[-1] == Vector2.ZERO,"reset blocks stale drag")
+	Events.send(Events.touch(1,center+Vector2(60,0),false))
 	Events.send(Events.touch(1,center+Vector2(45.92,0),true))
 	fixture.box[0] = _layout().make_metrics(Rect2(0,0,1280,720),Rect2(24,24,1232,672),0)
 	for frame in range(2):
@@ -92,6 +93,8 @@ func test_controls_emit_independent_axes_and_reset(tree: SceneTree, t: RefCounte
 	t.expect(fixture.axes[-1] == Vector2.ZERO,"old index remains blocked")
 	control.free()
 	t.expect(fixture.axes[-1] == Vector2.ZERO,"removal emits neutral")
+	# Reset/removal clears game ownership, not Godot's physical pointer.
+	Events.send(Events.touch(1,center,false,true))
 
 func _mouse(position: Vector2, pressed: bool, emulated: bool) -> InputEventMouseButton:
 	var event := InputEventMouseButton.new()
