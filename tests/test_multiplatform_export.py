@@ -48,7 +48,10 @@ def multiplatform_errors(config: dict) -> list[str]:
             tv = name == "Android TV"
             expected = {
                 "gradle_build/use_gradle_build": tv, "gradle_build/export_format": 0,
-                "gradle_build/min_sdk": "24", "gradle_build/target_sdk": "36",
+                # The stock non-Gradle template already declares 24/36; Godot
+                # rejects explicit overrides unless Use Gradle Build is on.
+                "gradle_build/min_sdk": "24" if tv else "",
+                "gradle_build/target_sdk": "36" if tv else "",
                 "architectures/armeabi-v7a": True, "architectures/arm64-v8a": True,
                 "architectures/x86": False, "architectures/x86_64": False,
                 "package/unique_name": "com.race.timeattack.tv" if tv else "com.race.timeattack.mobile",
@@ -140,6 +143,7 @@ class MultiplatformExportTests(unittest.TestCase):
         mutations = [
             ("preset.1", "custom_features", "android_tv,android_touch"),
             ("preset.1.options", "gradle_build/use_gradle_build", True),
+            ("preset.1.options", "gradle_build/min_sdk", "24"),
             ("preset.1.options", "package/unique_name", "com.race.timeattack.tv"),
             ("preset.1.options", "architectures/arm64-v8a", False),
             ("preset.1.options", "permissions/camera", True),

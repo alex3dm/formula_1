@@ -26,7 +26,9 @@ desktop-сохранений. TV и mobile имеют разные package ID и
   и TV-overlay. NDK 29.0.14206865 только при реальном требовании stock Gradle;
   CMake не устанавливать заранее. Полные версии и разрешения: [android-tv.md](android-tv.md).
 - Обычный Android **не использует Gradle**, custom APK и `godot/android/build`.
-  Наличие TV-дерева не делает его источником мобильного манифеста.
+  Наличие TV-дерева не делает его источником мобильного манифеста. Для mobile
+  `minSdk`/`targetSdk` (24/36) берутся из stock prebuilt template: Godot
+  запрещает явные override этих полей без Gradle.
 - macOS preset использует встроенную ad-hoc подпись, без Developer ID и
   notarization. Для Windows выключены signing и PE-resource modification:
   rcedit не требуется.
