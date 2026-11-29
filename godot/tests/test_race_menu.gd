@@ -13,6 +13,7 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	await tree.process_frame
 	var empty: Array[Dictionary] = []
 	menu.show_profiles(empty,"")
+	t.expect(menu.get_control("ProfilePage/TrackLabel").text.contains("Сочи"), "legacy standalone profiles retain default circuit context")
 	t.expect(menu.get_node("ProfilePage/StartButton").disabled, "cannot start without profile")
 	t.expect(menu.get_node("ProfilePage/SelectedInfo").text.contains("—"), "empty profile has no fictitious record")
 	var document := Fixtures.document_with_history()

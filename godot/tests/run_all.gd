@@ -18,6 +18,7 @@ const SUITES := {
 	"touch_menu":"res://tests/test_touch_menu.gd",
 	"touch_app":"res://tests/test_touch_app.gd",
 	"track_loading":"res://tests/test_track_loading.gd",
+	"track_menu":"res://tests/test_track_menu.gd",
 }
 
 func _initialize() -> void:

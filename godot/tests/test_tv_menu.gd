@@ -35,7 +35,7 @@ func test_tv_focus_defaults_and_graph(tree: SceneTree, t: RefCounted, menu: Cont
 	t.expect((maxf(foreground,background)+0.05)/(minf(foreground,background)+0.05) >= 4.5,"focused primary action retains readable label contrast")
 	await Events.tap_key(tree,KEY_UP)
 	t.expect(tree.root.gui_get_focus_owner() == menu.get_node("ProfilePage/CreateButton"),"up reaches create")
-	for expected in ["StartButton","HistoryButton","CreditsButton","QuitButton"]:
+	for expected in ["StartButton","HistoryButton","TracksButton","CreditsButton","QuitButton"]:
 		await Events.tap_key(tree,KEY_DOWN)
 		t.expect(tree.root.gui_get_focus_owner() == menu.get_node("ProfilePage/"+expected),"action column reaches "+expected)
 	menu.show_load_error("Ошибка ".repeat(35))
@@ -114,7 +114,7 @@ func test_rebuild_and_hidden_retry_focus(tree: SceneTree, t: RefCounted, menu: C
 		menu.show_profiles(_profiles(),"p59","Ошибка сохранения ".repeat(18))
 		await _frames(tree)
 		var page: Control = menu.get_node("ProfilePage")
-		for node_name in ["CreateButton","StartButton","HistoryButton","CreditsButton","QuitButton"]:
+		for node_name in ["CreateButton","StartButton","HistoryButton","TracksButton","CreditsButton","QuitButton"]:
 			var button: Control = page.get_node(node_name)
 			t.expect(page.get_global_rect().encloses(button.get_global_rect()),"TV action remains inside safe panel at "+str(viewport_size))
 			t.expect(not button.get_global_rect().intersects(menu.get_node("Credits").get_global_rect()),"footer cannot cover TV action")

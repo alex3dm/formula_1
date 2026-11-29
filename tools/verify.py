@@ -23,6 +23,7 @@ REQUIRED_GODOT_SUITES = (
     'touch_menu',
     'touch_app',
     'track_loading',
+    'track_menu',
 )
 
 

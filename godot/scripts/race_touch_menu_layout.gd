@@ -32,14 +32,16 @@ static func apply(menu: Control, metrics: Dictionary) -> void:
 	credits.add_theme_font_size_override("normal_font_size",maxi(12,roundi(14*s)))
 	var bounds := Rect2(safe.position+Vector2(24,72)*s,Vector2(safe.size.x-48*s,maxf(96*s,safe.size.y-136*s)))
 	var pages := {
-		"ProfilePage":[["Title",72],["Subtitle",64],["SelectedInfo",88],["ListLabel",36],["DriverList",320],
+		"TrackPage":[["Title",72],["Subtitle",64],["TrackList",248],["NextButton",96],
+			["ErrorLabel",72],["ErrorDetailsButton",96],["CreditsButton",96],["QuitButton",96]],
+		"ProfilePage":[["Title",72],["Subtitle",64],["TrackLabel",48],["SelectedInfo",88],["ListLabel",36],["DriverList",320],
 			["NameLabel",44],["NameInput",96],["NameHint",36],["CreateButton",96],["ErrorLabel",72],
-			["ErrorDetailsButton",96],["StartButton",96],["HistoryButton",96],["CreditsButton",96],["QuitButton",96]],
-		"ResultPage":[["DriverTitle",80],["DateLabel",40],["RecordLabel",48],["BestTimeLabel",120],
+			["ErrorDetailsButton",96],["StartButton",96],["HistoryButton",96],["TracksButton",96],["CreditsButton",96],["QuitButton",96]],
+		"ResultPage":[["DriverTitle",80],["TrackLabel",48],["DateLabel",40],["RecordLabel",48],["BestTimeLabel",120],
 			["BestLapLabel",40],["ComparisonPrevious",88],["ComparisonRecord",88],["Laps",128],["SavedLabel",56],
-			["ErrorLabel",72],["ErrorDetailsButton",96],["RetrySaveButton",96],["RepeatButton",96],["HistoryButton",96],["ProfilesButton",96]],
-		"HistoryPage":[["DriverTitle",80],["Subtitle",56],["Scroll",360],["BackButton",96]],
-		"PausePage":[["Title",80],["Subtitle",64],["ResumeButton",96],["RescueButton",96],["RestartButton",96],["ProfilesButton",96],["QuitButton",96]],
+			["ErrorLabel",72],["ErrorDetailsButton",96],["RetrySaveButton",96],["RepeatButton",96],["HistoryButton",96],["ProfilesButton",96],["TracksButton",96]],
+		"HistoryPage":[["DriverTitle",80],["TrackLabel",48],["Subtitle",56],["Scroll",360],["BackButton",96]],
+		"PausePage":[["Title",80],["Subtitle",64],["ResumeButton",96],["RescueButton",96],["RestartButton",96],["ProfilesButton",96],["TracksButton",96],["QuitButton",96]],
 		"LoadErrorPage":[["Title",80],["Message",360],["RetryButton",96],["QuitButton",96]],
 		"CreditsPage":[["Title",80],["Scroll",360],["BackButton",96]],
 	}
@@ -67,8 +69,8 @@ static func apply(menu: Control, metrics: Dictionary) -> void:
 			if control is ScrollContainer:
 				control.scroll_deadzone = maxi(8,roundi(16*s))
 		content.custom_minimum_size = Vector2(0,y+8*s)
-		var rows_path := "DriverList/Rows" if page_name == "ProfilePage" else "Scroll/Rows"
-		if page_name in ["ProfilePage","HistoryPage","CreditsPage"]:
+		var rows_path := "TrackList/Rows" if page_name == "TrackPage" else ("DriverList/Rows" if page_name == "ProfilePage" else "Scroll/Rows")
+		if page_name in ["TrackPage","ProfilePage","HistoryPage","CreditsPage"]:
 			var rows: Control = menu.get_control(page_name+"/"+rows_path)
 			rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var dialog := menu.get_node("ConfirmDialog") as ConfirmationDialog

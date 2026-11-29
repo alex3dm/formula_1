@@ -11,7 +11,11 @@ const TvLayout = preload("res://scripts/race_tv_layout.gd")
 const NameKeyboard = preload("res://scripts/race_name_keyboard.gd")
 const TouchLayout = preload("res://scripts/race_touch_layout.gd")
 const TouchMenuLayout = preload("res://scripts/race_touch_menu_layout.gd")
+const Tracks = preload("res://scripts/race_tracks.gd")
 
+signal track_selected(track_id: String)
+signal track_continue_requested()
+signal track_picker_requested()
 signal profile_selected(driver_id: String)
 signal profile_create_requested(name: String)
 signal start_requested()
@@ -37,6 +41,9 @@ var _name_submit_in_flight := false
 var _name_submit_frame := -1
 var _touch_keyboard_dismissed := false
 var _selected_driver_id := ""
+var _selected_track_id := ""
+var _track_entries: Array[Dictionary] = []
+var _track_context: Dictionary = Tracks.get_track(Tracks.DEFAULT_ID)
 var _active_page := ""
 var _credits_origin := "ProfilePage"
 var _focus_by_page: Dictionary = {}
@@ -201,11 +208,24 @@ func _ready() -> void:
 	background.color = Color(0.035,0.05,0.07)
 	add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_label(self,"Brand","Race: Time Attack" if _tv_mode or _touch_mode else "СОЧИ АВТОДРОМ  /  ЗАЕЗД НА ВРЕМЯ",28 if _tv_mode else 23,MINT)
+	_label(self,"Brand","Race: Time Attack",28 if _tv_mode else 23,MINT)
 	var hint := _label(self,"RemoteHint","↑ ↓ ← → — выбор    OK — подтвердить    Назад — вернуться",20,INK)
 	hint.visible = _tv_mode
+	var tracks_page := _page("TrackPage")
+	_label(tracks_page,"Title","Выберите трассу",44,INK)
+	_label(tracks_page,"Subtitle","Сначала трасса, затем гонщик. Профили общие, рекорды — отдельные.",22)
+	_scroll(tracks_page,"TrackList").follow_focus = true
+	_button(tracks_page,"NextButton","Далее: выбрать гонщика →",func() -> void: track_continue_requested.emit(),true)
+	var track_error := _label(tracks_page,"ErrorLabel","",21,Color(1,0.64,0.59))
+	track_error.max_lines_visible = 2
+	track_error.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_button(tracks_page,"ErrorDetailsButton","Подробности ошибки",func() -> void:
+		show_error_details(get_control("TrackPage/ErrorLabel").text)).hide()
+	_button(tracks_page,"CreditsButton","Источники и лицензии",show_credits)
+	_button(tracks_page,"QuitButton","Выйти из игры",func() -> void: quit_requested.emit())
 	var profile := _page("ProfilePage")
 	_label(profile,"Title","Кто сегодня за рулём?",44,INK)
+	_label(profile,"TrackLabel",_track_caption(),23,MINT)
 	_label(profile,"Subtitle","Три круга с хода. Один лучший результат. У каждого гонщика своя история.",22)
 	_label(profile,"ListLabel","СУЩЕСТВУЮЩИЕ ГОНЩИКИ",19)
 	_scroll(profile,"DriverList")
@@ -241,10 +261,12 @@ func _ready() -> void:
 	_label(profile,"SelectedInfo","Личный рекорд: —",23,INK)
 	_button(profile,"StartButton","Начать заезд →",func() -> void: start_requested.emit(),true)
 	_button(profile,"HistoryButton","Личная история",func() -> void: history_requested.emit())
+	_button(profile,"TracksButton","← Сменить трассу",func() -> void: track_picker_requested.emit())
 	_button(profile,"CreditsButton","Источники и лицензии",show_credits).visible = _tv_mode or _touch_mode
 	_button(profile,"QuitButton","Выйти из игры",func() -> void: quit_requested.emit()).visible = _tv_mode or _touch_mode
 	var result := _page("ResultPage")
 	_label(result,"DriverTitle","",36,INK)
+	_label(result,"TrackLabel",_track_caption(),22,MINT)
 	_label(result,"DateLabel","",20)
 	_label(result,"RecordLabel","",23,MINT)
 	_label(result,"BestTimeLabel","",78,INK)
@@ -264,9 +286,11 @@ func _ready() -> void:
 	_button(result,"RepeatButton","Ещё три круга →",func() -> void: repeat_requested.emit(),true)
 	_button(result,"HistoryButton","Личная история",func() -> void: history_requested.emit())
 	_button(result,"ProfilesButton","Сменить гонщика",func() -> void: profile_picker_requested.emit())
+	_button(result,"TracksButton","Сменить трассу",func() -> void: track_picker_requested.emit())
 	var history_page := _page("HistoryPage")
 	_label(history_page,"DriverTitle","",38,INK)
-	_label(history_page,"Subtitle","Сначала новые · только заезды выбранного гонщика",22)
+	_label(history_page,"TrackLabel",_track_caption(),23,MINT)
+	_label(history_page,"Subtitle","Сначала новые · выбранная трасса",22)
 	_scroll(history_page,"Scroll")
 	_button(history_page,"BackButton","← К профилю",func() -> void: profile_picker_requested.emit())
 	var pause := _page("PausePage")
@@ -276,6 +300,7 @@ func _ready() -> void:
 	_button(pause,"RescueButton","Вернуть на трассу",func() -> void: rescue_requested.emit()).visible = _tv_mode or _touch_mode
 	_button(pause,"RestartButton","Заново три круга",func() -> void: restart_requested.emit())
 	_button(pause,"ProfilesButton","Выбрать гонщика",func() -> void: profile_picker_requested.emit())
+	_button(pause,"TracksButton","Сменить трассу",func() -> void: track_picker_requested.emit())
 	_button(pause,"QuitButton","Выйти из игры",func() -> void: quit_requested.emit())
 	var error_page := _page("LoadErrorPage")
 	_label(error_page,"Title","Не удалось загрузить историю",38,INK)
@@ -284,7 +309,7 @@ func _ready() -> void:
 	_button(error_page,"QuitButton","Выйти",func() -> void: quit_requested.emit())
 	var credits_page := _page("CreditsPage")
 	_label(credits_page,"Title","Источники и лицензии",44,INK)
-	_scroll(credits_page,"Scroll")
+	_scroll(credits_page,"Scroll").follow_focus = true
 	_button(credits_page,"BackButton","← Назад",close_top_layer)
 	_confirm = ConfirmationDialog.new()
 	_confirm.name = "ConfirmDialog"
@@ -313,7 +338,7 @@ func _ready() -> void:
 	credits.bbcode_enabled = true
 	credits.scroll_active = false
 	credits.add_theme_font_size_override("normal_font_size",17)
-	credits.text = "[center]Локальные профили · Сочи 2021 · Игровая реконструкция\n[url=https://www.openstreetmap.org/copyright]© OpenStreetMap contributors · ODbL[/url]   |   [url=https://sketchfab.com/3d-models/mclaren-mp45-formula-1-3059d4532ecd48ca8da41e1cac971f22]McLaren MP4/5: dark_igorek · CC BY 4.0[/url][/center]"
+	credits.text = "[center]Локальные профили · Сочи 2021 / Монца 2026 · Игровая реконструкция\n[url=https://www.openstreetmap.org/copyright]© OpenStreetMap contributors · ODbL[/url]   |   [url=https://sketchfab.com/3d-models/mclaren-mp45-formula-1-3059d4532ecd48ca8da41e1cac971f22]McLaren MP4/5: dark_igorek · CC BY 4.0[/url][/center]"
 	credits.meta_clicked.connect(func(meta: Variant) -> void:
 		if _tv_mode or _touch_mode:
 			show_credits()
@@ -340,7 +365,7 @@ func _place(page: String, node_name: String, x: float, y: float, width: float, h
 	control.size = Vector2(maxf(width,1),maxf(height,1))
 
 func _layout() -> void:
-	if _pages.size() < 6:
+	if _pages.size() < 7:
 		return
 	if _tv_mode:
 		TvLayout.apply(self)
@@ -360,7 +385,16 @@ func _layout() -> void:
 	(get_node("Credits") as Control).size = Vector2(size.x-80,62)
 	var right := w*0.54
 	var right_width := w-right-32
-	_place("ProfilePage","Title",32,24,w-64,64)
+	_place("TrackPage","Title",32,24,w-64,64)
+	_place("TrackPage","Subtitle",32,91,w-64,54)
+	_place("TrackPage","TrackList",32,170,w*0.60-64,h-210)
+	_place("TrackPage","NextButton",w*0.62,184,w*0.38-32,64)
+	_place("TrackPage","ErrorLabel",w*0.62,272,w*0.38-32,60)
+	_place("TrackPage","ErrorDetailsButton",w*0.62,342,w*0.38-32,44)
+	_place("TrackPage","CreditsButton",w*0.62,h-142,w*0.38-32,48)
+	_place("TrackPage","QuitButton",w*0.62,h-80,w*0.38-32,48)
+	_place("ProfilePage","Title",32,24,right-64,64)
+	_place("ProfilePage","TrackLabel",right,28,right_width,52)
 	_place("ProfilePage","Subtitle",32,91,w-64,54)
 	_place("ProfilePage","ListLabel",32,145,right-64,28)
 	_place("ProfilePage","DriverList",32,181,right-64,h-310)
@@ -368,12 +402,14 @@ func _layout() -> void:
 	_place("ProfilePage","NameInput",right,220,right_width,56)
 	_place("ProfilePage","NameHint",right,280,right_width,27)
 	_place("ProfilePage","CreateButton",right,318,260,48)
+	_place("ProfilePage","TracksButton",right+280,318,right_width-280,48)
 	_place("ProfilePage","ErrorLabel",right,378,right_width,maxf(40,h-492))
 	_place("ProfilePage","SelectedInfo",32,h-109,right-64,84)
 	_place("ProfilePage","HistoryButton",w-467,h-82,205,52)
 	_place("ProfilePage","StartButton",w-244,h-82,212,52)
 	_place("ResultPage","DriverTitle",32,25,w-64,54)
-	_place("ResultPage","DateLabel",32,83,w-64,30)
+	_place("ResultPage","DateLabel",32,83,w*0.5-50,30)
+	_place("ResultPage","TrackLabel",right,83,right_width,30)
 	_place("ResultPage","RecordLabel",32,128,w*0.5-50,34)
 	_place("ResultPage","BestTimeLabel",32,162,w*0.5-50,100)
 	_place("ResultPage","BestLapLabel",32,266,w*0.5-50,30)
@@ -385,19 +421,24 @@ func _layout() -> void:
 	_place("ResultPage","RetrySaveButton",w-280,h-142,248,45)
 	_place("ResultPage","RepeatButton",32,h-80,232,52)
 	_place("ResultPage","HistoryButton",282,h-80,220,52)
-	_place("ResultPage","ProfilesButton",520,h-80,240,52)
+	_place("ResultPage","ProfilesButton",532,h-80,232,52)
+	_place("ResultPage","TracksButton",782,h-80,w-814,52)
 	_place("HistoryPage","DriverTitle",32,28,w-64,60)
-	_place("HistoryPage","Subtitle",32,95,w-64,35)
+	_place("HistoryPage","Subtitle",32,95,right-64,35)
+	_place("HistoryPage","TrackLabel",right,95,right_width,35)
 	_place("HistoryPage","Scroll",32,147,w-64,h-247)
 	_place("HistoryPage","BackButton",32,h-80,240,52)
 	_place("PausePage","Title",40,40,w-80,70)
 	_place("PausePage","Subtitle",40,120,w-80,50)
-	for index in range(4):
-		_place("PausePage",["ResumeButton","RestartButton","ProfilesButton","QuitButton"][index],40,200+index*66,370,52)
+	for index in range(5):
+		_place("PausePage",["ResumeButton","RestartButton","ProfilesButton","TracksButton","QuitButton"][index],40,200+index*66,370,52)
 	_place("LoadErrorPage","Title",40,40,w-80,70)
 	_place("LoadErrorPage","Message",40,135,w-80,180)
 	_place("LoadErrorPage","RetryButton",40,h-90,310,55)
 	_place("LoadErrorPage","QuitButton",370,h-90,170,55)
+	_place("CreditsPage","Title",32,28,w-64,60)
+	_place("CreditsPage","Scroll",32,110,w-64,h-210)
+	_place("CreditsPage","BackButton",32,h-80,240,52)
 
 func _show(page_name: String) -> void:
 	if _touch_mode and page_name != _active_page:
@@ -415,6 +456,61 @@ func _clear(parent: Node) -> void:
 	for child in parent.get_children():
 		parent.remove_child(child)
 		child.queue_free()
+
+func _track_caption() -> String:
+	return "Трасса не выбрана" if _track_context.is_empty() else str(_track_context.name)+" · "+str(_track_context.year)
+
+func set_track_context(track: Dictionary) -> void:
+	_track_context = track.duplicate(true)
+	if not is_node_ready():
+		return
+	for page in ["ProfilePage","ResultPage","HistoryPage"]:
+		get_control(page+"/TrackLabel").text = _track_caption()
+
+func _track_text(entry: Dictionary, selected: bool) -> String:
+	var distance := ("%.3f" % (float(entry.official_length_m)/1000.0)).replace(".",",")
+	return ("✓ Выбрана: " if selected else "")+str(entry.name)+" · "+str(entry.year)+"\n"+str(entry.country)+" · "+distance+" км · "+str(entry.turn_count)+" поворотов"
+
+func _choose_track(track_id: String) -> void:
+	if not _track_entries.any(func(entry: Dictionary) -> bool: return entry.id == track_id):
+		return
+	_selected_track_id = track_id
+	for row in get_control("TrackPage/TrackList/Rows").get_children():
+		if row.has_meta("track_id"):
+			var selected: bool = row.get_meta("track_id") == track_id
+			row.text = _track_text(row.get_meta("track_data"),selected)
+			row.add_theme_stylebox_override("normal",_style(Color(0.08,0.18,0.18) if selected else PANEL,MINT if selected else BORDER))
+	get_control("TrackPage/NextButton").disabled = false
+	_refresh_tv_focus("track:"+track_id)
+	track_selected.emit(track_id)
+
+func show_tracks(tracks: Array[Dictionary], selected_id: String, error: String = "") -> void:
+	_show("TrackPage")
+	_track_entries = tracks.duplicate(true)
+	_selected_track_id = selected_id
+	var rows := get_control("TrackPage/TrackList/Rows")
+	_clear(rows)
+	var selected_button: Button
+	for entry in _track_entries:
+		var id: String = entry.id
+		var selected := id == selected_id
+		var button := _button(rows,"Track"+str(rows.get_child_count()),_track_text(entry,selected),_choose_track.bind(id))
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.custom_minimum_size.y = 112
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.set_meta("track_id",id)
+		button.set_meta("track_data",entry.duplicate(true))
+		if selected:
+			selected_button = button
+			button.add_theme_stylebox_override("normal",_style(Color(0.08,0.18,0.18),MINT))
+	get_control("TrackPage/NextButton").disabled = selected_button == null
+	get_control("TrackPage/ErrorLabel").text = error
+	get_control("TrackPage/ErrorDetailsButton").visible = not error.is_empty()
+	_layout()
+	_refresh_tv_focus()
+	if not _tv_mode and not _touch_mode and selected_button != null:
+		selected_button.call_deferred("grab_focus")
 
 func show_profiles(profiles: Array[Dictionary], selected_id: String, error: String = "") -> void:
 	var first_selection := _selected_driver_id.is_empty() and not selected_id.is_empty()
@@ -572,7 +668,7 @@ func _remember_focus() -> void:
 		return
 	var focus := get_viewport().gui_get_focus_owner()
 	if is_instance_valid(focus) and get_node(_active_page).is_ancestor_of(focus):
-		_focus_by_page[_active_page] = "driver:"+str(focus.get_meta("driver_id")) if focus.has_meta("driver_id") else ("run:"+str(focus.get_meta("run_id")) if focus.has_meta("run_id") else str(focus.name))
+		_focus_by_page[_active_page] = "track:"+str(focus.get_meta("track_id")) if focus.has_meta("track_id") else ("driver:"+str(focus.get_meta("driver_id")) if focus.has_meta("driver_id") else ("run:"+str(focus.get_meta("run_id")) if focus.has_meta("run_id") else str(focus.name)))
 
 func _refresh_tv_focus(preferred: String = "") -> void:
 	if not _tv_mode:

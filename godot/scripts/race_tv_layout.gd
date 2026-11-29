@@ -14,6 +14,8 @@ static func _scale(control: Control, scale: float) -> void:
 		control.add_theme_font_size_override(font,maxi(12,roundi(float(control.get_meta("tv_base_font"))*scale)))
 	if control.has_meta("driver_id"):
 		control.custom_minimum_size.y = 96*scale
+	if control.has_meta("track_id"):
+		control.custom_minimum_size.y = 128*scale
 	if control.has_meta("run_id"):
 		control.custom_minimum_size.y = 86*scale
 	if control.has_meta("credit_section"):
@@ -24,7 +26,7 @@ static func _scale(control: Control, scale: float) -> void:
 
 static func apply(menu: Control) -> void:
 	var scale := minf(menu.size.x/1920.0,menu.size.y/1080.0)
-	for page_name in ["ProfilePage","ResultPage","HistoryPage","PausePage","LoadErrorPage","CreditsPage"]:
+	for page_name in ["TrackPage","ProfilePage","ResultPage","HistoryPage","PausePage","LoadErrorPage","CreditsPage"]:
 		var page := menu.get_node(page_name) as Control
 		page.position = Vector2(96,128)*scale
 		page.size = Vector2(1728,812)*scale
@@ -36,36 +38,45 @@ static func apply(menu: Control) -> void:
 		_scale(menu.get_node(node_name),scale)
 	for node_name in ["NameInput","NameLabel","NameHint"]:
 		menu.get_node("ProfilePage/"+node_name).hide()
-	var profile := {"Title":Rect2(32,20,1664,64),"Subtitle":Rect2(32,90,1664,54),
-		"ListLabel":Rect2(32,156,780,30),"DriverList":Rect2(32,198,780,578),
-		"SelectedInfo":Rect2(866,156,828,100),"ErrorLabel":Rect2(866,264,828,60),
-		"ErrorDetailsButton":Rect2(866,330,828,56)}
+	var tracks := {"Title":Rect2(32,24,1664,64),"Subtitle":Rect2(32,100,1664,48),
+		"TrackList":Rect2(32,180,890,560),"NextButton":Rect2(970,220,726,76),
+		"ErrorLabel":Rect2(970,324,726,60),"ErrorDetailsButton":Rect2(970,408,726,66),
+		"CreditsButton":Rect2(970,580,726,70),"QuitButton":Rect2(970,676,726,70)}
+	for node_name in tracks:
+		_place(menu,"TrackPage/"+node_name,tracks[node_name],scale)
+	var profile := {"Title":Rect2(32,20,1664,64),"Subtitle":Rect2(32,90,1664,36),
+		"TrackLabel":Rect2(32,130,1664,34),"ListLabel":Rect2(32,180,780,30),
+		"DriverList":Rect2(32,224,780,552),"SelectedInfo":Rect2(866,180,828,64),
+		"ErrorLabel":Rect2(866,250,828,60),"ErrorDetailsButton":Rect2(866,316,828,54)}
 	for node_name in profile:
 		_place(menu,"ProfilePage/"+node_name,profile[node_name],scale)
-	var actions := ["CreateButton","StartButton","HistoryButton","CreditsButton","QuitButton"]
+	var actions := ["CreateButton","StartButton","HistoryButton","TracksButton","CreditsButton","QuitButton"]
 	for index in range(actions.size()):
-		_place(menu,"ProfilePage/"+actions[index],Rect2(866,388+index*78,828,66),scale)
-	var result := {"DriverTitle":Rect2(32,24,1664,64),"DateLabel":Rect2(32,94,1664,36),
-		"RecordLabel":Rect2(32,148,780,42),"BestTimeLabel":Rect2(32,200,780,110),
-		"BestLapLabel":Rect2(32,324,780,40),"ComparisonPrevious":Rect2(866,198,828,80),
+		_place(menu,"ProfilePage/"+actions[index],Rect2(866,380+index*68,828,66),scale)
+	var result := {"DriverTitle":Rect2(32,24,1664,64),"TrackLabel":Rect2(32,94,1664,32),
+		"DateLabel":Rect2(32,134,1664,36),"RecordLabel":Rect2(32,176,780,42),
+		"BestTimeLabel":Rect2(32,226,780,110),"BestLapLabel":Rect2(32,348,780,40),
+		"ComparisonPrevious":Rect2(866,198,828,80),
 		"ComparisonRecord":Rect2(866,296,828,80),"Laps":Rect2(32,422,1664,108),
 		"SavedLabel":Rect2(32,562,1664,50),"ErrorLabel":Rect2(32,550,1110,72),
 		"ErrorDetailsButton":Rect2(32,642,1110,56),
-		"RetrySaveButton":Rect2(1180,562,516,66),"RepeatButton":Rect2(32,710,510,66),
-		"HistoryButton":Rect2(562,710,510,66),"ProfilesButton":Rect2(1092,710,604,66)}
+		"RetrySaveButton":Rect2(1180,562,516,66),"RepeatButton":Rect2(32,710,398,66),
+		"HistoryButton":Rect2(454,710,398,66),"ProfilesButton":Rect2(876,710,398,66),
+		"TracksButton":Rect2(1298,710,398,66)}
 	for node_name in result:
 		_place(menu,"ResultPage/"+node_name,result[node_name],scale)
 	for page_name in ["HistoryPage","CreditsPage"]:
 		_place(menu,page_name+"/"+("DriverTitle" if page_name == "HistoryPage" else "Title"),Rect2(32,24,1664,70),scale)
 		if page_name == "HistoryPage":
-			_place(menu,"HistoryPage/Subtitle",Rect2(32,100,1664,40),scale)
-		_place(menu,page_name+"/Scroll",Rect2(32,158,1664,526),scale)
+			_place(menu,"HistoryPage/TrackLabel",Rect2(32,100,1664,32),scale)
+			_place(menu,"HistoryPage/Subtitle",Rect2(32,138,1664,36),scale)
+		_place(menu,page_name+"/Scroll",Rect2(32,196 if page_name == "HistoryPage" else 158,1664,488 if page_name == "HistoryPage" else 526),scale)
 		_place(menu,page_name+"/BackButton",Rect2(32,706,520,66),scale)
 	_place(menu,"PausePage/Title",Rect2(40,40,1648,70),scale)
 	_place(menu,"PausePage/Subtitle",Rect2(40,126,1648,60),scale)
-	actions = ["ResumeButton","RescueButton","RestartButton","ProfilesButton","QuitButton"]
+	actions = ["ResumeButton","RescueButton","RestartButton","ProfilesButton","TracksButton","QuitButton"]
 	for index in range(actions.size()):
-		_place(menu,"PausePage/"+actions[index],Rect2(40,230+index*100,750,76),scale)
+		_place(menu,"PausePage/"+actions[index],Rect2(40,212+index*90,750,76),scale)
 	_place(menu,"LoadErrorPage/Title",Rect2(40,40,1648,70),scale)
 	_place(menu,"LoadErrorPage/Message",Rect2(40,140,1648,400),scale)
 	_place(menu,"LoadErrorPage/RetryButton",Rect2(40,598,750,76),scale)
@@ -99,9 +110,29 @@ static func _buttons(parent: Node) -> Array[Control]:
 static func focus_page(menu: Control, page: StringName, preferred: StringName = &"") -> void:
 	var controls: Array[Control] = []
 	var fallback: Control
-	if page == &"ProfilePage":
+	if page == &"TrackPage":
+		var rows := _buttons(menu.get_node("TrackPage/TrackList/Rows"))
+		for action in ["NextButton","ErrorDetailsButton","CreditsButton","QuitButton"]:
+			var button := menu.get_node("TrackPage/"+action) as Control
+			if _available(button):
+				controls.append(button)
+		_chain(controls)
+		_chain(rows)
+		var primary: Control = controls[0] if not controls.is_empty() else null
+		var selected: Control = rows[0] if not rows.is_empty() else null
+		for row in rows:
+			if str(row.get_meta("track_id","")) == str(menu.get("_selected_track_id")):
+				selected = row
+			if primary != null:
+				_link(row,"right",primary)
+		if selected != null:
+			for button in controls:
+				_link(button,"left",selected)
+		fallback = selected if selected != null else primary
+		controls.append_array(rows)
+	elif page == &"ProfilePage":
 		var rows := _buttons(menu.get_node("ProfilePage/DriverList/Rows"))
-		for action in ["ErrorDetailsButton","CreateButton","StartButton","HistoryButton","CreditsButton","QuitButton"]:
+		for action in ["ErrorDetailsButton","CreateButton","StartButton","HistoryButton","TracksButton","CreditsButton","QuitButton"]:
 			var button := menu.get_node("ProfilePage/"+action) as Control
 			if _available(button):
 				controls.append(button)
@@ -126,8 +157,8 @@ static func focus_page(menu: Control, page: StringName, preferred: StringName = 
 			_link(controls[0],"top",back)
 		fallback = controls[0]
 	else:
-		var names := {&"ResultPage":["RetrySaveButton","ErrorDetailsButton","RepeatButton","HistoryButton","ProfilesButton"],
-			&"PausePage":["ResumeButton","RescueButton","RestartButton","ProfilesButton","QuitButton"],
+		var names := {&"ResultPage":["RetrySaveButton","ErrorDetailsButton","RepeatButton","HistoryButton","ProfilesButton","TracksButton"],
+			&"PausePage":["ResumeButton","RescueButton","RestartButton","ProfilesButton","TracksButton","QuitButton"],
 			&"LoadErrorPage":["RetryButton","QuitButton"]}
 		for node_name in names.get(page,[]):
 			var button := menu.get_node(str(page)+"/"+node_name) as Control
@@ -137,7 +168,7 @@ static func focus_page(menu: Control, page: StringName, preferred: StringName = 
 		if not controls.is_empty():
 			fallback = controls[0]
 	for control in controls:
-		var key := "driver:"+str(control.get_meta("driver_id")) if control.has_meta("driver_id") else ("run:"+str(control.get_meta("run_id")) if control.has_meta("run_id") else str(control.name))
+		var key := "track:"+str(control.get_meta("track_id")) if control.has_meta("track_id") else ("driver:"+str(control.get_meta("driver_id")) if control.has_meta("driver_id") else ("run:"+str(control.get_meta("run_id")) if control.has_meta("run_id") else str(control.name)))
 		if key == str(preferred):
 			fallback = control
 			break

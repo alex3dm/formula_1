@@ -80,15 +80,17 @@ func test_all_mobile_pages_fit_scroll_and_keep_actions(tree: SceneTree, t: RefCo
 		menu.show_profiles(profiles,"p0","Ошибка ".repeat(100))
 		await _frames(tree)
 		for path in ["ProfilePage/CreateButton","ProfilePage/StartButton","ProfilePage/HistoryButton",
-			"ProfilePage/ErrorDetailsButton","ProfilePage/CreditsButton","ProfilePage/QuitButton"]:
+			"ProfilePage/ErrorDetailsButton","ProfilePage/TracksButton","ProfilePage/CreditsButton","ProfilePage/QuitButton"]:
 			t.expect(await _reveal(tree,menu,path),"touch reaches "+path+" "+str(size))
 			var button: Control = menu.get_control(path)
 			t.expect(button.size.y/fixture.box[0].scale >= 95.99,"minimum touch action")
 		menu.show_result(document.profiles[0],run,Records.summarize(document,run),false,"Отказ записи")
 		t.expect(await _reveal(tree,menu,"ResultPage/RetrySaveButton"),"result retry reachable")
+		t.expect(await _reveal(tree,menu,"ResultPage/TracksButton"),"result circuit picker reachable")
 		menu.show_pause(true)
 		t.expect(menu.get_control("PausePage/RescueButton").visible and not menu.get_control("PausePage/RescueButton").disabled,"mobile rescue available")
 		t.expect(await _reveal(tree,menu,"PausePage/QuitButton"),"pause last action reachable")
+		t.expect(await _reveal(tree,menu,"PausePage/TracksButton"),"pause circuit picker reachable")
 		menu.show_load_error("Ошибка ".repeat(100))
 		t.expect(await _reveal(tree,menu,"LoadErrorPage/RetryButton"),"load retry reachable")
 		menu.show_credits()
