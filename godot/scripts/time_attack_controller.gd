@@ -3,8 +3,9 @@ extends Node3D
 
 const Route = preload("res://scripts/race_route.gd")
 const Session = preload("res://scripts/race_session.gd")
+const Tracks = preload("res://scripts/race_tracks.gd")
 const START_SPEED_MPS := 120.0/3.6
-# The last bend occupies s=-100..-80; start after it, on the straight.
+# Free straight-line lead-in is verified against each accepted control line.
 const LEAD_IN_M := 75.0
 
 signal state_changed(state: Dictionary)
@@ -25,7 +26,20 @@ var _previous := Vector3.ZERO
 var _discontinuous := false
 var _finished_emitted := false
 var _setup_error := ""
+var _track_id := Tracks.DEFAULT_ID
 @onready var _input_router: Node = get_node("/root/RaceInputRouter")
+
+func configure_track(track_id: String) -> Dictionary:
+	if is_inside_tree():
+		return {"ok":false,"error":"runtime_configuration_after_tree"}
+	_track_id = track_id
+	var loader := get_node_or_null("World/TrackRoot")
+	if loader == null:
+		_setup_error = "track_loader_missing"
+		return {"ok":false,"error":_setup_error}
+	var configured: Dictionary = loader.call("configure_track",track_id)
+	_setup_error = "" if configured.ok else str(configured.error)
+	return configured
 
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -37,15 +51,20 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	_world.process_mode = Node.PROCESS_MODE_DISABLED
-	var configured := _route.configure(_world.get_node("TrackRoot").call("get_manifest"))
-	if not configured.ok:
-		_setup_error = configured.error
+	var loader := _world.get_node("TrackRoot")
+	_setup_error = str(loader.call("get_load_error"))
+	if _setup_error.is_empty():
+		var configured := _route.configure(loader.call("get_manifest"))
+		if not configured.ok:
+			_setup_error = configured.error
 	var observer := AfterMotion.new()
 	observer.name = "AfterMotion"
 	observer.process_physics_priority = 10
 	add_child(observer)
 
 func start(driver_id: String) -> Dictionary:
+	if not is_node_ready():
+		return {"ok":false,"error":"runtime_not_ready"}
 	if not _setup_error.is_empty():
 		return {"ok":false,"error":_setup_error}
 	var start_s := _route.get_length_m()-LEAD_IN_M
@@ -68,6 +87,7 @@ func get_vehicle() -> CharacterBody3D:
 
 func snapshot() -> Dictionary:
 	var state := _session.snapshot()
+	state.track_id = _track_id
 	state.speed_kph = _car.get_speed_kph() if is_instance_valid(_car) else 0.0
 	state.countdown = ceili(fposmod(-_hint,_route.get_length_m())/START_SPEED_MPS) if state.phase == "roll_in" else 0
 	return state
@@ -113,7 +133,9 @@ func _observe_physics(delta: float) -> void:
 		_car.set_physics_process(false)
 		if not _finished_emitted:
 			_finished_emitted = true
-			finished.emit(_session.result())
+			var result := _session.result()
+			result.track_id = _track_id
+			finished.emit(result)
 	elif state.phase == "running" and float(observed.outside_m) > 10.0:
 		request_rescue()
 	state_changed.emit(snapshot())
