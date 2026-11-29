@@ -65,3 +65,35 @@ python3 -m tools.fetch_sources --audit-only --circuit monza-2026 --catalog data/
 
 Принятие геоосновы не означает, что дорожные коллизии, визуальное
 окружение или производительность уже приняты: у них отдельные проверки.
+
+Окружение читает принятые OSM-footprint и пути овала через
+`tools.blender.monza_environment.load_layout`; сеть при построении не нужна.
+Оболочки и высоты — оригинальные оценки: оконные/гаражные ленты пит-комплекса,
+открытые ступенчатые трибуны с навесами, небольшие повторяемые группы деревьев,
+банкинг и опоры старого овала. Из материалов Сочи не переносятся олимпийские
+сооружения, пальмы или синие зоны вылета. Все PNG создаются локальным
+растровым генератором, а не извлекаются из референсов.
+
+### Повторное построение игровых ассетов
+
+В отдельных процессах Blender, без изменения открытой пользовательской сцены:
+
+```sh
+"/Applications/Blender.app/Contents/MacOS/Blender" --background --factory-startup --python-exit-code 1 --python tools/blender/build_track.py -- --track data/monza_2026/track.json --output blender/monza_2026.blend --update road
+"/Applications/Blender.app/Contents/MacOS/Blender" --background blender/monza_2026.blend --python-exit-code 1 --python tools/blender/build_track.py -- --track data/monza_2026/track.json --output blender/monza_2026.blend --update infrastructure
+"/Applications/Blender.app/Contents/MacOS/Blender" --background blender/monza_2026.blend --python-exit-code 1 --python tools/blender/build_track.py -- --track data/monza_2026/track.json --output blender/monza_2026.blend --update environment
+"/Applications/Blender.app/Contents/MacOS/Blender" --background blender/monza_2026.blend --python-exit-code 1 --python tools/blender/export_track.py -- --track data/monza_2026/track.json --landmarks data/monza_2026/landmarks.json --sources data/monza_2026/sources.json --output-dir godot/assets/track/monza_2026
+"/Applications/Godot.app/Contents/MacOS/Godot" --headless --path godot --import
+```
+
+Первая команда предназначена для нового output. При повторной сборке уже
+существующий owned `.blend` обязательно загрузить аргументом после
+`--background`, как в следующих командах. Обновления сохраняют резервные копии.
+При повторной сборке дороги/инфраструктуры затем обновить environment: этот
+проход назначает окончательные растровые материалы, разметку и окружение.
+
+`blender/textures/monza_2026/` содержит 21 оригинальный PNG. Они упакованы
+в `.blend`, экспортируются внутри GLB, затем Godot сохраняет sidecar PNG
+при импорте. Конечный проверенный список GLB/PNG —
+`data/monza_2026/runtime_assets.json`; он не разрешает произвольные новые
+ресурсы при упаковке.

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "historical_epoch": "2026-11-29",
   "planting_seed": 2026,
-  "tree_count": 1400,
+  "tree_count": 6000,
   "tree_height_m": [
     10,
     19
@@ -13,7 +13,7 @@
     1500,
     1980
   ],
-  "forest_evidence": "Original estimated park planting; not an inventory of individual 2026 trees. Roads, pit, buildings and near-road visibility corridors excluded.",
+  "forest_evidence": "Original estimated park planting in bounded reusable 24-tree broadleaf groves; not an inventory of individual 2026 trees. Main/pit driving and visibility corridors excluded; density reviewed in sector previews.",
   "old_oval_way_ids": [
     19982933,
     19983025,

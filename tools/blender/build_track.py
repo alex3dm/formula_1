@@ -89,16 +89,21 @@ def main():
         from tools.blender.infrastructure import load_infrastructure, build_infrastructure
         objects = build_infrastructure(scene, track, load_infrastructure(args.infrastructure or ROOT/spec.infrastructure_path, track))
     else:
-        if track.circuit_id != "sochi-2021":
-            raise ValueError("This circuit requires its dedicated environment builder")
-        from tools.blender.environment import load_landmarks, build_environment, build_track_dressing, build_park_planting, build_park_details
-        from tools.blender.materials import create_game_materials
-        materials = create_game_materials(scene, ROOT / 'blender/textures')
+        from tools.blender.environment import load_landmarks
         landmarks = load_landmarks(args.landmarks or ROOT/spec.landmarks_path, circuit_id=track.circuit_id)
-        objects = build_environment(scene, landmarks)
-        objects.extend(build_track_dressing(scene, track))
-        objects.extend(build_park_planting(scene, landmarks, track))
-        objects.extend(build_park_details(scene, landmarks, track))
+        if track.circuit_id == "monza-2026":
+            from tools.blender.monza_environment import build_monza_environment, load_layout
+            from tools.blender.materials import create_monza_materials
+            materials = create_monza_materials(scene,ROOT/'blender/textures/monza_2026')
+            objects = build_monza_environment(scene,track,landmarks,load_layout(ROOT))
+        else:
+            from tools.blender.environment import build_environment, build_track_dressing, build_park_planting, build_park_details
+            from tools.blender.materials import create_game_materials
+            materials = create_game_materials(scene,ROOT/'blender/textures')
+            objects = build_environment(scene, landmarks)
+            objects.extend(build_track_dressing(scene, track))
+            objects.extend(build_park_planting(scene, landmarks, track))
+            objects.extend(build_park_details(scene, landmarks, track))
         for material in materials.values():
             for node in material.node_tree.nodes:
                 if node.type=='TEX_IMAGE' and node.image:

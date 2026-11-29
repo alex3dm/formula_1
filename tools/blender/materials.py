@@ -4,6 +4,7 @@ import math
 from pathlib import Path
 import random
 import bpy
+from tools.blender.scene_helpers import owned_material, scene_owner
 
 
 PALETTE = {
@@ -35,7 +36,7 @@ def audit_resource_sources(resources: dict, catalog: dict) -> list[str]:
     return [name for name, ids in resources.items() if not ids or not set(ids)<=allowed]
 
 
-def _image(path, color, pattern, *, normal=False):
+def _image(path, color, pattern, *, normal=False, prefix='Sochi_'):
     if path.is_file():
         image = bpy.data.images.load(str(path.resolve()), check_existing=True)
         if normal:
@@ -72,7 +73,7 @@ def _image(path, color, pattern, *, normal=False):
             elif pattern=='paint':
                 amount = .08*grain
             pixels.extend((*[max(0,min(1,c*(1+amount))) for c in color], alpha))
-    image = bpy.data.images.new('Sochi_'+path.stem, width=size, height=size, alpha=True, is_data=normal)
+    image = bpy.data.images.new(prefix+path.stem, width=size, height=size, alpha=True, is_data=normal)
     image.pixels.foreach_set(pixels)
     formats = [i.identifier for i in image.bl_rna.properties['file_format'].enum_items]
     image.file_format = next(v for v in formats if v=='PNG')
@@ -129,5 +130,54 @@ def create_game_materials(scene: bpy.types.Scene, texture_dir: Path) -> dict[str
             mat.node_tree.links.new(tex.outputs['Color'],mapping.inputs['Color'])
             mat.node_tree.links.new(mapping.outputs['Normal'],shader.inputs['Normal'])
         mat['source_ids'] = ['project-original-textures']
+        result[name] = mat
+    return result
+
+
+# Finite original palette, separate from the Sochi cladding/planting choices.
+MONZA_PALETTE = {
+    'RoadBase': ((.065,.073,.08),.9,0,'asphalt'),
+    'RoadWhite': ((.78,.79,.76),.86,0,'paint'),
+    'KerbRed': ((.48,.025,.02),.86,0,'paint'),
+    'RunoffAsphalt': ((.12,.125,.13),.96,0,'asphalt'),
+    'RunoffGravel': ((.42,.35,.25),.96,0,'concrete'),
+    'BarrierConcrete': ((.57,.58,.55),.92,0,'concrete'),
+    'FenceSteel': ((.28,.32,.33),.45,.7,'metal'),
+    'PitDoor': ((.22,.25,.24),.65,.35,'cladding'),
+    'PitGlass': ((.035,.073,.085),.26,.5,'glass'),
+    'PitFacade': ((.64,.65,.60),.85,0,'concrete'),
+    'RoofMetal': ((.65,.67,.64),.48,.4,'roof'),
+    'SeatRed': ((.47,.028,.023),.8,0,'paint'),
+    'SeatPale': ((.67,.66,.57),.88,0,'paint'),
+    'ParkGrass': ((.11,.17,.055),1,0,'grass'),
+    'ForestLeaf': ((.055,.12,.027),.98,0,'grass'),
+    'ForestLeafLight': ((.10,.18,.04),.98,0,'grass'),
+    'ForestBark': ((.16,.115,.067),1,0,'concrete'),
+    'OvalConcrete': ((.42,.43,.38),.98,0,'concrete'),
+    'BoardBlack': ((.012,.017,.014),.92,0,'paint'),
+}
+
+
+def create_monza_materials(scene, texture_dir: Path) -> dict[str,bpy.types.Material]:
+    if scene_owner(scene) != 'monza_2026':
+        raise ValueError('Monza materials require a Monza-owned scene')
+    texture_dir = Path(texture_dir)
+    texture_dir.mkdir(parents=True, exist_ok=True)
+    result = {}
+    for name,(color,roughness,metallic,pattern) in MONZA_PALETTE.items():
+        mat = owned_material(scene,name,color,roughness,metallic)
+        shader = next(n for n in mat.node_tree.nodes if n.type=='BSDF_PRINCIPLED')
+        image = _image(texture_dir/('monza_'+name.lower()+'_color.png'),color,pattern,prefix='Monza_')
+        node = _texture(mat,image,'color')
+        mat.node_tree.links.new(node.outputs['Color'],shader.inputs['Base Color'])
+        if pattern in ('asphalt','concrete'):
+            image = _image(texture_dir/('monza_'+pattern+'_normal.png'),color,pattern,normal=True,prefix='Monza_')
+            node = _texture(mat,image,'normal')
+            mapping = next((n for n in mat.node_tree.nodes if n.type=='NORMAL_MAP'),None)
+            if mapping is None:
+                mapping = mat.node_tree.nodes.new('ShaderNodeNormalMap')
+            mapping.inputs['Strength'].default_value = .22
+            mat.node_tree.links.new(node.outputs['Color'],mapping.inputs['Color'])
+            mat.node_tree.links.new(mapping.outputs['Normal'],shader.inputs['Normal'])
         result[name] = mat
     return result

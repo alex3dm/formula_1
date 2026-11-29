@@ -162,3 +162,34 @@ class MultitrackAssetTests(unittest.TestCase):
         shader = next(n for n in t5.data.materials[0].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
         rgb = tuple(shader.inputs["Base Color"].default_value)[:3]
         self.assertLess(max(rgb)-min(rgb), .03, "T5 must be asphalt, not legacy blue runoff")
+
+    def test_monza_pit_has_a_separating_wall_without_blocking_the_lane(self):
+        track = load_track(ROOT / "data/monza_2026/track.json")
+        self.builder.build_road(self.scene, track)
+        config = self.infra.load_infrastructure(ROOT / "data/monza_2026/infrastructure.json", track)
+        self.assertTrue(any(s.path == "pit" and s.kind == "barrier" for s in config.elements),
+                        "A drivable pit ribbon also needs its separating wall")
+        objects = self.infra.build_infrastructure(self.scene, track, config)
+        wall = next(o for o in objects if o.name == "Barrier_monza-pit-wall-colonly")
+        self.assertGreater(len(wall.data.polygons), 100)
+        tree = BVHTree.FromPolygons([v.co for v in wall.data.vertices],
+                                   [tuple(p.vertices) for p in wall.data.polygons])
+        for section in sample_sections(track.pit, 5):
+            origin = Vector(section.center) + Vector((0,0,3))
+            self.assertIsNone(tree.ray_cast(origin, Vector((0,0,-1)), 4)[0])
+
+    def test_straight_has_a_physical_guardrail_not_only_corner_barriers(self):
+        track = load_track(ROOT / "data/monza_2026/track.json")
+        self.builder.build_road(self.scene, track)
+        config = self.infra.load_infrastructure(ROOT / "data/monza_2026/infrastructure.json", track)
+        objects = self.infra.build_infrastructure(self.scene, track, config)
+        walls = [o for o in objects if o.name.startswith("Barrier_") and o.name.endswith("-colonly")]
+        vertices,faces = [],[]
+        for obj in walls:
+            base = len(vertices)
+            vertices.extend(v.co.copy() for v in obj.data.vertices)
+            faces.extend(tuple(base+i for i in p.vertices) for p in obj.data.polygons)
+        tree = BVHTree.FromPolygons(vertices,faces)
+        s = min(sample_sections(track.main,1),key=lambda s:abs(s.s_m-400))
+        hit = tree.ray_cast(Vector(s.center)+Vector((0,0,.5)),Vector(s.left),16)[0]
+        self.assertIsNotNone(hit, "The main straight needs a physical outer safety boundary")

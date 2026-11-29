@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "circuit_id": "monza-2026",
+  "files": [
+    "res://assets/track/monza_2026/monza_2026.glb",
+    "res://assets/track/monza_2026/monza_2026_monza_asphalt_normal.png",
+    "res://assets/track/monza_2026/monza_2026_monza_barrierconcrete_color.png",
+    "res://assets/track/monza_2026/monza_2026_monza_boardblack_color.png",
+    "res://assets/track/monza_2026/monza_2026_monza_concrete_normal.png",
+    "res://assets/track/monza_2026/monza_2026_monza_fencesteel_color.png",
+    "res://assets/track/monza_2026/monza_2026_monza_forestbark_color.png",
+    "res://assets/track/monza_2026/monza_2026_monza_forestleaf_color.png",
+    "res://assets/track/monza_2026/monza_2026_monza_forestleaflight_color.png",
+    "res://assets/track/monza_2026/monza_2026_monza_kerbred_color.png",
+    "res://assets/track/monza_2026/monza_2026_monza_ovalconcrete_color.png",
+    "res://assets/track/monza_2026/monza_2026_monza_parkgrass_color.png",
+    "res://assets/track/monza_2026/monza_2026_monza_pitdoor_color.png",
+    "res://assets/track/monza_2026/monza_2026_monza_pitfacade_color.png",
+    "res://assets/track/monza_2026/monza_2026_monza_pitglass_color.png",
+    "res://assets/track/monza_2026/monza_2026_monza_roadbase_color.png",
+    "res://assets/track/monza_2026/monza_2026_monza_roadwhite_color.png",
+    "res://assets/track/monza_2026/monza_2026_monza_roofmetal_color.png",
+    "res://assets/track/monza_2026/monza_2026_monza_runoffasphalt_color.png",
+    "res://assets/track/monza_2026/monza_2026_monza_runoffgravel_color.png",
+    "res://assets/track/monza_2026/monza_2026_monza_seatpale_color.png",
+    "res://assets/track/monza_2026/monza_2026_monza_seatred_color.png"
+  ]
+}

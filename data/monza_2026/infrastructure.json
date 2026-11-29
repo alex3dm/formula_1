@@ -2,7 +2,7 @@
   "schema_version": 1,
   "circuit_id": "monza-2026",
   "historical_epoch": "2026-11-29",
-  "evidence": "Original estimated intervals, qualitative FIA/F1 2026 references. Flat rebuilt kerbs T1/T4/T8, T5 asphalt runoff; local dimensions not surveyed.",
+  "evidence": "Original estimated intervals, qualitative FIA/F1 2026 references. Flat rebuilt kerbs T1/T4/T8, T5 asphalt runoff and pit separation wall; local dimensions not surveyed.",
   "elements": [
     {
       "id": "t1-kerb",
@@ -597,6 +597,38 @@
         "monza-reconstruction-2026"
       ],
       "confidence": "estimated"
-    }
+    },
+    {
+      "id": "monza-pit-wall",
+      "kind": "barrier",
+      "path": "pit",
+      "side": "left",
+      "start_m": 140,
+      "end_m": 590,
+      "width_m": 0.4,
+      "height_m": 1.05,
+      "offset_m": 0.5,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "asphalt",
+      "source_ids": ["monza-infrastructure-2026"],
+      "confidence": "estimated"
+    },
+    {"id":"straight-1-left","kind":"barrier","path":"main","side":"left","start_m":0,"end_m":730,"width_m":0.4,"height_m":1.05,"offset_m":6,"fence_height_m":2.2,"visual_profile":"armco","source_ids":["monza-infrastructure-2026"],"confidence":"estimated"},
+    {"id":"straight-1-right","kind":"barrier","path":"main","side":"right","start_m":350,"end_m":730,"width_m":0.4,"height_m":1.05,"offset_m":6,"fence_height_m":2.2,"visual_profile":"armco","source_ids":["monza-infrastructure-2026"],"confidence":"estimated"},
+    {"id":"straight-2-left","kind":"barrier","path":"main","side":"left","start_m":890,"end_m":1314,"width_m":0.4,"height_m":1.05,"offset_m":6,"fence_height_m":2.2,"visual_profile":"armco","source_ids":["monza-infrastructure-2026"],"confidence":"estimated"},
+    {"id":"straight-2-right","kind":"barrier","path":"main","side":"right","start_m":890,"end_m":1314,"width_m":0.4,"height_m":1.05,"offset_m":6,"fence_height_m":2.2,"visual_profile":"armco","source_ids":["monza-infrastructure-2026"],"confidence":"estimated"},
+    {"id":"straight-3-left","kind":"barrier","path":"main","side":"left","start_m":1440,"end_m":1945,"width_m":0.4,"height_m":1.05,"offset_m":6,"fence_height_m":2.2,"visual_profile":"armco","source_ids":["monza-infrastructure-2026"],"confidence":"estimated"},
+    {"id":"straight-3-right","kind":"barrier","path":"main","side":"right","start_m":1440,"end_m":1945,"width_m":0.4,"height_m":1.05,"offset_m":6,"fence_height_m":2.2,"visual_profile":"armco","source_ids":["monza-infrastructure-2026"],"confidence":"estimated"},
+    {"id":"straight-4-left","kind":"barrier","path":"main","side":"left","start_m":2117,"end_m":2360,"width_m":0.4,"height_m":1.05,"offset_m":6,"fence_height_m":2.2,"visual_profile":"armco","source_ids":["monza-infrastructure-2026"],"confidence":"estimated"},
+    {"id":"straight-4-right","kind":"barrier","path":"main","side":"right","start_m":2117,"end_m":2360,"width_m":0.4,"height_m":1.05,"offset_m":6,"fence_height_m":2.2,"visual_profile":"armco","source_ids":["monza-infrastructure-2026"],"confidence":"estimated"},
+    {"id":"straight-5-left","kind":"barrier","path":"main","side":"left","start_m":2485,"end_m":2685,"width_m":0.4,"height_m":1.05,"offset_m":6,"fence_height_m":2.2,"visual_profile":"armco","source_ids":["monza-infrastructure-2026"],"confidence":"estimated"},
+    {"id":"straight-5-right","kind":"barrier","path":"main","side":"right","start_m":2485,"end_m":2685,"width_m":0.4,"height_m":1.05,"offset_m":6,"fence_height_m":2.2,"visual_profile":"armco","source_ids":["monza-infrastructure-2026"],"confidence":"estimated"},
+    {"id":"straight-6-left","kind":"barrier","path":"main","side":"left","start_m":2810,"end_m":3755,"width_m":0.4,"height_m":1.05,"offset_m":6,"fence_height_m":2.2,"visual_profile":"armco","source_ids":["monza-infrastructure-2026"],"confidence":"estimated"},
+    {"id":"straight-6-right","kind":"barrier","path":"main","side":"right","start_m":2810,"end_m":3755,"width_m":0.4,"height_m":1.05,"offset_m":6,"fence_height_m":2.2,"visual_profile":"armco","source_ids":["monza-infrastructure-2026"],"confidence":"estimated"},
+    {"id":"straight-7-left","kind":"barrier","path":"main","side":"left","start_m":4070,"end_m":5085,"width_m":0.4,"height_m":1.05,"offset_m":6,"fence_height_m":2.2,"visual_profile":"armco","source_ids":["monza-infrastructure-2026"],"confidence":"estimated"},
+    {"id":"straight-7-right","kind":"barrier","path":"main","side":"right","start_m":4070,"end_m":5085,"width_m":0.4,"height_m":1.05,"offset_m":6,"fence_height_m":2.2,"visual_profile":"armco","source_ids":["monza-infrastructure-2026"],"confidence":"estimated"},
+    {"id":"straight-8-left","kind":"barrier","path":"main","side":"left","start_m":5212,"end_m":5798,"width_m":0.4,"height_m":1.05,"offset_m":6,"fence_height_m":2.2,"visual_profile":"armco","source_ids":["monza-infrastructure-2026"],"confidence":"estimated"},
+    {"id":"straight-8-right","kind":"barrier","path":"main","side":"right","start_m":5212,"end_m":5400,"width_m":0.4,"height_m":1.05,"offset_m":6,"fence_height_m":2.2,"visual_profile":"armco","source_ids":["monza-infrastructure-2026"],"confidence":"estimated"}
   ]
 }

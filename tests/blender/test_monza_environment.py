@@ -1,0 +1,170 @@
+"""Measure Monza's real meshes, repeated planting and exported resources."""
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+import bpy
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+from tests.blender.test_export import glb_document
+from tests.support import require_module
+from tools.blender.environment import load_landmarks
+from tools.track.model import RoadPath, load_track, sample_sections, edge_points
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def mesh_tree(objects):
+    vertices, faces = [], []
+    for obj in objects:
+        if obj.type != "MESH":
+            continue
+        base = len(vertices)
+        vertices.extend(obj.matrix_world @ v.co for v in obj.data.vertices)
+        faces.extend(tuple(base+i for i in p.vertices) for p in obj.data.polygons)
+    return BVHTree.FromPolygons(vertices, faces)
+
+
+class MonzaEnvironmentTests(unittest.TestCase):
+    def setUp(self):
+        self.module = require_module("tools.blender.monza_environment")
+        self.materials = require_module("tools.blender.materials")
+        self.scene = bpy.data.scenes.new("MONZA_ENV_TEST")
+        self.scene["generator_owner"] = "monza_2026"
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.track = load_track(ROOT / "data/monza_2026/track.json")
+        self.landmarks = load_landmarks(ROOT / "data/monza_2026/landmarks.json", circuit_id="monza-2026")
+        self.layout = self.module.load_layout(ROOT)
+        self.layout["tree_count"] = 360
+        self.layout["bridge_clearance_m"] = 4
+        def cleanup():
+            for obj in list(self.scene.objects):
+                mesh = obj.data if obj.type == "MESH" else None
+                bpy.data.objects.remove(obj, do_unlink=True)
+                if mesh and mesh.users == 0:
+                    bpy.data.meshes.remove(mesh)
+            bpy.data.scenes.remove(self.scene)
+        self.addCleanup(cleanup)
+
+    def build(self):
+        return self.module.build_monza_environment(self.scene, self.track, self.landmarks, self.layout)
+
+    def test_monza_landmarks_and_planting_are_reproducible(self):
+        sentinel = bpy.data.objects.new("ManualMonzaDetail", None)
+        self.scene.collection.objects.link(sentinel)
+        snapshots = []
+        for _ in range(2):
+            objects = self.build()
+            ids = {o.get("landmark_id") for o in objects}
+            self.assertTrue({"monza_pit_building", "monza_main_grandstand", "monza_old_oval_north",
+                             "monza_old_oval_south", "monza_underpass"} <= ids)
+            self.assertFalse(any("fisht" in str(i) or "bolshoy" in str(i) for i in ids))
+            forest = [o for o in objects if o.get("forest_chunk")]
+            self.assertGreater(len(forest), 10, "Forests must have separately culled patches")
+            self.assertTrue(any(o.data.users > 1 for o in forest), "Reuse finite grove meshes")
+            snapshots.append(sorted(tuple(round(v, 5) for v in (*o.location, *o.rotation_euler))
+                                    for o in forest))
+            self.assertIn(sentinel.name, self.scene.objects)
+            self.assertTrue(all(o.get("generator_owner") == "monza_2026" for o in objects))
+        self.assertEqual(snapshots[0], snapshots[1])
+
+    def test_underpass_keeps_driving_clearance(self):
+        objects = self.build()
+        obstacles = [o for o in objects if o.get("forest_chunk") or str(o.get("landmark_id", "")).startswith("monza_old_oval")
+                     or o.get("landmark_id") == "monza_underpass"]
+        self.scene.view_layers[0].update()
+        tree = mesh_tree(obstacles)
+        # Independently intersected accepted OSM bridge with the modern road.
+        hit = tree.ray_cast(Vector((721.460, 1085.960, .05)), Vector((0,0,1)), 20)[0]
+        self.assertIsNotNone(hit, "The old oval must visibly cross OVER the modern road")
+        self.assertGreaterEqual(hit.z, 4-.01, "Use underside/low bank edge, not deck centre")
+        vertices, faces = [], []
+        for path in (self.track.main, self.track.pit):
+            sections = sample_sections(path, 5)
+            pairs = list(zip(sections, sections[1:]))
+            if path.closed:
+                pairs.append((sections[-1], sections[0]))
+            for a,b in pairs:
+                la,ra = [Vector(p) for p in edge_points(a)]
+                lb,rb = [Vector(p) for p in edge_points(b)]
+                base = len(vertices)
+                vertices.extend(p+Vector((0,0,z)) for z in (.05,3.99) for p in (la,ra,rb,lb))
+                faces.extend(tuple(base+i for i in f) for f in
+                             ((0,1,2,3),(4,7,6,5),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)))
+        corridor = BVHTree.FromPolygons(vertices, faces)
+        self.assertEqual(tree.overlap(corridor), [], "No tree, pier or oval wall in the driving volume")
+
+    def test_monza_materials_are_exportable_and_attributed(self):
+        self.assertTrue(callable(getattr(self.materials, "create_monza_materials", None)),
+                        "Monza must not mutate globally named Sochi materials")
+        materials = self.materials.create_monza_materials(self.scene, Path(self.temp.name))
+        objects = self.build()
+        catalog = json.loads((ROOT / "data/monza_2026/sources.json").read_text())
+        resources = {m.name:list(m.get("source_ids", [])) for m in materials.values()}
+        self.assertEqual(self.materials.audit_resource_sources(resources, catalog), [])
+        self.assertTrue(all(o.data.uv_layers for o in objects if o.type == "MESH"))
+        for mat in materials.values():
+            self.assertEqual(mat.get("generator_owner"), "monza_2026")
+            shader = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+            shader.name = "Основной шейдер Монцы"
+            self.assertTrue(shader.inputs["Base Color"].is_linked)
+            for node in mat.node_tree.nodes:
+                if node.type == "TEX_IMAGE":
+                    self.assertIsNotNone(node.image)
+                    self.assertTrue(Path(bpy.path.abspath(node.image.filepath)).is_file())
+        # The pit must have visible doors/glazing and the stand actual seating.
+        for landmark_id, logical in (("monza_pit_building", "PitGlass"), ("monza_main_grandstand", "SeatRed")):
+            meshes = [o for o in objects if o.get("landmark_id") == landmark_id]
+            self.assertTrue(any(m.get("logical_name") == logical for o in meshes for m in o.data.materials))
+
+    def test_runtime_inventory_matches_actual_export(self):
+        path = ROOT / "data/monza_2026/runtime_assets.json"
+        self.assertTrue(path.is_file(), "Freeze the actual exported Monza inventory")
+        inventory = json.loads(path.read_text())
+        self.assertEqual(inventory["circuit_id"], "monza-2026")
+        self.assertIn("res://assets/track/monza_2026/monza_2026.glb", inventory["files"])
+        for resource in inventory["files"]:
+            self.assertTrue(resource.startswith("res://assets/track/monza_2026/"))
+            self.assertTrue((ROOT / "godot" / resource.removeprefix("res://")).is_file())
+        document = glb_document(ROOT / "godot/assets/track/monza_2026/monza_2026.glb")
+        ids = {n.get("extras", {}).get("landmark_id") for n in document["nodes"]}
+        self.assertIn("monza_underpass", ids)
+        for image in document.get("images", []):
+            self.assertFalse(image.get("uri", "").startswith(("/", "file:")))
+
+    def test_grandstand_seats_face_up_on_both_sides_of_the_track(self):
+        self.layout["tree_count"] = 0
+        objects = self.build()
+        for item in self.landmarks:
+            if item.kind != "grandstand":
+                continue
+            seats = [p for obj in objects if obj.get("landmark_id") == item.id
+                     for p in obj.data.polygons
+                     if obj.data.materials[p.material_index].get("logical_name") in ("SeatRed","SeatPale")]
+            self.assertTrue(seats)
+            self.assertTrue(all(p.normal.z > .9 for p in seats),
+                            f"{item.id}: seating must not disappear with backface culling")
+
+    def test_dressing_does_not_remeasure_the_route_inside_station_searches(self):
+        reads = [0]
+        class CountedRoad(RoadPath):
+            @property
+            def length_m(self):
+                reads[0] += 1
+                if reads[0] > 50:
+                    raise AssertionError("Quadratic route-length recomputation during Monza dressing")
+                return super().length_m
+        self.track.main = CountedRoad(self.track.main.closed,self.track.main.stations)
+        self.layout["tree_count"] = 0
+        self.assertTrue(self.build())
+        self.assertLess(reads[0], 50)
+
+    def test_forest_does_not_grow_through_pit_or_grandstands(self):
+        self.layout["tree_count"] = 6000
+        objects = self.build()
+        forest = mesh_tree([o for o in objects if o.get("forest_chunk")])
+        buildings = mesh_tree([o for o in objects if o.get("landmark_id") in {l.id for l in self.landmarks}])
+        self.assertEqual(forest.overlap(buildings), [], "Exclude full footprints, not only their corner nodes")
