@@ -16,6 +16,13 @@ static func document_with_history() -> Dictionary:
 static func next_run() -> Dictionary:
 	return run_record("run-next", "ivan", 3, [134832,132516,131764])
 
+static func document_with_unknown_track() -> Dictionary:
+	var doc := document_with_history()
+	var future := run_record("future-ivan-3","ivan",3,[91000,90000,92000])
+	future.track_id = "future-circuit-2030"
+	doc.runs.append(future)
+	return doc
+
 static func _path_rows(points: Array[Vector3], width: float, include_last: bool) -> Array:
 	var rows: Array = []
 	var distance := 0.0

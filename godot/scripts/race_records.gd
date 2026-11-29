@@ -120,10 +120,8 @@ static func list_profiles(document: Dictionary, track_id: String, ruleset_versio
 		var row: Dictionary = profile.duplicate(true)
 		row.run_count = 0
 		row.best_ms = null
-		for run in document.runs:
-			if run.driver_id == profile.id:
-				row.run_count += 1
 		for run in history(document, profile.id, track_id, ruleset_version):
+			row.run_count += 1
 			var ms: int = run.lap_times_ms.min()
 			if row.best_ms == null or ms < row.best_ms:
 				row.best_ms = ms

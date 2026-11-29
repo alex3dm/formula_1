@@ -3,6 +3,7 @@ extends RefCounted
 
 const Records = preload("res://scripts/race_records.gd")
 const FileIO = preload("res://scripts/race_file_io.gd")
+const Tracks = preload("res://scripts/race_tracks.gd")
 const TRACK_ID := "sochi-2021"
 const RULESET_VERSION := 1
 
@@ -86,11 +87,11 @@ func close() -> void:
 func snapshot() -> Dictionary:
 	return _document.duplicate(true)
 
-func list_profiles() -> Array[Dictionary]:
-	return Records.list_profiles(_document, TRACK_ID, RULESET_VERSION)
+func list_profiles(track_id: String = TRACK_ID) -> Array[Dictionary]:
+	return Records.list_profiles(_document, track_id, RULESET_VERSION)
 
-func history(driver_id: String) -> Array[Dictionary]:
-	return Records.history(_document, driver_id, TRACK_ID, RULESET_VERSION)
+func history(driver_id: String, track_id: String = TRACK_ID) -> Array[Dictionary]:
+	return Records.history(_document, driver_id, track_id, RULESET_VERSION)
 
 func _commit(candidate: Dictionary) -> Dictionary:
 	if not _writable:
@@ -139,13 +140,15 @@ func select_profile(driver_id: String) -> Dictionary:
 	candidate.last_profile_id = driver_id
 	return _commit(candidate)
 
-func make_run(driver_id: String, lap_times_ms: Array[int]) -> Dictionary:
+func make_run(driver_id: String, lap_times_ms: Array[int], track_id: String = TRACK_ID) -> Dictionary:
+	if Tracks.get_track(track_id).is_empty():
+		return {"ok":false,"error":"unknown_track"}
 	var number := 1
 	for run in _document.runs:
 		if run.driver_id == driver_id:
 			number = maxi(number, int(run.profile_run_number) + 1)
 	var run := {"id": _id(), "driver_id": driver_id, "finished_at_utc": _utc(),
-		"profile_run_number": number, "track_id": TRACK_ID, "ruleset_version": RULESET_VERSION,
+		"profile_run_number": number, "track_id": track_id, "ruleset_version": RULESET_VERSION,
 		"lap_times_ms": lap_times_ms.duplicate()}
 	var checked := Records.add_run(_document, run)
 	return {"ok": true, "run": checked.run} if checked.ok else checked

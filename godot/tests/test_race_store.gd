@@ -3,6 +3,101 @@ extends RefCounted
 const MemoryIO = preload("res://tests/fixtures/race_memory_io.gd")
 const Fixtures = preload("res://tests/fixtures/race_fixtures.gd")
 
+func _supports_track_parameters(store: RefCounted, t: RefCounted) -> bool:
+	var wanted := {"list_profiles":1,"history":2,"make_run":3}
+	for method in store.get_method_list():
+		if wanted.has(method.name) and method.args.size() == wanted[method.name]:
+			wanted.erase(method.name)
+	var supported := wanted.is_empty()
+	t.expect(supported, "store accepts explicit circuit context without a second writer")
+	return supported
+
+func test_alternating_tracks_keep_independent_records_and_global_numbers(store_script: Script, t: RefCounted) -> void:
+	var io := MemoryIO.new()
+	var path := "memory/multitrack.json"
+	var store: RefCounted = store_script.new(path,io)
+	t.expect(store.open().ok, "one shared store opens for both circuits")
+	var owner: String = store.create_profile("Иван").profile.id
+	var sochi_times: Array[int] = [5000,5100,5200]
+	var monza_times: Array[int] = [9000,9100,9200]
+	var faster_sochi: Array[int] = [4000,4100,4200]
+	var first: Dictionary = store.make_run(owner,sochi_times,"sochi-2021")
+	t.expect(first.ok and first.run.track_id == "sochi-2021" and store.save_run(first.run).ok, "legacy circuit run is acknowledged")
+	var unused: Array[Dictionary] = store.list_profiles("monza-2026")
+	t.expect(unused[0].id == owner and unused[0].run_count == 0 and unused[0].best_ms == null,
+		"same driver starts Monza with no record")
+	var second: Dictionary = store.make_run(owner,monza_times,"monza-2026")
+	var previous_bytes: String = io.files[path]
+	io.fail_next_write(path+".tmp")
+	t.expect(not store.save_run(second.run).ok and io.files[path] == previous_bytes,
+		"Monza write failure preserves acknowledged bytes")
+	t.expect(store.history(owner,"monza-2026").is_empty() and second.run.track_id == "monza-2026",
+		"failed attempt retains immutable circuit for retry")
+	t.expect(store.save_run(second.run).ok and store.save_run(second.run).ok, "Monza retry is idempotent")
+	var third: Dictionary = store.make_run(owner,faster_sochi,"sochi-2021")
+	t.expect(third.ok and store.save_run(third.run).ok, "switching back stores a Sochi run")
+	var numbers: Array[int] = []
+	for record in store.snapshot().runs:
+		numbers.append(int(record.profile_run_number))
+	t.expect(numbers == [1,2,3], "global per-driver sequence does not restart per circuit")
+	var sochi: Array[Dictionary] = store.history(owner,"sochi-2021")
+	var monza: Array[Dictionary] = store.history(owner,"monza-2026")
+	t.expect(sochi.size() == 2 and sochi[0].profile_run_number == 3 and sochi[1].profile_run_number == 1,
+		"one-circuit history may have global-number gaps")
+	t.expect(monza.size() == 1 and monza[0].profile_run_number == 2, "independent Monza history")
+	t.expect(store.list_profiles()[0].best_ms == 4000 and store.list_profiles()[0].run_count == 2,
+		"legacy default queries remain Sochi")
+	t.expect(store.list_profiles("monza-2026")[0].best_ms == 9000 and store.list_profiles("monza-2026")[0].run_count == 1,
+		"Monza profiles show only Monza records/count")
+	var next_times: Array[int] = [8800,8900,9000]
+	var next: Dictionary = store.make_run(owner,next_times,"monza-2026")
+	var comparison: Dictionary = store.comparison(next.run)
+	t.expect(next.run.profile_run_number == 4 and comparison.previous_best_ms == 9000 and comparison.delta_previous_ms == -200,
+		"next Monza comparison does not use faster Sochi baseline")
+	var collision: Dictionary = second.run.duplicate(true)
+	collision.track_id = "sochi-2021"
+	t.expect(not store.save_run(collision).ok, "same run ID cannot be rewritten under another circuit")
+	var acknowledged: Dictionary = store.snapshot()
+	t.expect(not store.make_run(owner,sochi_times,"not-in-catalog").ok and store.snapshot() == acknowledged,
+		"only new run creation is limited to trusted circuit IDs")
+	t.expect(not store.create_profile(" иВАН ").ok, "driver-name uniqueness is global, not per circuit")
+	store.close()
+	var reopened: RefCounted = store_script.new(path,io)
+	t.expect(reopened.open().ok and reopened.snapshot().schema_version == 1 and reopened.snapshot().runs == acknowledged.runs,
+		"both histories survive reopen with schema one")
+	reopened.close()
+
+func test_unknown_track_history_survives_roundtrip(store_script: Script, t: RefCounted) -> void:
+	var io := MemoryIO.new()
+	var path := "memory/unknown-track.json"
+	var source := Fixtures.document_with_unknown_track()
+	io.files[path] = JSON.stringify(source)
+	io.files[path+".bak"] = JSON.stringify(source)
+	var store: RefCounted = store_script.new(path,io)
+	t.expect(store.open().ok and store.snapshot().runs == source.runs, "unknown historical track opens without catalog migration")
+	var acknowledged_runs: Array = store.snapshot().runs
+	t.expect(store.history("ivan","monza-2026").is_empty() and store.list_profiles("monza-2026")[0].run_count == 0,
+		"unknown faster history is excluded from selected circuit")
+	t.expect(store.history("ivan","future-circuit-2030")[0].id == "future-ivan-3", "unknown record remains queryable")
+	var times: Array[int] = [100000,100100,100200]
+	var next: Dictionary = store.make_run("ivan",times,"monza-2026")
+	t.expect(next.ok and next.run.profile_run_number == 4, "unknown history still advances global numbering")
+	store.close()
+	io.files[path] = "broken primary after restart"
+	var recovered: RefCounted = store_script.new(path,io)
+	var restored: Dictionary = recovered.open()
+	t.expect(restored.ok and restored.recovered and recovered.snapshot().runs == acknowledged_runs,
+		"backup recovery preserves unknown historical records")
+	t.expect(recovered.save_run(next.run).ok and recovered.save_run(next.run).ok, "retry after recovery keeps original run/circuit")
+	var expected: Array = acknowledged_runs.duplicate(true)
+	expected.append(next.run)
+	t.expect(recovered.snapshot().runs == expected, "new known-circuit save retains every prior unknown record")
+	recovered.close()
+	var reopened: RefCounted = store_script.new(path,io)
+	t.expect(reopened.open().ok and reopened.snapshot().schema_version == 1 and reopened.snapshot().runs == expected,
+		"read/write/recovery roundtrip never drops or renumbers unknown records")
+	reopened.close()
+
 func run(_tree: SceneTree, t: RefCounted) -> void:
 	var store_script := load("res://scripts/race_store.gd") as Script
 	t.expect(store_script != null and store_script.can_instantiate(), "persistent store implementation exists")
@@ -128,3 +223,7 @@ func run(_tree: SceneTree, t: RefCounted) -> void:
 	for name in DirAccess.get_files_at(corrupt_dir):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(corrupt_dir+"/"+name))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(corrupt_dir))
+	var context_probe: RefCounted = store_script.new("memory/context-probe.json",MemoryIO.new())
+	if _supports_track_parameters(context_probe,t):
+		test_alternating_tracks_keep_independent_records_and_global_numbers(store_script,t)
+		test_unknown_track_history_survives_roundtrip(store_script,t)

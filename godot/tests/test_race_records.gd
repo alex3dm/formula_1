@@ -3,6 +3,38 @@ extends RefCounted
 const Fixtures = preload("res://tests/fixtures/race_fixtures.gd")
 var records: Script
 
+func test_profile_counts_follow_track_and_ruleset(t: RefCounted) -> void:
+	var doc := Fixtures.document_with_history()
+	var monza := Fixtures.run_record("monza-3","ivan",3,[90000,91000,92000])
+	monza.track_id = "monza-2026"
+	var future_rules := Fixtures.run_record("monza-rules-4","ivan",4,[1000,1100,1200])
+	future_rules.track_id = "monza-2026"
+	future_rules.ruleset_version = 2
+	doc.runs.append_array([monza,future_rules])
+	t.expect(records.validate_document(doc).ok, "mixed circuit/ruleset fixture remains globally sequenced")
+	var sochi: Array[Dictionary] = records.list_profiles(doc,"sochi-2021",1)
+	var italian: Array[Dictionary] = records.list_profiles(doc,"monza-2026",1)
+	t.expect(sochi[0].run_count == 2 and sochi[0].best_ms == 132240, "Sochi count and best exclude other circuit/rules")
+	t.expect(italian[0].run_count == 1 and italian[0].best_ms == 90000, "Monza count and best exclude Sochi/future rules")
+	t.expect(italian[1].id == "marina" and italian[1].run_count == 0 and italian[1].best_ms == null,
+		"shared driver with no Monza runs has no fictional record")
+	t.expect(records.list_profiles(doc,"monza-2026",2)[0].run_count == 1, "run count uses ruleset as well as circuit")
+	var next := Fixtures.run_record("monza-next","ivan",5,[88000,89000,90000])
+	next.track_id = "monza-2026"
+	var comparison: Dictionary = records.summarize(doc,next)
+	t.expect(comparison.previous_best_ms == 90000 and comparison.record_before_ms == 90000 and comparison.delta_record_ms == -2000,
+		"previous/record comparison is independent of faster other-circuit/ruleset runs")
+
+func test_unknown_track_history_survives_roundtrip(t: RefCounted) -> void:
+	var original := Fixtures.document_with_unknown_track()
+	var accepted: Dictionary = records.validate_document(JSON.parse_string(JSON.stringify(original)))
+	t.expect(accepted.ok and accepted.document.schema_version == 1 and accepted.document.runs == original.runs,
+		"unknown historical circuit does not require migration or deletion")
+	t.expect(records.history(accepted.document,"ivan","sochi-2021",1).size() == 2,
+		"unknown history cannot enter known-circuit records")
+	t.expect(records.history(accepted.document,"ivan","future-circuit-2030",1)[0].profile_run_number == 3,
+		"unknown record retains global number and identity")
+
 func run(_tree: SceneTree, t: RefCounted) -> void:
 	records = load("res://scripts/race_records.gd") as Script
 	t.expect(records != null and records.can_instantiate(), "race records implementation exists")
@@ -72,3 +104,5 @@ func run(_tree: SceneTree, t: RefCounted) -> void:
 	var rows: Array = records.list_profiles(doc, "sochi-2021", 1)
 	rows[0].name = "changed copy"
 	t.expect(doc.profiles[0].name == "Иван", "returned rows cannot mutate stored profile")
+	test_profile_counts_follow_track_and_ruleset(t)
+	test_unknown_track_history_survives_roundtrip(t)
