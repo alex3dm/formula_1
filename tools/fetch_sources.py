@@ -9,6 +9,7 @@ import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
+from tools.track.circuits import circuit_spec
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_BYTES = 20_000_000
@@ -34,7 +35,11 @@ def _atomic_write(path, raw):
             temporary.unlink()
 
 
-def fetch_snapshot(endpoint: str, query: str, cache_path: Path, *, refresh: bool = False) -> dict:
+def fetch_snapshot(endpoint: str, query: str, cache_path: Path, *, refresh: bool = False,
+                   circuit_id: str = "sochi-2021") -> dict:
+    spec = circuit_spec(circuit_id)
+    if not endpoint.startswith("https://") or f'[date:"{spec.epoch}T00:00:00Z"]' not in query:
+        raise RuntimeError(f"Use HTTPS and an explicit historical {spec.epoch} snapshot query")
     cache_path = Path(cache_path)
     meta_path = cache_path.with_suffix(cache_path.suffix + ".meta.json")
     query_hash = hashlib.sha256(query.encode()).hexdigest()
@@ -45,8 +50,6 @@ def fetch_snapshot(endpoint: str, query: str, cache_path: Path, *, refresh: bool
         raw = cache_path.read_bytes()
         if meta.get("query_sha256") == query_hash and meta.get("sha256") == hashlib.sha256(raw).hexdigest():
             return _decode(raw)
-    if not endpoint.startswith("https://") or '[date:"2021-09-26T' not in query:
-        raise RuntimeError("Use HTTPS and an explicit historical 2021-09-26 snapshot query")
     request = urllib.request.Request(endpoint, data=urllib.parse.urlencode({"data": query}).encode(),
                   headers={"User-Agent": "Sochi2021-AssetResearch/1.0", "Content-Type": "application/x-www-form-urlencoded"})
     try:
@@ -66,8 +69,12 @@ def fetch_snapshot(endpoint: str, query: str, cache_path: Path, *, refresh: bool
     return data
 
 
-def audit_sources(catalog: dict, root: Path) -> list[str]:
+def audit_sources(catalog: dict, root: Path, *, circuit_id: str = "sochi-2021") -> list[str]:
     errors = []
+    try:
+        spec = circuit_spec(circuit_id)
+    except ValueError as exc:
+        return [str(exc)]
     root = root.resolve()
     if catalog.get("schema_version") != 1 or not catalog.get("sources"):
         return ["Missing or unsupported source catalog"]
@@ -82,8 +89,8 @@ def audit_sources(catalog: dict, root: Path) -> list[str]:
         required = ("license", "license_url", "url", "local_path", "sha256", "evidence")
         if source.get("review_status") != "approved" or not all(source.get(k) for k in required):
             errors.append(f"{sid}: unreviewed/blocked geometry source")
-        if source.get("historical_epoch") != "2021-09-26":
-            errors.append(f"{sid}: not a historical 2021 snapshot")
+        if source.get("historical_epoch") != spec.epoch:
+            errors.append(f"{sid}: not the expected historical {spec.epoch} snapshot")
         path = (root / source.get("local_path", "")).resolve()
         if not path.is_relative_to(root) or not path.is_file():
             errors.append(f"{sid}: missing or escaping source path")
@@ -95,6 +102,8 @@ def audit_sources(catalog: dict, root: Path) -> list[str]:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--audit-only", action="store_true")
+    parser.add_argument("--circuit", default="sochi-2021")
+    parser.add_argument("--catalog", type=Path)
     parser.add_argument("--endpoint", default="https://overpass-api.de/api/interpreter")
     parser.add_argument("--query-file", type=Path)
     parser.add_argument("--output", type=Path)
@@ -102,14 +111,16 @@ def main():
     args = parser.parse_args()
     try:
         if args.audit_only:
-            errors = audit_sources(json.loads((ROOT / "data/sources.json").read_text()), ROOT)
+            path = args.catalog if args.catalog is not None else ROOT / circuit_spec(args.circuit).sources_path
+            errors = audit_sources(json.loads(path.read_text()), ROOT, circuit_id=args.circuit)
             if errors:
                 raise ValueError("; ".join(errors))
             print("SOURCES: OK")
         else:
             if not args.query_file or not args.output:
                 parser.error("--query-file and --output are required")
-            data = fetch_snapshot(args.endpoint, args.query_file.read_text(), args.output, refresh=args.refresh)
+            data = fetch_snapshot(args.endpoint, args.query_file.read_text(), args.output,
+                                  refresh=args.refresh, circuit_id=args.circuit)
             print(json.dumps(dict(elements=len(data["elements"]), output=str(args.output)), indent=2))
     except (ValueError, OSError, RuntimeError) as exc:
         parser.exit(1, f"SOURCE BLOCKED: {exc}\n")

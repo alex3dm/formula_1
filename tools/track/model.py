@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import json
 import math
 from pathlib import Path
+from tools.track.circuits import circuit_spec
 
 Vec3 = tuple[float, float, float]
 
@@ -111,16 +112,20 @@ def load_track(path: Path) -> TrackData:
 
 def validate_track(track: TrackData) -> list[str]:
     errors = []
-    if (track.circuit_id, track.historical_epoch, track.units) != ("sochi-2021", "2021-09-26", "m"):
-        errors.append("Requires the full Sochi 2021 layout in meters")
-    if track.official_length_m != 5848.0 or track.direction != "clockwise":
+    try:
+        spec = circuit_spec(track.circuit_id)
+    except ValueError as exc:
+        return [str(exc)]
+    if track.historical_epoch != spec.epoch or track.units != "m":
+        errors.append(f"Requires the full {spec.circuit_id} layout in meters at {spec.epoch}")
+    if track.official_length_m != spec.official_length_m or track.direction != spec.direction:
         errors.append("Invalid official length or direction")
     lon, lat, _ = track.origin_wgs84
-    if not 39.942 <= lon <= 39.975 or not 43.398 <= lat <= 43.417:
-        errors.append("Origin is outside the accepted Sochi region; check longitude/latitude order")
+    if not spec.lon_bounds[0] <= lon <= spec.lon_bounds[1] or not spec.lat_bounds[0] <= lat <= spec.lat_bounds[1]:
+        errors.append(f"Origin is outside the accepted {spec.circuit_id} region; check longitude/latitude order")
     # A coarse identity guard, NOT a survey-accuracy tolerance or a length fit.
     if not 5500 <= track.main.length_m <= 6200:
-        errors.append("Main length is inconsistent with the full 5848 m circuit; short layouts are not accepted")
+        errors.append("Main length is inconsistent with the full circuit; short layouts are not accepted")
     for name, path in (("main", track.main), ("pit", track.pit)):
         if not isinstance(path.closed, bool) or path.closed != (name == "main"):
             errors.append(f"Invalid {name} closure flag")
@@ -132,7 +137,7 @@ def validate_track(track: TrackData) -> list[str]:
             if not all(math.isfinite(v) for v in values):
                 errors.append(f"Nonfinite {name} station")
             if max(abs(s.position_enu[0]), abs(s.position_enu[1])) > 10000 or abs(s.position_enu[2]) > 1000:
-                errors.append("Position outside local Sochi region; check coordinate order/units")
+                errors.append("Position outside local circuit region; check coordinate order/units")
             if min(s.left_width_m, s.right_width_m) <= 0 or abs(s.bank_deg) >= 80:
                 errors.append(f"Invalid {name} width/bank")
             if not s.source_ids or s.confidence not in ("verified", "estimated"):
@@ -150,8 +155,8 @@ def validate_track(track: TrackData) -> list[str]:
                         for a, b in zip(path.stations, path.stations[1:]))
             if area2 >= 0:
                 errors.append("Main path is not clockwise in ENU coordinates")
-    if [turn.id for turn in track.turns] != list(range(1, 19)):
-        errors.append("Exactly the 18 FIA turn IDs are required")
+    if [turn.id for turn in track.turns] != list(range(1, spec.turn_count + 1)):
+        errors.append(f"Exactly the {spec.turn_count} FIA turn IDs are required")
     for turn in track.turns:
         if not math.isfinite(turn.s_m) or not 0 <= turn.s_m < track.main.length_m or not turn.source_ids:
             errors.append(f"Invalid turn {turn.id} position/provenance")
