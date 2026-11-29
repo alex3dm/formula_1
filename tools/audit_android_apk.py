@@ -30,7 +30,7 @@ RUNTIME_SCRIPTS = frozenset(('race_app', 'race_menu', 'main', 'test_vehicle', 'c
     'race_input', 'race_platform', 'race_name_keyboard',
     'race_tv_layout', 'race_touch_layout', 'race_touch_menu_layout',
     'race_touch_state', 'race_touch_controls',
-    'race_records', 'race_store', 'race_file_io', 'race_route', 'race_session',
+    'race_records', 'race_store', 'race_file_io', 'race_route', 'race_session', 'race_tracks',
     'time_attack_controller', 'track_loader'))
 TRACK_TEXTURES = ('fencesteel_color', 'barrierconcrete_color', 'concrete_normal', 'roadwhite_color',
     'fencemesh_color', 'kerbred_color', 'facadeglass_color', 'facadesilver_color', 'roofwhite_color',
