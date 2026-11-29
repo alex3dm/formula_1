@@ -13,9 +13,14 @@ or its complete alterations/construction method with public produced works
 (ODbL §§4.2–4.6). A closed-source game does not remove these database obligations.
 
 The raw snapshots, reconstruction parameters, `tools/prepare_track.py` and
-`tools/prepare_landmarks.py`
+`tools/prepare_landmarks.py` and `tools/prepare_monza.py`
 provide the machine-readable source and alterations. No proprietary reference
 images, FIA PDF artwork or video frames are part of the game assets.
 
 This notice does not grant rights to third-party trademarks, buildings,
 photographs or videos, or choose a blanket license for the user's game/code.
+
+The Monza 2026 extracts in `raw/monza_2026/`, derived data and authored
+geographic annotations in `monza_2026/` are included under the same ODbL
+terms. See `monza_2026/sources.json`, `queries/monza_2026.overpass` and
+`docs/references/monza-2026-sources.md` for versions, hashes and method.

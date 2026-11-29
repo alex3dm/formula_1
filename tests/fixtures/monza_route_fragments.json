@@ -1,0 +1,11 @@
+{
+  "historical_epoch": "2026-11-29T00:00:00Z",
+  "elements": [
+    {"type":"node","id":1,"lon":9.28,"lat":45.615,"timestamp":"2025-01-01T00:00:00Z","version":1},
+    {"type":"node","id":2,"lon":9.28,"lat":45.616,"timestamp":"2025-01-01T00:00:00Z","version":1},
+    {"type":"node","id":3,"lon":9.281,"lat":45.616,"timestamp":"2025-01-01T00:00:00Z","version":1},
+    {"type":"node","id":4,"lon":9.281,"lat":45.615,"timestamp":"2025-01-01T00:00:00Z","version":1},
+    {"type":"way","id":10,"nodes":[1,2,3],"timestamp":"2025-01-01T00:00:00Z","version":1},
+    {"type":"way","id":20,"nodes":[1,4,3],"timestamp":"2025-01-01T00:00:00Z","version":1}
+  ]
+}

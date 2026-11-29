@@ -1,0 +1,602 @@
+{
+  "schema_version": 1,
+  "circuit_id": "monza-2026",
+  "historical_epoch": "2026-11-29",
+  "evidence": "Original estimated intervals, qualitative FIA/F1 2026 references. Flat rebuilt kerbs T1/T4/T8, T5 asphalt runoff; local dimensions not surveyed.",
+  "elements": [
+    {
+      "id": "t1-kerb",
+      "kind": "kerb",
+      "path": "main",
+      "side": "right",
+      "start_m": 744.714,
+      "end_m": 830.714,
+      "width_m": 1.2,
+      "height_m": 0.035,
+      "offset_m": 0,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t1-runoff",
+      "kind": "runoff",
+      "path": "main",
+      "side": "left",
+      "start_m": 744.714,
+      "end_m": 830.714,
+      "width_m": 14,
+      "height_m": 0.002,
+      "offset_m": 1.2,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "gravel",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t1-barrier",
+      "kind": "barrier",
+      "path": "main",
+      "side": "left",
+      "start_m": 744.714,
+      "end_m": 830.714,
+      "width_m": 0.4,
+      "height_m": 1.05,
+      "offset_m": 22,
+      "fence_height_m": 2.0,
+      "visual_profile": "armco",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t2-kerb",
+      "kind": "kerb",
+      "path": "main",
+      "side": "left",
+      "start_m": 778.787,
+      "end_m": 864.787,
+      "width_m": 1.2,
+      "height_m": 0.035,
+      "offset_m": 0,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t2-runoff",
+      "kind": "runoff",
+      "path": "main",
+      "side": "right",
+      "start_m": 778.787,
+      "end_m": 864.787,
+      "width_m": 14,
+      "height_m": 0.002,
+      "offset_m": 1.2,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "gravel",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t2-barrier",
+      "kind": "barrier",
+      "path": "main",
+      "side": "right",
+      "start_m": 778.787,
+      "end_m": 864.787,
+      "width_m": 0.4,
+      "height_m": 1.05,
+      "offset_m": 22,
+      "fence_height_m": 2.0,
+      "visual_profile": "armco",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t3-kerb",
+      "kind": "kerb",
+      "path": "main",
+      "side": "right",
+      "start_m": 1328.781,
+      "end_m": 1414.781,
+      "width_m": 1.2,
+      "height_m": 0.035,
+      "offset_m": 0,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t3-runoff",
+      "kind": "runoff",
+      "path": "main",
+      "side": "left",
+      "start_m": 1328.781,
+      "end_m": 1414.781,
+      "width_m": 14,
+      "height_m": 0.002,
+      "offset_m": 1.2,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "gravel",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t3-barrier",
+      "kind": "barrier",
+      "path": "main",
+      "side": "left",
+      "start_m": 1328.781,
+      "end_m": 1414.781,
+      "width_m": 0.4,
+      "height_m": 1.05,
+      "offset_m": 22,
+      "fence_height_m": 2.0,
+      "visual_profile": "armco",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t4-kerb",
+      "kind": "kerb",
+      "path": "main",
+      "side": "left",
+      "start_m": 1959.496,
+      "end_m": 2045.496,
+      "width_m": 1.2,
+      "height_m": 0.035,
+      "offset_m": 0,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t4-runoff",
+      "kind": "runoff",
+      "path": "main",
+      "side": "right",
+      "start_m": 1959.496,
+      "end_m": 2045.496,
+      "width_m": 14,
+      "height_m": 0.002,
+      "offset_m": 1.2,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "gravel",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t4-barrier",
+      "kind": "barrier",
+      "path": "main",
+      "side": "right",
+      "start_m": 1959.496,
+      "end_m": 2045.496,
+      "width_m": 0.4,
+      "height_m": 1.05,
+      "offset_m": 22,
+      "fence_height_m": 2.0,
+      "visual_profile": "armco",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t5-kerb",
+      "kind": "kerb",
+      "path": "main",
+      "side": "right",
+      "start_m": 2005.986,
+      "end_m": 2091.986,
+      "width_m": 1.2,
+      "height_m": 0.035,
+      "offset_m": 0,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t5-runoff",
+      "kind": "runoff",
+      "path": "main",
+      "side": "left",
+      "start_m": 2005.986,
+      "end_m": 2091.986,
+      "width_m": 14,
+      "height_m": 0.002,
+      "offset_m": 1.2,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t5-barrier",
+      "kind": "barrier",
+      "path": "main",
+      "side": "left",
+      "start_m": 2005.986,
+      "end_m": 2091.986,
+      "width_m": 0.4,
+      "height_m": 1.05,
+      "offset_m": 22,
+      "fence_height_m": 2.0,
+      "visual_profile": "armco",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t6-kerb",
+      "kind": "kerb",
+      "path": "main",
+      "side": "right",
+      "start_m": 2374.257,
+      "end_m": 2460.257,
+      "width_m": 1.2,
+      "height_m": 0.035,
+      "offset_m": 0,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t6-runoff",
+      "kind": "runoff",
+      "path": "main",
+      "side": "left",
+      "start_m": 2374.257,
+      "end_m": 2460.257,
+      "width_m": 14,
+      "height_m": 0.002,
+      "offset_m": 1.2,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "gravel",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t6-barrier",
+      "kind": "barrier",
+      "path": "main",
+      "side": "left",
+      "start_m": 2374.257,
+      "end_m": 2460.257,
+      "width_m": 0.4,
+      "height_m": 1.05,
+      "offset_m": 22,
+      "fence_height_m": 2.0,
+      "visual_profile": "armco",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t7-kerb",
+      "kind": "kerb",
+      "path": "main",
+      "side": "right",
+      "start_m": 2699.302,
+      "end_m": 2785.302,
+      "width_m": 1.2,
+      "height_m": 0.035,
+      "offset_m": 0,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t7-runoff",
+      "kind": "runoff",
+      "path": "main",
+      "side": "left",
+      "start_m": 2699.302,
+      "end_m": 2785.302,
+      "width_m": 14,
+      "height_m": 0.002,
+      "offset_m": 1.2,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "gravel",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t7-barrier",
+      "kind": "barrier",
+      "path": "main",
+      "side": "left",
+      "start_m": 2699.302,
+      "end_m": 2785.302,
+      "width_m": 0.4,
+      "height_m": 1.05,
+      "offset_m": 22,
+      "fence_height_m": 2.0,
+      "visual_profile": "armco",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t8-kerb",
+      "kind": "kerb",
+      "path": "main",
+      "side": "left",
+      "start_m": 3768.71,
+      "end_m": 3854.71,
+      "width_m": 1.2,
+      "height_m": 0.035,
+      "offset_m": 0,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t8-runoff",
+      "kind": "runoff",
+      "path": "main",
+      "side": "right",
+      "start_m": 3768.71,
+      "end_m": 3854.71,
+      "width_m": 14,
+      "height_m": 0.002,
+      "offset_m": 1.2,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "gravel",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t8-barrier",
+      "kind": "barrier",
+      "path": "main",
+      "side": "right",
+      "start_m": 3768.71,
+      "end_m": 3854.71,
+      "width_m": 0.4,
+      "height_m": 1.05,
+      "offset_m": 22,
+      "fence_height_m": 2.0,
+      "visual_profile": "armco",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t9-kerb",
+      "kind": "kerb",
+      "path": "main",
+      "side": "right",
+      "start_m": 3888.82,
+      "end_m": 3974.82,
+      "width_m": 1.2,
+      "height_m": 0.035,
+      "offset_m": 0,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t9-runoff",
+      "kind": "runoff",
+      "path": "main",
+      "side": "left",
+      "start_m": 3888.82,
+      "end_m": 3974.82,
+      "width_m": 14,
+      "height_m": 0.002,
+      "offset_m": 1.2,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "gravel",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t9-barrier",
+      "kind": "barrier",
+      "path": "main",
+      "side": "left",
+      "start_m": 3888.82,
+      "end_m": 3974.82,
+      "width_m": 0.4,
+      "height_m": 1.05,
+      "offset_m": 22,
+      "fence_height_m": 2.0,
+      "visual_profile": "armco",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t10-kerb",
+      "kind": "kerb",
+      "path": "main",
+      "side": "left",
+      "start_m": 3958.352,
+      "end_m": 4044.352,
+      "width_m": 1.2,
+      "height_m": 0.035,
+      "offset_m": 0,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t10-runoff",
+      "kind": "runoff",
+      "path": "main",
+      "side": "right",
+      "start_m": 3958.352,
+      "end_m": 4044.352,
+      "width_m": 14,
+      "height_m": 0.002,
+      "offset_m": 1.2,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "gravel",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t10-barrier",
+      "kind": "barrier",
+      "path": "main",
+      "side": "right",
+      "start_m": 3958.352,
+      "end_m": 4044.352,
+      "width_m": 0.4,
+      "height_m": 1.05,
+      "offset_m": 22,
+      "fence_height_m": 2.0,
+      "visual_profile": "armco",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t11-kerb",
+      "kind": "kerb",
+      "path": "main",
+      "side": "right",
+      "start_m": 5100.802,
+      "end_m": 5186.802,
+      "width_m": 1.2,
+      "height_m": 0.035,
+      "offset_m": 0,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t11-runoff",
+      "kind": "runoff",
+      "path": "main",
+      "side": "left",
+      "start_m": 5100.802,
+      "end_m": 5186.802,
+      "width_m": 14,
+      "height_m": 0.002,
+      "offset_m": 1.2,
+      "fence_height_m": 0,
+      "visual_profile": "concrete",
+      "surface": "gravel",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    },
+    {
+      "id": "t11-barrier",
+      "kind": "barrier",
+      "path": "main",
+      "side": "left",
+      "start_m": 5100.802,
+      "end_m": 5186.802,
+      "width_m": 0.4,
+      "height_m": 1.05,
+      "offset_m": 22,
+      "fence_height_m": 2.0,
+      "visual_profile": "armco",
+      "surface": "asphalt",
+      "source_ids": [
+        "monza-reconstruction-2026"
+      ],
+      "confidence": "estimated"
+    }
+  ]
+}

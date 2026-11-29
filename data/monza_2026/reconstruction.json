@@ -1,0 +1,253 @@
+{
+  "schema_version": 1,
+  "circuit_id": "monza-2026",
+  "historical_epoch": "2026-11-29",
+  "origin_wgs84": [
+    9.28,
+    45.615,
+    0
+  ],
+  "main_sequence": [
+    {
+      "way_id": 19842206,
+      "reverse": false
+    },
+    {
+      "way_id": 179968242,
+      "reverse": false
+    },
+    {
+      "way_id": 179968264,
+      "reverse": false
+    },
+    {
+      "way_id": 179968220,
+      "reverse": false
+    },
+    {
+      "way_id": 179968262,
+      "reverse": false
+    },
+    {
+      "way_id": 179968245,
+      "reverse": false
+    },
+    {
+      "way_id": 179968263,
+      "reverse": false
+    },
+    {
+      "way_id": 179968229,
+      "reverse": false
+    },
+    {
+      "way_id": 179968251,
+      "reverse": false
+    },
+    {
+      "way_id": 179968230,
+      "reverse": false
+    },
+    {
+      "way_id": 179968252,
+      "reverse": false
+    },
+    {
+      "way_id": 179968228,
+      "reverse": false
+    },
+    {
+      "way_id": 1443867792,
+      "reverse": false
+    },
+    {
+      "way_id": 1443867793,
+      "reverse": false
+    },
+    {
+      "way_id": 179968254,
+      "reverse": false
+    },
+    {
+      "way_id": 179968226,
+      "reverse": false
+    },
+    {
+      "way_id": 179968249,
+      "reverse": false
+    },
+    {
+      "way_id": 179968239,
+      "reverse": false
+    },
+    {
+      "way_id": 179968257,
+      "reverse": false
+    },
+    {
+      "way_id": 179968234,
+      "reverse": false
+    }
+  ],
+  "pit_sequence": [
+    {
+      "way_id": 38168747,
+      "reverse": false
+    }
+  ],
+  "control_segment_index": 0,
+  "control_segment_fraction": 0.5,
+  "start_light_node_id": 1828499259,
+  "line_evidence": "Estimated timing anchor halfway along first OSM segment, opposite pit building; distinct grid/start-light node retained. FIA 2026 document 6 pp.2-3 visually places timing before grid start. Schematic alignment, not surveyed coordinates or a measured separation.",
+  "turn_node_ids": [
+    1828499274,
+    1828499277,
+    1828499312,
+    9107069349,
+    9107069341,
+    1828499342,
+    1904158069,
+    9107069166,
+    1789635678,
+    1789635679,
+    1902318260
+  ],
+  "turn_evidence": "Representative retained OSM nodes manually matched in lap order to FIA 2026 p2; not surveyed FIA apex coordinates. Curva Vialone is Ascari T8; subsequent right/left are T9/T10.",
+  "width_profile": [
+    {
+      "s_m": 0,
+      "width_m": 12
+    },
+    {
+      "s_m": 500,
+      "width_m": 12
+    },
+    {
+      "s_m": 750,
+      "width_m": 10.5
+    },
+    {
+      "s_m": 1100,
+      "width_m": 11
+    },
+    {
+      "s_m": 2400,
+      "width_m": 10.5
+    },
+    {
+      "s_m": 4000,
+      "width_m": 11
+    },
+    {
+      "s_m": 5400,
+      "width_m": 12
+    }
+  ],
+  "width_evidence": "Official operator publishes 10-12m; local profile is an authored estimate, not edge survey.",
+  "pit_width_m": 6,
+  "height_policy": "Flat Z=0, explicitly estimated. No measured longitudinal elevations claimed.",
+  "landmark_definitions": [
+    {
+      "id": "monza_pit_building",
+      "way_id": 34404652,
+      "kind": "pit",
+      "height_m": 15
+    },
+    {
+      "id": "monza_main_grandstand",
+      "way_id": 193647796,
+      "kind": "grandstand",
+      "height_m": 12
+    },
+    {
+      "id": "monza_building_34404645",
+      "way_id": 34404645,
+      "kind": "grandstand",
+      "height_m": 12
+    },
+    {
+      "id": "monza_building_193647795",
+      "way_id": 193647795,
+      "kind": "grandstand",
+      "height_m": 12
+    },
+    {
+      "id": "monza_building_179794158",
+      "way_id": 179794158,
+      "kind": "grandstand",
+      "height_m": 12
+    },
+    {
+      "id": "monza_building_231026019",
+      "way_id": 231026019,
+      "kind": "grandstand",
+      "height_m": 12
+    },
+    {
+      "id": "monza_building_231265140",
+      "way_id": 231265140,
+      "kind": "grandstand",
+      "height_m": 12
+    },
+    {
+      "id": "monza_building_231265139",
+      "way_id": 231265139,
+      "kind": "grandstand",
+      "height_m": 12
+    },
+    {
+      "id": "monza_building_231026027",
+      "way_id": 231026027,
+      "kind": "grandstand",
+      "height_m": 12
+    },
+    {
+      "id": "monza_building_231260684",
+      "way_id": 231260684,
+      "kind": "grandstand",
+      "height_m": 12
+    },
+    {
+      "id": "monza_building_194457674",
+      "way_id": 194457674,
+      "kind": "grandstand",
+      "height_m": 12
+    },
+    {
+      "id": "monza_building_194457685",
+      "way_id": 194457685,
+      "kind": "grandstand",
+      "height_m": 12
+    },
+    {
+      "id": "monza_building_231026020",
+      "way_id": 231026020,
+      "kind": "grandstand",
+      "height_m": 12
+    },
+    {
+      "id": "monza_building_231257063",
+      "way_id": 231257063,
+      "kind": "grandstand",
+      "height_m": 12
+    },
+    {
+      "id": "monza_building_194458105",
+      "way_id": 194458105,
+      "kind": "pit",
+      "height_m": 8
+    },
+    {
+      "id": "monza_building_219396377",
+      "way_id": 219396377,
+      "kind": "pit",
+      "height_m": 8
+    },
+    {
+      "id": "monza_building_194458108",
+      "way_id": 194458108,
+      "kind": "pit",
+      "height_m": 8
+    }
+  ]
+}

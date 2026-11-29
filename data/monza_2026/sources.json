@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "id": "monza-osm-main-2026",
+      "url": "https://overpass-api.de/api/interpreter",
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "usage": "geometry",
+      "historical_epoch": "2026-11-29",
+      "local_path": "data/raw/monza_2026/osm-main.json",
+      "sha256": "17147d9f30fae4e94f0db4a65e89cc20373f8787c2c779b444fdc71be5190444",
+      "review_status": "approved",
+      "evidence": "Explicit dated OSM way/node versions and/or authored estimated additions. Query, IDs, uncertainty and unchanged coordinate scale retained; no reference image pixels copied.",
+      "distribution_obligations": "Credit OpenStreetMap contributors; retain raw/derived database and construction method under ODbL-1.0."
+    },
+    {
+      "id": "monza-osm-pit-2026",
+      "url": "https://overpass-api.de/api/interpreter",
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "usage": "geometry",
+      "historical_epoch": "2026-11-29",
+      "local_path": "data/raw/monza_2026/osm-pit.json",
+      "sha256": "e68419ed84c356e0be7c1740fe3796ba06eef921c627413d4ff6f2dec98f2a60",
+      "review_status": "approved",
+      "evidence": "Explicit dated OSM way/node versions and/or authored estimated additions. Query, IDs, uncertainty and unchanged coordinate scale retained; no reference image pixels copied.",
+      "distribution_obligations": "Credit OpenStreetMap contributors; retain raw/derived database and construction method under ODbL-1.0."
+    },
+    {
+      "id": "monza-osm-environment-2026",
+      "url": "https://overpass-api.de/api/interpreter",
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "usage": "geometry",
+      "historical_epoch": "2026-11-29",
+      "local_path": "data/raw/monza_2026/osm-environment.json",
+      "sha256": "61665c312fa694d1b5c514aaf4ccacb9236e3b52debc684b63a35647b4de607c",
+      "review_status": "approved",
+      "evidence": "Explicit dated OSM way/node versions and/or authored estimated additions. Query, IDs, uncertainty and unchanged coordinate scale retained; no reference image pixels copied.",
+      "distribution_obligations": "Credit OpenStreetMap contributors; retain raw/derived database and construction method under ODbL-1.0."
+    },
+    {
+      "id": "monza-reconstruction-2026",
+      "url": "data/monza_2026/reconstruction.json",
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "usage": "geometry",
+      "historical_epoch": "2026-11-29",
+      "local_path": "data/monza_2026/reconstruction.json",
+      "sha256": "d6badc1c64c2b0be83909d86933156a5eec6b0d9aa5e33fdf7414e4e013cbfd4",
+      "review_status": "approved",
+      "evidence": "Explicit dated OSM way/node versions and/or authored estimated additions. Query, IDs, uncertainty and unchanged coordinate scale retained; no reference image pixels copied.",
+      "distribution_obligations": "Credit OpenStreetMap contributors; retain raw/derived database and construction method under ODbL-1.0."
+    },
+    {
+      "id": "monza-infrastructure-2026",
+      "url": "data/monza_2026/infrastructure.json",
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "usage": "geometry",
+      "historical_epoch": "2026-11-29",
+      "local_path": "data/monza_2026/infrastructure.json",
+      "sha256": "0dc1fc2a51f9fad0ef5689a3bb563be98b307751d1861560dcbc7c28a529cd2b",
+      "review_status": "approved",
+      "evidence": "Explicit dated OSM way/node versions and/or authored estimated additions. Query, IDs, uncertainty and unchanged coordinate scale retained; no reference image pixels copied.",
+      "distribution_obligations": "Credit OpenStreetMap contributors; retain raw/derived database and construction method under ODbL-1.0."
+    },
+    {
+      "id": "monza-environment-estimates-2026",
+      "url": "data/monza_2026/environment.json",
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "usage": "geometry",
+      "historical_epoch": "2026-11-29",
+      "local_path": "data/monza_2026/environment.json",
+      "sha256": "7c5fbeea3a67864b0540f7ca692b82cce7edac30f81bb46e25939d50aa1d787b",
+      "review_status": "approved",
+      "evidence": "Explicit dated OSM way/node versions and/or authored estimated additions. Query, IDs, uncertainty and unchanged coordinate scale retained; no reference image pixels copied.",
+      "distribution_obligations": "Credit OpenStreetMap contributors; retain raw/derived database and construction method under ODbL-1.0."
+    },
+    {
+      "id": "project-original-textures",
+      "url": "tools/blender/materials.py",
+      "license": "Project-original; no public license grant implied",
+      "license_url": "THIRD_PARTY_NOTICES.md",
+      "usage": "texture",
+      "review_status": "approved",
+      "evidence": "Original procedural/raster material generation; no external pixels."
+    },
+    {
+      "id": "fia-map-monza-2026",
+      "url": "https://www.fia.com/system/files/decision-document/2026_italian_grand_prix_-_competition_notes_-_circuit_map_pit_lane_drawing_emergency_exits_map_and_red_zone.pdf",
+      "license": "All rights reserved — reference only",
+      "usage": "reference",
+      "review_status": "reference_only",
+      "evidence": "All 5 pages inspected. Map/11 turns/5.793km and distinct timing/grid lines p2; pit photos/drawing p3."
+    },
+    {
+      "id": "f1-monza-changes-2026",
+      "url": "https://www.formula1.com/en/latest/article/facts-stats-and-trivia-ahead-of-the-2026-italian-grand-prix.3R2slU8oSHdeOc5lidJDGy",
+      "license": "All rights reserved — reference only",
+      "usage": "reference",
+      "review_status": "reference_only",
+      "evidence": "Text inspected: rebuilt T1/T4/T8 kerbs and asphalt replacing gravel at T5. Dimensions remain estimates."
+    }
+  ]
+}

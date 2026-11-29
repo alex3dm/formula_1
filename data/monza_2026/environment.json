@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "historical_epoch": "2026-11-29",
+  "planting_seed": 2026,
+  "tree_count": 1400,
+  "tree_height_m": [
+    10,
+    19
+  ],
+  "forest_bounds_enu": [
+    -180,
+    -460,
+    1500,
+    1980
+  ],
+  "forest_evidence": "Original estimated park planting; not an inventory of individual 2026 trees. Roads, pit, buildings and near-road visibility corridors excluded.",
+  "old_oval_way_ids": [
+    19982933,
+    19983025,
+    34404638,
+    34404729,
+    34404730,
+    231256008,
+    231256009,
+    725687994,
+    725687995,
+    1313097098,
+    1313098145,
+    1313098146
+  ],
+  "oval_width_m": 9,
+  "oval_bank_deg": 22,
+  "bridge_clearance_m": 4,
+  "oval_evidence": "OSM historic oval alignment, authored estimated ribbon/bank/support dimensions. Not drivable as a race route."
+}
