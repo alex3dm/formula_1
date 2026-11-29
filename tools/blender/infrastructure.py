@@ -1,5 +1,6 @@
 """Provenance-aware kerbs/runoff/walls and a separate, open drivable pit path."""
 from dataclasses import dataclass
+from functools import partial
 import json
 import math
 from pathlib import Path
@@ -7,7 +8,7 @@ import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from tools.track.model import TrackData, RoadSection, sample_sections, edge_points, SURFACE_SPACING_M
-from tools.blender.scene_helpers import mesh_object, replace_generated
+from tools.blender.scene_helpers import OWNER, mesh_object, replace_generated, scene_owner, owned_material
 
 
 @dataclass
@@ -25,6 +26,7 @@ class InfrastructureSpan:
     confidence: str
     fence_height_m: float = 0.0
     visual_profile: str = 'concrete'
+    surface: str = 'legacy'
 
 
 @dataclass
@@ -40,9 +42,10 @@ def load_infrastructure(path: Path, track: TrackData) -> InfrastructureData:
         spans = []
         ids = set()
         for item in data["elements"]:
-            fields={k:item[k] for k in InfrastructureSpan.__dataclass_fields__ if k not in ('fence_height_m','visual_profile')}
+            fields={k:item[k] for k in InfrastructureSpan.__dataclass_fields__ if k not in ('fence_height_m','visual_profile','surface')}
             fields['fence_height_m']=item.get('fence_height_m',data.get('default_fence_height_m',0) if item['kind']=='barrier' else 0)
             fields['visual_profile']=item.get('visual_profile','concrete')
+            fields['surface']=item.get('surface','legacy')
             span = InfrastructureSpan(**fields)
             if not span.id or span.id in ids:
                 raise ValueError("Infrastructure IDs must be nonempty and unique")
@@ -59,13 +62,17 @@ def load_infrastructure(path: Path, track: TrackData) -> InfrastructureData:
                 raise ValueError(f"Missing infrastructure provenance: {span.id}")
             if span.visual_profile not in ('concrete','armco'):
                 raise ValueError(f'Unknown barrier visual profile: {span.id}')
+            if span.surface not in ('legacy','asphalt','gravel','grass'):
+                raise ValueError(f'Unknown runoff surface: {span.id}')
             spans.append(span)
         return InfrastructureData(spans)
     except (KeyError,TypeError) as exc:
         raise ValueError(f"Invalid infrastructure structure: {exc}") from exc
 
 
-def _material(name, color, roughness=0.8, metallic=0.0):
+def _material(name, color, roughness=0.8, metallic=0.0, *, scene=None):
+    if scene is not None and scene_owner(scene) != OWNER:
+        return owned_material(scene, name, color, roughness, metallic)
     mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     if not mat.use_nodes:
         mat.use_nodes = True
@@ -168,13 +175,14 @@ def build_infrastructure(scene: bpy.types.Scene, track: TrackData, config: Infra
     pit=sample_sections(track.pit,SURFACE_SPACING_M)
     barrier_sections={'main':sample_sections(track.main,2), 'pit':sample_sections(track.pit,2)}
     replace_generated(scene,"infrastructure")
+    material = partial(_material, scene=scene)
     mats={
-        "pit":_material('RoadBase',(0.065,0.073,0.08),0.9),
-        "red":_material('KerbRed',(0.48,0.025,0.02)),
-        "white":_material('RoadWhite',(0.78,0.79,0.76)),
-        "runoff":_material('RunoffBlue',(0.035,0.16,0.31)),
-        "wall":_material('BarrierConcrete',(0.5,0.52,0.5)),
-        "metal":_material('FenceSteel',(0.28,0.32,0.33),0.45,0.7),
+        "pit":material('RoadBase',(0.065,0.073,0.08),0.9),
+        "red":material('KerbRed',(0.48,0.025,0.02)),
+        "white":material('RoadWhite',(0.78,0.79,0.76)),
+        "runoff":material('RunoffBlue',(0.035,0.16,0.31)),
+        "wall":material('BarrierConcrete',(0.5,0.52,0.5)),
+        "metal":material('FenceSteel',(0.28,0.32,0.33),0.45,0.7),
     }
     objects=[]
     # Open path only: there is no final-to-first face.
@@ -213,6 +221,9 @@ def build_infrastructure(scene: bpy.types.Scene, track: TrackData, config: Infra
             name=('Kerb_' if span.kind=='kerb' else 'Runoff_' if span.kind=='runoff' else 'Paint_')+span.id
             group='KERBS_RUNOFF' if span.kind!='paint' else 'TRACK_VISUAL'
             material=mats['red'] if span.kind=='kerb' else mats['runoff'] if span.kind=='runoff' else mats['white']
+            if span.kind == 'runoff' and span.surface != 'legacy':
+                color = {'asphalt':(.12,.125,.13), 'gravel':(.42,.35,.25), 'grass':(.12,.24,.08)}[span.surface]
+                material = _material('Runoff'+span.surface.title(), color, .96, scene=scene)
             objects.extend(_surface(scene,group,name,rows,material,collision=span.kind!='paint',
                                     stripes=mats['white'] if span.kind=='kerb' else None))
         else:

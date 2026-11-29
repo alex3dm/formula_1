@@ -11,6 +11,7 @@ from tools.blender.infrastructure import _material
 from tools.blender.materials import PALETTE
 from tools.blender.infrastructure import _wall_box
 from tools.track.model import sample_sections, SURFACE_SPACING_M
+from tools.track.circuits import circuit_spec
 
 
 @dataclass
@@ -38,11 +39,11 @@ def _validate(item):
         raise ValueError('Degenerate landmark footprint')
 
 
-def load_landmarks(path: Path) -> list[Landmark]:
+def load_landmarks(path: Path, *, circuit_id: str = "sochi-2021") -> list[Landmark]:
     try:
         data = json.loads(Path(path).read_text())
-        if data['schema_version']!=1 or data['historical_epoch']!='2021-09-26':
-            raise ValueError('Requires historical 2021 landmark schema')
+        if data['schema_version']!=1 or data['historical_epoch']!=circuit_spec(circuit_id).epoch:
+            raise ValueError('Requires the selected circuit historical landmark schema')
         result = []
         for record in data['landmarks']:
             fields = {k:record[k] for k in Landmark.__dataclass_fields__ if k!='kind'}

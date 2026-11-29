@@ -3,33 +3,71 @@ from datetime import datetime, timezone
 from pathlib import Path
 import shutil
 import bpy
+from tools.track.circuits import circuit_spec
 
 OWNER = "sochi_2021"
+_OWNER_SPECS = {circuit_spec(cid).owner: circuit_spec(cid)
+                for cid in ("sochi-2021", "monza-2026")}
+
+
+def scene_owner(scene) -> str:
+    owner = scene.get("generator_owner")
+    if owner not in _OWNER_SPECS:
+        raise RuntimeError("Scene is not owned by a supported circuit generator")
+    return owner
+
+
+def owned_material(scene, name: str, color: tuple, roughness: float = 0.8,
+                   metallic: float = 0.0) -> bpy.types.Material:
+    owner = scene_owner(scene)
+    mat = next((m for m in bpy.data.materials
+                if m.get("generator_owner") == owner and m.get("logical_name") == name), None)
+    if mat is None:
+        mat = bpy.data.materials.new(name if owner == OWNER else f"{owner}_{name}")
+        mat["generator_owner"] = owner
+        mat["logical_name"] = name
+        mat["source_ids"] = ["project-original-textures"]
+    if not mat.use_nodes:
+        mat.use_nodes = True
+    shader = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    shader.inputs["Base Color"].default_value = (*color, 1)
+    shader.inputs["Roughness"].default_value = roughness
+    shader.inputs["Metallic"].default_value = metallic
+    return mat
 
 
 def collection(scene, name):
+    owner = scene_owner(scene)
     for item in scene.collection.children:
-        if item.name == name or item.get("logical_name") == name:
+        if (item.name == name or item.get("logical_name") == name) and item.get("generator_owner") == owner:
             return item
     item = bpy.data.collections.new(name)
     item["logical_name"] = name
-    item["generator_owner"] = OWNER
+    item["generator_owner"] = owner
     scene.collection.children.link(item)
     return item
 
 
-def tag(obj, part):
-    obj["generator_owner"] = OWNER
+def tag(obj, part, owner=OWNER):
+    if owner not in _OWNER_SPECS:
+        raise RuntimeError("Unsupported object generator owner")
+    obj["generator_owner"] = owner
     obj["generator_part"] = part
 
 
 def replace_generated(scene: bpy.types.Scene, part: str) -> None:
-    for obj in list(scene.objects):
-        if obj.get("generator_owner") != OWNER or obj.get("generator_part") != part:
-            continue
+    owner = scene_owner(scene)
+    objects = [o for o in scene.objects
+               if o.get("generator_owner") == owner and o.get("generator_part") == part]
+    scene_collections = {scene.collection, *scene.collection.children_recursive}
+    other_collections = {col for other in bpy.data.scenes if other != scene
+                         for col in (other.collection, *other.collection.children_recursive)}
+    if any(col in scene_collections and col in other_collections
+           for obj in objects for col in obj.users_collection):
+        raise RuntimeError("Generated layer is in a shared collection; unshare it before rebuilding")
+    for obj in objects:
         if any(other != scene and obj.name in other.objects for other in bpy.data.scenes):
             # An object shared with another scene is not ours to delete globally.
-            scene_collections = {scene.collection, *scene.collection.children_recursive}
             for col in list(obj.users_collection):
                 if col in scene_collections:
                     col.objects.unlink(obj)
@@ -48,7 +86,7 @@ def mesh_object(scene, group, name, vertices, faces, part, uv=None):
         raise ValueError(f"Invalid generated geometry: {name}")
     obj = bpy.data.objects.new(name, mesh)
     collection(scene, group).objects.link(obj)
-    tag(obj, part)
+    tag(obj, part, scene_owner(scene))
     layer = mesh.uv_layers.new(name="UVMap")
     for polygon in mesh.polygons:
         for index in polygon.loop_indices:
@@ -69,13 +107,12 @@ def save_owned_scene(scene, output: Path):
     output = Path(output).absolute()
     if output.is_symlink():
         raise RuntimeError("Refusing a symlink output")
-    if scene.get("generator_owner") != OWNER:
-        raise RuntimeError("Scene is not owned by this generator")
+    owner = scene_owner(scene)
     if output.exists():
         if not bpy.data.filepath or Path(bpy.data.filepath).resolve() != output.resolve():
             raise FileExistsError("Existing output must be loaded and verified before updating")
-        if bpy.data.scenes.get("SOCHI_2021") is not scene:
-            raise RuntimeError("Existing file is not the owned SOCHI_2021 scene")
+        if bpy.data.scenes.get(_OWNER_SPECS[owner].scene_name) is not scene:
+            raise RuntimeError("Existing file is not the owned circuit scene")
         backup_dir = output.parent / ".backups"
         backup_dir.mkdir(exist_ok=True)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")

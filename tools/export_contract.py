@@ -2,6 +2,7 @@
 from bisect import bisect_right
 import math
 from tools.track.model import sample_sections
+from tools.track.circuits import circuit_spec
 
 
 def enu_to_godot(value):
@@ -32,7 +33,7 @@ def build_manifest(track,landmarks,sources):
         extents=[max(p[i] for p in footprint)-min(p[i] for p in footprint) for i in (0,1)]
         expected.append(dict(id=item.id,position=enu_to_godot(item.position_enu),
                              extents=[extents[0],item.height_m,extents[1]]))
-    return dict(schema_version=1,generator_owner='sochi_2021',circuit_id=track.circuit_id,
+    return dict(schema_version=1,generator_owner=circuit_spec(track.circuit_id).owner,circuit_id=track.circuit_id,
         historical_epoch=track.historical_epoch,units=track.units,official_length_m=track.official_length_m,
         measured_length_m=track.main.length_m,
         source_hashes={s['id']:s['sha256'] for s in sources.get('sources',[])

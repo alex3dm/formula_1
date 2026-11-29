@@ -10,7 +10,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.track.model import load_track, sample_sections, edge_points, SURFACE_SPACING_M
-from tools.blender.scene_helpers import OWNER, mesh_object, replace_generated, save_owned_scene
+from tools.blender.scene_helpers import OWNER, mesh_object, replace_generated, save_owned_scene, scene_owner, owned_material
+from tools.track.circuits import circuit_spec
+from tools.fetch_sources import audit_sources
 
 
 def build_road(scene: bpy.types.Scene, track) -> list[bpy.types.Object]:
@@ -19,7 +21,7 @@ def build_road(scene: bpy.types.Scene, track) -> list[bpy.types.Object]:
     # Validate all sections before replacing the previous owned layer.
     edges = [edge_points(s) for s in sections]
     replace_generated(scene, "road")
-    material = bpy.data.materials.get("RoadBase") or bpy.data.materials.new("RoadBase")
+    material = (bpy.data.materials.get("RoadBase") or bpy.data.materials.new("RoadBase")) if scene_owner(scene) == OWNER else owned_material(scene,"RoadBase",(.065,.073,.08),.9)
     if not material.use_nodes:
         material.use_nodes = True
     shader = next(n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
@@ -58,16 +60,25 @@ def main():
     parser.add_argument("--track", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--update", choices=["road", "infrastructure", "environment"], default="road")
+    parser.add_argument("--infrastructure", type=Path)
+    parser.add_argument("--landmarks", type=Path)
+    parser.add_argument("--sources", type=Path)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     track = load_track(args.track)
-    scene = bpy.data.scenes.get("SOCHI_2021")
-    if scene is not None and scene.get("generator_owner") != OWNER:
-        raise RuntimeError("Refusing to adopt a foreign scene named SOCHI_2021")
+    spec = circuit_spec(track.circuit_id)
+    problems = audit_sources(json.loads((args.sources or ROOT/spec.sources_path).read_text()),
+                             ROOT, circuit_id=track.circuit_id)
+    if problems:
+        raise ValueError("; ".join(problems))
+    scene = bpy.data.scenes.get(spec.scene_name)
+    if scene is not None and scene.get("generator_owner") != spec.owner:
+        raise RuntimeError("Refusing to adopt a foreign scene named "+spec.scene_name)
     if args.output.exists() and (scene is None or Path(bpy.data.filepath).resolve() != args.output.resolve()):
         raise FileExistsError("Load the owned output file before updating it")
     if scene is None:
-        scene = bpy.data.scenes.new("SOCHI_2021")
-        scene["generator_owner"] = OWNER
+        scene = bpy.data.scenes.new(spec.scene_name)
+        scene["generator_owner"] = spec.owner
+        scene["circuit_id"] = track.circuit_id
     bpy.context.window.scene = scene
     systems = [i.identifier for i in scene.unit_settings.bl_rna.properties["system"].enum_items]
     scene.unit_settings.system = next(v for v in systems if v == "METRIC")
@@ -76,12 +87,14 @@ def main():
         objects = build_road(scene, track)
     elif args.update == "infrastructure":
         from tools.blender.infrastructure import load_infrastructure, build_infrastructure
-        objects = build_infrastructure(scene, track, load_infrastructure(ROOT / "data/infrastructure_2021.json", track))
+        objects = build_infrastructure(scene, track, load_infrastructure(args.infrastructure or ROOT/spec.infrastructure_path, track))
     else:
+        if track.circuit_id != "sochi-2021":
+            raise ValueError("This circuit requires its dedicated environment builder")
         from tools.blender.environment import load_landmarks, build_environment, build_track_dressing, build_park_planting, build_park_details
         from tools.blender.materials import create_game_materials
         materials = create_game_materials(scene, ROOT / 'blender/textures')
-        landmarks = load_landmarks(ROOT / "data/landmarks_2021.json")
+        landmarks = load_landmarks(args.landmarks or ROOT/spec.landmarks_path, circuit_id=track.circuit_id)
         objects = build_environment(scene, landmarks)
         objects.extend(build_track_dressing(scene, track))
         objects.extend(build_park_planting(scene, landmarks, track))

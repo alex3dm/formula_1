@@ -15,6 +15,17 @@ class ExportContractTests(unittest.TestCase):
         for value,expected in (((1,0,0),(1,0,0)),((0,1,0),(0,0,-1)),((0,0,1),(0,1,0))):
             self.assertEqual(tuple(self.contract.enu_to_godot(value)),expected)
 
+    def test_monza_manifest_retains_its_own_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "monza.json"
+            path.write_text(json.dumps(synthetic_track("monza-2026")))
+            track = load_track(path)
+        manifest = self.contract.build_manifest(track, [], {"sources":[]})
+        self.assertEqual(manifest["generator_owner"], "monza_2026")
+        self.assertEqual(manifest["circuit_id"], "monza-2026")
+        self.assertEqual(manifest["official_length_m"], 5793)
+        self.assertEqual([t["id"] for t in manifest["turns"]], list(range(1, 12)))
+
     def test_manifest_uses_accepted_track_and_landmark_data(self):
         with tempfile.TemporaryDirectory() as directory:
             p=Path(directory)/'track.json'

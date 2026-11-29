@@ -15,6 +15,7 @@ from tools.blender.scene_helpers import OWNER
 from tools.blender.environment import load_landmarks
 from tools.blender.materials import audit_resource_sources
 from tools.track.model import load_track
+from tools.track.circuits import circuit_spec
 from tools.fetch_sources import audit_sources
 from tools.export_contract import build_manifest
 
@@ -22,10 +23,10 @@ GAME_COLLECTIONS={'TRACK_VISUAL','TRACK_COLLISION','KERBS_RUNOFF','BARRIERS_COLL
                   'PIT_LANE','ENVIRONMENT_NEAR','ENVIRONMENT_FAR'}
 
 
-def _guard_output(output):
+def _guard_output(output, *, asset_name="sochi_2021.glb", owner=OWNER):
     if output.is_symlink():
         raise FileExistsError('Refusing symlink export directory')
-    paths=[output/'sochi_2021.glb',output/'track_manifest.json']
+    paths=[output/asset_name,output/'track_manifest.json']
     if any(p.is_symlink() for p in paths):
         raise FileExistsError('Refusing symlink export files')
     if any(p.exists() for p in paths):
@@ -33,7 +34,7 @@ def _guard_output(output):
             previous=json.loads(paths[1].read_text())
         except (OSError,ValueError) as exc:
             raise FileExistsError('Existing export is not owned by this generator') from exc
-        if previous.get('generator_owner')!=OWNER:
+        if previous.get('generator_owner')!=owner:
             raise FileExistsError('Existing export is not owned by this generator')
         backup=output/'.backups'/datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
         backup.mkdir(parents=True)
@@ -56,15 +57,17 @@ def _format_identifier(scene):
 
 
 def export_track(scene,track,landmarks,sources,output_dir: Path) -> dict:
-    if scene.get('generator_owner')!=OWNER or abs(scene.unit_settings.scale_length-1)>1e-8:
+    spec = circuit_spec(track.circuit_id)
+    if scene.get('generator_owner')!=spec.owner or abs(scene.unit_settings.scale_length-1)>1e-8:
         raise ValueError('Export requires an owned scene at natural metre scale')
-    problems=audit_sources(sources,ROOT)
+    problems=audit_sources(sources,ROOT,circuit_id=track.circuit_id)
     if problems:
         raise ValueError('; '.join(problems))
     objects=set()
     for group in scene.collection.children_recursive:
-        if group.get('logical_name',group.name) in GAME_COLLECTIONS:
-            objects.update(o for o in group.all_objects if o.type in ('MESH','EMPTY'))
+        if group.get('logical_name',group.name) in GAME_COLLECTIONS and group.get('generator_owner') == spec.owner:
+            objects.update(o for o in group.all_objects if o.type in ('MESH','EMPTY')
+                           and o.get('generator_owner') in (None,spec.owner))
     if not any(o.type=='MESH' for o in objects):
         raise ValueError('No game geometry to export')
     resources={item.id:item.source_ids for item in landmarks}
@@ -81,7 +84,7 @@ def export_track(scene,track,landmarks,sources,output_dir: Path) -> dict:
     if blocked:
         raise ValueError('Unreviewed external resources: '+', '.join(blocked))
     output=Path(output_dir).absolute()
-    _guard_output(output)
+    _guard_output(output,asset_name=spec.asset_name,owner=spec.owner)
     manifest=build_manifest(track,landmarks,sources)
     window=bpy.context.window
     previous_scene,previous_layer=window.scene,window.view_layer
@@ -108,14 +111,14 @@ def export_track(scene,track,landmarks,sources,output_dir: Path) -> dict:
                 temporary_modifiers.append((obj,modifier))
         with tempfile.TemporaryDirectory(prefix='.sochi-export-',dir=output) as directory:
             staging=Path(directory)
-            status=bpy.ops.export_scene.gltf(filepath=str(staging/'sochi_2021.glb'),
+            status=bpy.ops.export_scene.gltf(filepath=str(staging/spec.asset_name),
                 export_format=_format_identifier(scene),use_selection=True,use_active_scene=True,
                 use_visible=False,use_renderable=False,export_yup=True,export_extras=True,
                 export_cameras=False,export_lights=False,export_animations=False,export_tangents=True,export_apply=True)
-            if 'FINISHED' not in status or not (staging/'sochi_2021.glb').is_file():
+            if 'FINISHED' not in status or not (staging/spec.asset_name).is_file():
                 raise RuntimeError('GLB export did not finish')
             (staging/'track_manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2))
-            for name in ('sochi_2021.glb','track_manifest.json'):
+            for name in (spec.asset_name,'track_manifest.json'):
                 (staging/name).replace(output/name)
     finally:
         for obj,modifier in temporary_modifiers:
@@ -137,9 +140,11 @@ def main():
     parser.add_argument('--sources',type=Path,required=True)
     parser.add_argument('--output-dir',type=Path,required=True)
     args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
-    manifest=export_track(bpy.data.scenes['SOCHI_2021'],load_track(args.track),load_landmarks(args.landmarks),
+    track = load_track(args.track)
+    spec = circuit_spec(track.circuit_id)
+    manifest=export_track(bpy.data.scenes[spec.scene_name],track,load_landmarks(args.landmarks,circuit_id=track.circuit_id),
                           json.loads(args.sources.read_text()),args.output_dir)
-    print(json.dumps(dict(exported=str(args.output_dir/'sochi_2021.glb'),route_samples=len(manifest['route_samples']),
+    print(json.dumps(dict(exported=str(args.output_dir/spec.asset_name),route_samples=len(manifest['route_samples']),
                           landmarks=len(manifest['landmarks']),measured_length_m=manifest['measured_length_m']),indent=2))
 
 
