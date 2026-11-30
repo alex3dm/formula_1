@@ -60,6 +60,7 @@ func _run_flow(tree: SceneTree, t: RefCounted, tv_mode: bool) -> void:
 		app.configure_platform(true,true)
 	tree.root.add_child(app)
 	await tree.process_frame
+	t.expect(app.continue_to_profiles().ok,"physical flow passes default circuit selection before choosing driver")
 	t.expect(app.select_profile(created.profile.id).ok and app.start_race().ok,"real application starts chosen driver")
 	var runtime: Node = app.get_runtime()
 	runtime.set("player_input_enabled",false)

@@ -3,22 +3,29 @@ extends RefCounted
 const Store = preload("res://scripts/race_store.gd")
 const MemoryIO = preload("res://tests/fixtures/race_memory_io.gd")
 const Fixtures = preload("res://tests/fixtures/race_fixtures.gd")
+const Tracks = preload("res://scripts/race_tracks.gd")
 
 class StubRuntime extends Node:
 	signal state_changed(state: Dictionary)
 	signal finished(result: Dictionary)
 	var driver_id := ""
+	var track_id := "sochi-2021"
 	var phase := "idle"
 	var laps: Array = []
 	var resume_phase := "running"
 	var rescue_count := 0
 	var rescue_while_paused := 0
+	func configure_track(id: String) -> Dictionary:
+		if is_inside_tree() or Tracks.get_track(id).is_empty():
+			return {"ok":false,"error":"invalid_detached_track_configuration"}
+		track_id = id
+		return {"ok":true}
 	func start(driver_id: String) -> Dictionary:
 		self.driver_id = driver_id
 		phase = "running"
 		return {"ok":true}
 	func snapshot() -> Dictionary:
-		return {"phase":phase,"driver_id":driver_id,"lap_number":mini(3,laps.size()+1),"elapsed_lap_ms":2500,"lap_times_ms":laps.duplicate(),"completed":phase == "finished","finish_armed":false,"countdown":0,"speed_kph":0.0}
+		return {"phase":phase,"driver_id":driver_id,"track_id":track_id,"lap_number":mini(3,laps.size()+1),"elapsed_lap_ms":2500,"lap_times_ms":laps.duplicate(),"completed":phase == "finished","finish_armed":false,"countdown":0,"speed_kph":0.0}
 	func set_paused(paused: bool) -> void:
 		if paused and phase in ["running","roll_in"]:
 			resume_phase = phase
@@ -37,7 +44,7 @@ class StubRuntime extends Node:
 	func finish_for_test(times: Array[int]) -> void:
 		laps = times.duplicate()
 		phase = "finished"
-		finished.emit({"driver_id":driver_id,"lap_times_ms":times.duplicate()})
+		finished.emit({"driver_id":driver_id,"track_id":track_id,"lap_times_ms":times.duplicate()})
 
 func _esc() -> InputEventKey:
 	var event := InputEventKey.new()
@@ -58,7 +65,8 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	app.configure(store,func() -> Node: return StubRuntime.new())
 	tree.root.add_child(app)
 	await tree.process_frame
-	t.expect(app.get_state().screen == "profiles" and app.get_runtime() == null, "startup selects profile, no automatic race")
+	t.expect(app.get_state().screen == "tracks" and app.get_runtime() == null, "startup selects circuit, no automatic race")
+	t.expect(app.continue_to_profiles().ok, "default circuit proceeds to shared profiles")
 	for selected_id in ["marina","ivan"]:
 		await tree.process_frame
 		var rows := app.get_node("Menu/ProfilePage/DriverList/Rows")
@@ -117,6 +125,7 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	app.configure(real_store)
 	tree.root.add_child(app)
 	await tree.process_frame
+	t.expect(app.continue_to_profiles().ok, "real application proceeds through default circuit")
 	t.expect(not app.start_race().ok, "empty profile prevents start")
 	var input: LineEdit = app.get_node("Menu/ProfilePage/NameInput")
 	input.text = "Иван"

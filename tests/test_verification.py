@@ -71,6 +71,7 @@ class VerificationTests(unittest.TestCase):
         self.assertIn('race_flow',required)
         self.assertIn('track_loading',required,'selected circuit coverage must not silently disappear')
         self.assertIn('track_menu',required,'circuit menu coverage must not silently disappear')
+        self.assertIn('track_app',required,'circuit app coverage must not silently disappear')
         for name in ('tv_input','tv_menu','tv_keyboard','tv_app','tv_rendering','touch_input','touch_state','touch_ui','touch_menu','touch_app'):
             self.assertIn(name,required,'TV coverage must not silently disappear')
         complete='\n'.join(f'SUITE {name}: PASSED (1 checks)' for name in required)
@@ -105,6 +106,29 @@ class VerificationTests(unittest.TestCase):
 
     def test_touch_smoke_requires_isolated_save(self):
         self._assert_smoke_requires_explicit_save_path(['--touch-preview'])
+
+    def test_smoke_track_argument_is_validated_without_writing_save(self):
+        godot=os.environ.get('GODOT') or shutil.which('godot')
+        if not godot and Path('/Applications/Godot.app/Contents/MacOS/Godot').is_file():
+            godot='/Applications/Godot.app/Contents/MacOS/Godot'
+        if not godot:
+            self.skipTest('Godot unavailable')
+        root=Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            save=Path(directory)/'isolated'/'save.json'
+            for args,want,code in (([],'sochi-2021',0),
+                                   (['--track','monza-2026'],'monza-2026',0),
+                                   (['--track','unknown-track'],'unknown-track',2)):
+                with self.subTest(track=want):
+                    result=subprocess.run([godot,'--headless','--fixed-fps','60',
+                        '--quit-after','4','--path','godot','--script',
+                        'res://tools/smoke_time_attack.gd','--','--save-path',str(save),*args],
+                        cwd=root,capture_output=True,text=True,timeout=20)
+                    self.assertEqual(result.returncode,code,result.stdout+result.stderr)
+                    self.assertIn(('SMOKE TRACK: ' if code == 0 else 'SMOKE: unknown track: ')+want,
+                                  result.stdout+result.stderr)
+                    self.assertFalse(save.exists(),'opening circuit picker must not write a player save')
+                    self.assertEqual(require_module('tools.verify').check_process(0,result.stdout,result.stderr),[])
 
     def test_touch_auto_capture_rejects_headless_or_reused_paths(self):
         godot = os.environ.get('GODOT') or shutil.which('godot')

@@ -5,13 +5,17 @@ const Store = preload("res://scripts/race_store.gd")
 const RuntimeScene = preload("res://scenes/time_attack.tscn")
 const Platform = preload("res://scripts/race_platform.gd")
 const TouchControls = preload("res://scripts/race_touch_controls.gd")
+const Tracks = preload("res://scripts/race_tracks.gd")
 
 var _store: RefCounted
 var _runtime_factory: Callable
 var _runtime: Node
 var _menu: RaceMenu
 var _loaded := false
-var _screen := "profiles"
+var _screen := "tracks"
+var _selected_track_id := Tracks.DEFAULT_ID
+var _active_track_id := ""
+var _run_token := 0
 var _save_status := "none"
 var _active_driver := {}
 var _record_before: Variant = null
@@ -72,6 +76,9 @@ func _enter_tree() -> void:
 		get_tree().root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 
 func _ready() -> void:
+	_menu.track_selected.connect(select_track)
+	_menu.track_continue_requested.connect(continue_to_profiles)
+	_menu.track_picker_requested.connect(func() -> void: request_leave("tracks"))
 	_menu.profile_create_requested.connect(create_profile)
 	_menu.profile_selected.connect(select_profile)
 	_menu.start_requested.connect(start_race)
@@ -144,7 +151,7 @@ func _load() -> void:
 		_show_load_error(opened.error)
 	else:
 		_load_error = ""
-		_render_profiles("История восстановлена из резервной копии." if opened.recovered else "")
+		_render_tracks("История восстановлена из резервной копии." if opened.recovered else "")
 
 func _show_load_error(message: String) -> void:
 	_input_router.set_driving_enabled(false)
@@ -159,16 +166,41 @@ func _error(message: String) -> Dictionary:
 func _selected_id() -> String:
 	return str(_store.snapshot().last_profile_id) if _store != null else ""
 
-func _driver(id: String) -> Dictionary:
-	for profile in _store.list_profiles():
+func _driver(id: String, track_id: String = "") -> Dictionary:
+	for profile in _store.list_profiles(_selected_track_id if track_id.is_empty() else track_id):
 		if profile.id == id:
 			return profile
 	return {}
 
+func _render_tracks(error: String = "") -> void:
+	_input_router.set_driving_enabled(false)
+	_screen = "tracks"
+	_menu.set_track_context(Tracks.get_track(_selected_track_id))
+	_menu.show_tracks(Tracks.all(),_selected_track_id,error)
+	_sync_touch_context()
+
+func select_track(track_id: String) -> Dictionary:
+	if not _loaded or _screen != "tracks":
+		return _error("Сначала вернитесь к выбору трассы.")
+	if Tracks.get_track(track_id).is_empty():
+		var rejected := _error("Неизвестная трасса.")
+		_render_tracks(rejected.error)
+		return rejected
+	_selected_track_id = track_id
+	_render_tracks()
+	return {"ok":true}
+
+func continue_to_profiles() -> Dictionary:
+	if not _loaded or _screen != "tracks":
+		return _error("Сначала выберите трассу.")
+	_render_profiles()
+	return {"ok":true}
+
 func _render_profiles(error: String = "") -> void:
 	_input_router.set_driving_enabled(false)
 	_screen = "profiles"
-	_menu.show_profiles(_store.list_profiles(),_selected_id(),error)
+	_menu.set_track_context(Tracks.get_track(_selected_track_id))
+	_menu.show_profiles(_store.list_profiles(_selected_track_id),_selected_id(),error)
 	_sync_touch_context()
 
 func create_profile(raw_name: String) -> Dictionary:
@@ -193,10 +225,17 @@ func start_race() -> Dictionary:
 	if profile.is_empty():
 		return _error("Выберите или создайте гонщика.")
 	_active_driver = profile.duplicate(true)
+	_active_track_id = _selected_track_id
+	_run_token += 1
 	_record_before = profile.best_ms
 	_runtime = _runtime_factory.call() if _runtime_factory.is_valid() else RuntimeScene.instantiate()
-	_runtime.finished.connect(_on_finished)
-	_runtime.state_changed.connect(_on_runtime_state)
+	if not is_instance_valid(_runtime) or not _runtime.has_method("configure_track") or not _runtime.has_method("start") or not _runtime.has_signal("finished") or not _runtime.has_signal("state_changed"):
+		return _runtime_failed("Неполный механизм загрузки трассы.")
+	var configured: Dictionary = _runtime.configure_track(_active_track_id)
+	if not configured.ok:
+		return _runtime_failed(str(configured.error))
+	_runtime.finished.connect(_on_finished.bind(_run_token))
+	_runtime.state_changed.connect(_on_runtime_state.bind(_run_token))
 	get_node("RuntimeHost").add_child(_runtime)
 	_configure_runtime_presentation()
 	_screen = "race"
@@ -206,28 +245,34 @@ func start_race() -> Dictionary:
 	_input_router.set_driving_enabled(true)
 	var started: Dictionary = _runtime.start(profile.id)
 	if not started.ok:
-		_discard_runtime()
-		_render_profiles(started.error)
+		return _runtime_failed(str(started.error))
 	_sync_touch_context()
 	return started
+
+func _runtime_failed(message: String) -> Dictionary:
+	_discard_runtime()
+	var result := _error("Не удалось загрузить выбранную трассу: "+message)
+	_render_tracks(result.error)
+	return result
 
 func get_runtime() -> Node:
 	return _runtime
 
 func get_state() -> Dictionary:
 	return {"screen":_screen,"selected_profile_id":_selected_id(),
+		"selected_track_id":_selected_track_id,"active_track_id":_active_track_id,
 		"pending_run_id":_pending.get("id",""),"save_status":_save_status,"confirm_action":_confirm_action}
 
-func _on_runtime_state(state: Dictionary) -> void:
-	if not is_instance_valid(_runtime) or _active_driver.is_empty():
+func _on_runtime_state(state: Dictionary, run_token: int) -> void:
+	if run_token != _run_token or not is_instance_valid(_runtime) or _active_driver.is_empty() or state.get("track_id") != _active_track_id:
 		return
 	_sync_touch_context()
 	var hud := _runtime.get_node_or_null("World/HudLayer/Hud")
 	if hud != null:
 		hud.call("set_race_state",state,str(_active_driver.name),_record_before)
 
-func _on_finished(result: Dictionary) -> void:
-	if _screen != "race" or not _pending.is_empty() or result.get("driver_id") != _active_driver.get("id"):
+func _on_finished(result: Dictionary, run_token: int) -> void:
+	if run_token != _run_token or _screen != "race" or not _pending.is_empty() or _active_track_id.is_empty() or result.get("track_id") != _active_track_id or result.get("driver_id") != _active_driver.get("id"):
 		return
 	var times: Array[int] = []
 	if result.get("lap_times_ms") is Array:
@@ -235,7 +280,7 @@ func _on_finished(result: Dictionary) -> void:
 			if not value is int or value <= 0:
 				return
 			times.append(value)
-	var made: Dictionary = _store.make_run(str(_active_driver.id),times)
+	var made: Dictionary = _store.make_run(str(_active_driver.id),times,_active_track_id)
 	if not made.ok:
 		_show_load_error("Не удалось подготовить результат: "+str(made.error))
 		return
@@ -248,7 +293,8 @@ func _on_finished(result: Dictionary) -> void:
 func _render_result() -> void:
 	_input_router.set_driving_enabled(false)
 	_screen = "results"
-	_menu.show_result(_driver(str(_pending.driver_id)),_pending,_comparison,_save_status == "saved",_save_error)
+	_menu.set_track_context(Tracks.get_track(str(_pending.track_id)))
+	_menu.show_result(_driver(str(_pending.driver_id),str(_pending.track_id)),_pending,_comparison,_save_status == "saved",_save_error)
 	_sync_touch_context()
 
 func save_pending_result() -> Dictionary:
@@ -266,12 +312,14 @@ func _show_history() -> void:
 	if not _loaded or _is_active():
 		return
 	var id: String = _pending.driver_id if not _pending.is_empty() else _selected_id()
-	var profile := _driver(id)
+	var track_id: String = _pending.track_id if not _pending.is_empty() else _selected_track_id
+	var profile := _driver(id,track_id)
 	if profile.is_empty():
 		return
 	_screen = "history"
 	_input_router.set_driving_enabled(false)
-	_menu.show_history(profile,_store.history(id))
+	_menu.set_track_context(Tracks.get_track(track_id))
+	_menu.show_history(profile,_store.history(id,track_id))
 	_menu.get_control("HistoryPage/BackButton").text = "← К результату" if not _pending.is_empty() else "← К профилю"
 	_sync_touch_context()
 
@@ -310,10 +358,10 @@ func rescue_from_pause() -> Dictionary:
 	return {"ok":true}
 
 func request_leave(action: String) -> void:
-	if action not in ["restart","profiles","quit"] or not _confirm_action.is_empty():
+	if action not in ["restart","profiles","tracks","quit"] or not _confirm_action.is_empty() or (not _loaded and action != "quit"):
 		return
 	var unsaved := not _pending.is_empty() and _save_status != "saved"
-	if _is_active() or unsaved or ((_tv_mode or _touch_mode) and action == "quit"):
+	if _is_active() or unsaved or (action == "quit" and (_screen == "tracks" or _tv_mode or _touch_mode)):
 		_before_confirm = _screen
 		if _is_active():
 			set_paused(true)
@@ -341,6 +389,8 @@ func confirm_leave(accepted: bool) -> void:
 		_show_history()
 	elif _before_confirm == "load_error":
 		_show_load_error(_load_error)
+	elif _before_confirm == "tracks":
+		_render_tracks()
 	elif not _pending.is_empty():
 		_render_result()
 	else:
@@ -351,12 +401,20 @@ func _discard_runtime() -> void:
 	_input_router.set_driving_enabled(false)
 	_pause_origin = ""
 	get_tree().paused = false
-	if is_instance_valid(_runtime):
-		_runtime.cancel()
-		_runtime.get_parent().remove_child(_runtime)
-		_runtime.queue_free()
-	_runtime = null
+	# Invalidate before cancel: runtimes can emit callbacks synchronously there.
+	_run_token += 1
 	_active_driver = {}
+	_active_track_id = ""
+	_record_before = null
+	var runtime := _runtime
+	_runtime = null
+	if is_instance_valid(runtime):
+		if runtime.is_inside_tree():
+			runtime.cancel()
+		if runtime.get_parent() != null:
+			runtime.get_parent().remove_child(runtime)
+		# Release the heavy world now, before a restart can create the next one.
+		runtime.free()
 	_sync_touch_context()
 
 func _execute_leave(action: String) -> void:
@@ -367,6 +425,9 @@ func _execute_leave(action: String) -> void:
 	_save_error = ""
 	if action == "quit":
 		get_tree().quit()
+		return
+	if action == "tracks":
+		_render_tracks()
 		return
 	_render_profiles()
 	if action == "restart":
@@ -385,7 +446,9 @@ func handle_back() -> void:
 		_back_or_profiles()
 	elif _screen == "results":
 		request_leave("profiles")
-	elif _screen in ["profiles","load_error"] and (_tv_mode or _touch_mode):
+	elif _screen == "profiles":
+		request_leave("tracks")
+	elif _screen == "tracks" or (_screen == "load_error" and (_tv_mode or _touch_mode)):
 		request_leave("quit")
 
 func _route_back_event(event: InputEvent, source_viewport: Viewport) -> void:

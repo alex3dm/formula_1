@@ -45,6 +45,11 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 		var raw_report: Variant = JSON.parse_string(JSON.stringify({"save":saved_doc,"game":{"completed":true},"snapshots":[{"phase":"running","lap_number":2,"elapsed_lap_ms":27,"lap_times_ms":[132240]}]}))
 		var checked: Dictionary = replay_script.canonical_report(raw_report)
 		t.expect(checked.ok and checked.report.snapshots[0].lap_number is int,"replay snapshot has canonical lap number")
+		var mixed_report: Dictionary = raw_report.duplicate(true)
+		mixed_report.game.track_id = "monza-2026"
+		t.expect(not replay_script.canonical_report(mixed_report).ok,"physical replay cannot combine Monza game state with Sochi result")
+		t.expect(not replay_script.canonical_report(raw_report,"monza-2026").ok,"Sochi physical report cannot label selected Monza smoke")
+		t.expect(replay_script.canonical_report(raw_report,"sochi-2021").ok,"legacy Sochi physical replay remains compatible")
 		if checked.ok:
 			var replay_doc: Dictionary = checked.report.save
 			var replay_run: Dictionary = replay_doc.runs[-1]

@@ -510,7 +510,7 @@ func show_tracks(tracks: Array[Dictionary], selected_id: String, error: String =
 	_layout()
 	_refresh_tv_focus()
 	if not _tv_mode and not _touch_mode and selected_button != null:
-		selected_button.call_deferred("grab_focus")
+		selected_button.grab_focus()
 
 func show_profiles(profiles: Array[Dictionary], selected_id: String, error: String = "") -> void:
 	var first_selection := _selected_driver_id.is_empty() and not selected_id.is_empty()
@@ -537,8 +537,6 @@ func show_profiles(profiles: Array[Dictionary], selected_id: String, error: Stri
 	(get_control("ProfilePage/SelectedInfo") as Label).text = "Личный рекорд: —" if selected.is_empty() else "Гонщик: "+selected.name+"\nЛичный рекорд: "+format_time(selected.best_ms)
 	(get_control("ProfilePage/ErrorLabel") as Label).text = error
 	get_control("ProfilePage/ErrorDetailsButton").visible = (_tv_mode or _touch_mode) and not error.is_empty()
-	if error.is_empty():
-		(get_control("ProfilePage/NameInput") as LineEdit).clear()
 	_refresh_tv_focus("StartButton" if first_selection else "")
 	if _touch_mode:
 		refresh_touch_layout(true)
@@ -746,6 +744,8 @@ func close_top_layer() -> bool:
 	return false
 
 func profile_create_finished(result: Dictionary) -> void:
+	if result.ok:
+		(get_control("ProfilePage/NameInput") as LineEdit).clear()
 	if _touch_mode:
 		_name_submit_in_flight = false
 		var field := get_control("ProfilePage/NameInput") as LineEdit

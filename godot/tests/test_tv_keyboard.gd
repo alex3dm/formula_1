@@ -22,6 +22,8 @@ func _fixture(tree: SceneTree, names: Array[String] = []) -> Dictionary:
 		app.get_node("Menu").configure_tv(true)
 	tree.root.add_child(app)
 	await _frames(tree)
+	app.continue_to_profiles()
+	await _frames(tree)
 	return {"app":app,"menu":app.get_node("Menu"),"store":store,"io":io}
 
 func _find_button(parent: Node, text: String) -> Button:

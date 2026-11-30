@@ -9,6 +9,7 @@ const Events = preload("res://tests/fixtures/tv_events.gd")
 const TouchEvents = preload("res://tests/fixtures/touch_events.gd")
 const TouchMenuTests = preload("res://tests/test_touch_menu.gd")
 const Platform = preload("res://scripts/race_platform.gd")
+const Tracks = preload("res://scripts/race_tracks.gd")
 
 class FailResultIO extends IO:
 	var primary := ""
@@ -24,6 +25,7 @@ class FailResultIO extends IO:
 		return super.rename_file(from,to)
 
 var _save_path := ""
+var _track_id := Tracks.DEFAULT_ID
 var _capture_dir := ""
 var _app: Node
 var _store: RefCounted
@@ -33,12 +35,15 @@ var _touch_source_path := ""
 var _touch_raw: Variant
 var _touch_failed := false
 
-static func canonical_report(raw: Variant) -> Dictionary:
+static func canonical_report(raw: Variant, track_id: String = "") -> Dictionary:
 	if not raw is Dictionary or not raw.get("game") is Dictionary or raw.game.get("completed") != true:
 		return {"ok":false,"error":"missing_completed_flow"}
 	var validated := Records.validate_document(raw.get("save"))
 	if not validated.ok or validated.document.runs.is_empty() or not raw.get("snapshots") is Array:
 		return {"ok":false,"error":"invalid_flow_save"}
+	var recorded_track: String = validated.document.runs[-1].track_id
+	if raw.game.get("track_id",recorded_track) != recorded_track or (not track_id.is_empty() and recorded_track != track_id):
+		return {"ok":false,"error":"flow_track_mismatch"}
 	var report: Dictionary = raw.duplicate(true)
 	report.save = validated.document
 	for snapshot in report.snapshots:
@@ -53,8 +58,8 @@ static func canonical_report(raw: Variant) -> Dictionary:
 			return {"ok":false,"error":"invalid_flow_snapshot_lap"}
 	return {"ok":true,"report":report}
 
-static func touch_capture_report(captures: Array[String], source_report: String, raw: Variant) -> Dictionary:
-	var checked := canonical_report(raw)
+static func touch_capture_report(captures: Array[String], source_report: String, raw: Variant, track_id: String = "") -> Dictionary:
+	var checked := canonical_report(raw,track_id)
 	if not checked.ok:
 		return checked
 	return {"ok":true,"report":{
@@ -64,6 +69,7 @@ static func touch_capture_report(captures: Array[String], source_report: String,
 		"windows_runtime":"not_run","linux_runtime":"not_run",
 		"multitouch_source":"synthetic_indices","finish_data_replayed":true,
 		"source_report":source_report,"captures":captures.duplicate(),
+		"track_id":checked.report.save.runs[-1].track_id,
 		"lap_times_ms":checked.report.save.runs[-1].lap_times_ms.duplicate()}}
 
 func _arg(name: String) -> String:
@@ -79,6 +85,12 @@ func _run() -> void:
 	_capture_dir = _arg("--capture-dir")
 	if not _save_path.is_absolute_path():
 		print("SMOKE: --save-path must be an absolute path to an isolated test save")
+		quit(2)
+		return
+	var requested := _arg("--track")
+	_track_id = Tracks.DEFAULT_ID if requested.is_empty() else requested
+	if Tracks.get_track(_track_id).is_empty():
+		print("SMOKE: unknown track: ",_track_id)
 		quit(2)
 		return
 	var automated := OS.get_cmdline_user_args().has("--auto-capture")
@@ -98,7 +110,7 @@ func _run() -> void:
 			_touch_source_path = ProjectSettings.globalize_path("res://").get_base_dir().path_join(".verification/race-flow.json")
 		if FileAccess.file_exists(_touch_source_path):
 			_touch_raw = JSON.parse_string(FileAccess.get_file_as_string(_touch_source_path))
-		if not touch_capture_report([],_touch_source_path,_touch_raw).ok:
+		if not touch_capture_report([],_touch_source_path,_touch_raw,_track_id).ok:
 			print("SMOKE: successful physical race-flow report is required for labelled touch replay")
 			quit(2)
 			return
@@ -111,13 +123,30 @@ func _run() -> void:
 	_app.configure(_store)
 	root.add_child(_app)
 	await process_frame
+	if _app.get_state().screen == "tracks" and _app.select_track(_track_id).ok:
+		print("SMOKE TRACK: ",_app.get_state().selected_track_id)
 	if automated:
+		if Platform.is_touch():
+			await _capture_touch("touch00-track-selection")
+		else:
+			await _capture("tv00-track-selection" if Platform.is_tv() else "00-track-selection")
+		if not _enter_profiles():
+			return
 		if Platform.is_tv():
 			await _automated_tv()
 		elif Platform.is_touch():
 			await _automated_touch()
 		else:
 			await _automated()
+
+func _enter_profiles() -> bool:
+	var selected: Dictionary = _app.select_track(_track_id)
+	var continued: Dictionary = _app.continue_to_profiles() if selected.ok else selected
+	if not continued.ok:
+		print("SMOKE: cannot enter selected circuit profiles: ",continued.error)
+		quit(1)
+		return false
+	return true
 
 func _capture(label: String) -> void:
 	DirAccess.make_dir_recursive_absolute(_capture_dir)
@@ -171,7 +200,7 @@ func _automated() -> void:
 	var report_path := _arg("--source-report")
 	if report_path.is_empty():
 		report_path = ProjectSettings.globalize_path("res://").get_base_dir().path_join(".verification/race-flow.json")
-	var checked := canonical_report(JSON.parse_string(FileAccess.get_file_as_string(report_path)))
+	var checked := canonical_report(JSON.parse_string(FileAccess.get_file_as_string(report_path)),_track_id)
 	if not checked.ok:
 		print("SMOKE: a successful real headless race-flow report is required for result replay")
 		quit(1)
@@ -192,7 +221,7 @@ func _automated() -> void:
 			await _capture("08-recorded-hud-lap-"+str(snapshot.lap_number))
 	_app.get_node("Menu").show_result(source_driver,source_run,Records.summarize(source_doc,source_run),true)
 	await _capture("09-recorded-result")
-	_app.get_node("Menu").show_history(source_driver,Records.history(source_doc,source_run.driver_id,"sochi-2021",1))
+	_app.get_node("Menu").show_history(source_driver,Records.history(source_doc,source_run.driver_id,_track_id,1))
 	await _capture("10-recorded-history")
 	_app.free()
 	await process_frame
@@ -202,6 +231,8 @@ func _automated() -> void:
 	_app.configure(Store.new(_save_path,_io),func() -> Node: return AppTests.StubRuntime.new())
 	root.add_child(_app)
 	await process_frame
+	if not _enter_profiles():
+		return
 	_app.start_race()
 	_io.armed = true
 	var replay_times: Array[int] = []
@@ -219,6 +250,8 @@ func _automated() -> void:
 	_app.configure(Store.new(_save_path))
 	root.add_child(_app)
 	await process_frame
+	if not _enter_profiles():
+		return
 	await _capture("14-real-reload-profiles")
 	print("SMOKE: graphical capture complete; lap 2/3 and final data are labelled headless-result replays, not a manual full-race claim")
 	_app.free()
@@ -262,7 +295,7 @@ func _automated_touch() -> void:
 		await TouchEvents.type_text(self,name_)
 		if not await _touch_menu("ProfilePage/CreateButton"):
 			return
-	if not _touch_check(_store.list_profiles().size() == 2,"touch text/create did not persist two profiles"):
+	if not _touch_check(_store.list_profiles(_track_id).size() == 2,"touch text/create did not persist two profiles"):
 		return
 	if not await _touch_menu("ProfilePage/SelectedInfo"):
 		return
@@ -339,7 +372,7 @@ func _automated_touch() -> void:
 		return
 	_app.set_paused(true)
 	_app.get_node("Menu").hide()
-	var checked := canonical_report(_touch_raw)
+	var checked := canonical_report(_touch_raw,_track_id)
 	var report: Dictionary = checked.report
 	var source_run: Dictionary = report.save.runs[-1]
 	var source_driver := {}
@@ -356,6 +389,8 @@ func _automated_touch() -> void:
 	_app = AppScene.instantiate()
 	_app.configure(Store.new(_save_path,_io),func() -> Node: return AppTests.StubRuntime.new())
 	root.add_child(_app)
+	if not _enter_profiles():
+		return
 	if not await _touch_menu("ProfilePage/StartButton"):
 		return
 	_io.armed = true
@@ -383,10 +418,12 @@ func _automated_touch() -> void:
 	var reopened := Store.new(_save_path)
 	_app.configure(reopened)
 	root.add_child(_app)
-	if not _touch_check(reopened.list_profiles().size() == 2 and reopened.snapshot().runs.size() == 1,"touch isolated save did not reload"):
+	if not _enter_profiles():
+		return
+	if not _touch_check(reopened.list_profiles(_track_id).size() == 2 and reopened.snapshot().runs.size() == 1,"touch isolated save did not reload"):
 		return
 	await _capture_touch("touch16-real-reload-profiles")
-	var final := touch_capture_report(_touch_captures,_touch_source_path,_touch_raw)
+	var final := touch_capture_report(_touch_captures,_touch_source_path,_touch_raw,_track_id)
 	final.report.save_path = _save_path
 	var output := FileAccess.open(_capture_dir.path_join("touch-preview-report.json"),FileAccess.WRITE)
 	if not _touch_check(output != null,"touch report file could not be created"):
@@ -478,7 +515,7 @@ func _automated_tv() -> void:
 	var report_path := _arg("--source-report")
 	if report_path.is_empty():
 		report_path = ProjectSettings.globalize_path("res://").get_base_dir().path_join(".verification/android-tv/tv-race-flow.json")
-	var checked := canonical_report(JSON.parse_string(FileAccess.get_file_as_string(report_path)))
+	var checked := canonical_report(JSON.parse_string(FileAccess.get_file_as_string(report_path)),_track_id)
 	if not checked.ok:
 		print("SMOKE: successful physical TV-flow report is required for labelled replay")
 		quit(1)
@@ -500,6 +537,8 @@ func _automated_tv() -> void:
 	_app.configure(Store.new(_save_path,_io),func() -> Node: return AppTests.StubRuntime.new())
 	_app.configure_platform(true,false)
 	root.add_child(_app)
+	if not _enter_profiles():
+		return
 	if not await _tv_menu("ProfilePage/StartButton"):
 		return
 	_io.armed = true
@@ -525,10 +564,12 @@ func _automated_tv() -> void:
 	_app = AppScene.instantiate()
 	_app.configure(Store.new(_save_path))
 	root.add_child(_app)
+	if not _enter_profiles():
+		return
 	await _capture("tv17-real-reload-profiles")
 	var output := FileAccess.open(_capture_dir.path_join("tv-preview-report.json"),FileAccess.WRITE)
 	if output != null:
-		output.store_string(JSON.stringify({"environment":"desktop Compatibility GPU, not Android","remote_ui_events":true,"source_report":report_path,"finish_data_replayed":true,"lap_times_ms":times,"save_path":_save_path},"  "))
+		output.store_string(JSON.stringify({"environment":"desktop Compatibility GPU, not Android","remote_ui_events":true,"source_report":report_path,"track_id":_track_id,"finish_data_replayed":true,"lap_times_ms":times,"save_path":_save_path},"  "))
 		output.close()
 	print("SMOKE: graphical capture complete (TV remote events; labelled headless finish replay; not Android/device performance)")
 	_app.free()

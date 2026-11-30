@@ -87,6 +87,9 @@ func _run() -> void:
 	root.add_child(_app)
 	for frame in range(3):
 		await process_frame
+	if not _check(_app.get_state().screen == "tracks","exported app must begin on circuit selection") or not _check(_app.continue_to_profiles().get("ok",false),"exported default circuit must proceed to shared profiles"):
+		await _finish()
+		return
 	var created: Dictionary = _app.create_profile("Payload Probe")
 	if not _check(created.get("ok",false),"actual exported store could not commit isolated profile"):
 		await _finish()
