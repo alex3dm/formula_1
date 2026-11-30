@@ -84,12 +84,16 @@ def miniature_entries():
             'assets/project.binary': b'ECFG-fixture', 'assets/assets.sparsepck': b'sparse-index-fixture',
             'assets/_cl_': command_line('--fullscreen', '--xr_mode_regular'),
             'assets/assets/track/track_manifest.json': b'{"circuit_id":"sochi-2021"}',
+            'assets/assets/track/monza_2026/track_manifest.json': b'{"circuit_id":"monza-2026"}',
             'assets/assets/legal/third_party_notices.txt': b'legal-fixture',
             'assets/scenes/race_app.tscn.remap': b'[remap]\npath="res://.godot/exported/1/export-11111111111111111111111111111111-race_app.scn"',
             'assets/assets/track/sochi_2021.glb.import': b'[remap]\npath="res://.godot/imported/sochi_2021.glb-22222222222222222222222222222222.scn"',
+            'assets/assets/track/monza_2026/monza_2026.glb.import': b'[remap]\npath="res://.godot/imported/monza_2026.glb-44444444444444444444444444444444.scn"',
+            'assets/scripts/race_tracks.gdc': b'catalog-fixture',
             'assets/assets/cars/mclaren_mp45.glb.import': b'[remap]\npath="res://.godot/imported/mclaren_mp45.glb-33333333333333333333333333333333.scn"',
             'assets/.godot/exported/1/export-11111111111111111111111111111111-race_app.scn': b'app-fixture',
             'assets/.godot/imported/sochi_2021.glb-22222222222222222222222222222222.scn': b'track-fixture',
+            'assets/.godot/imported/monza_2026.glb-44444444444444444444444444444444.scn': b'monza-fixture',
             'assets/.godot/imported/mclaren_mp45.glb-33333333333333333333333333333333.scn': b'car-fixture',
             'res/drawable/tv_banner.png': (ROOT/'godot/assets/branding/tv_banner.png').read_bytes()}
 
@@ -153,6 +157,10 @@ class AndroidApkAuditTests(unittest.TestCase):
                             'main_scene': 'res://scenes/race_menu.tscn' if probe == 'wrong_main_scene_report' else 'res://scenes/race_app.tscn',
                             'fullscreen': True, 'phase': 'roll_in', 'physics_frames': 8,
                             'mesh_count': 80, 'material_count': 50, 'texture_count': 32,
+                            'track_ids': ['sochi-2021'] if probe == 'missing_monza_report' else ['sochi-2021', 'monza-2026'],
+                            'track_runtime': {track: {'track_id': track, 'phase': 'roll_in', 'physics_frames': 8}
+                                              for track in (('sochi-2021',) if probe == 'missing_monza_runtime'
+                                                            else ('sochi-2021', 'monza-2026'))},
                             'payload_root': payload, 'android_runtime': 'not_run'}))
                     text = 'ANDROID PAYLOAD: PASSED\n' if probe != 'missing_marker' else 'zero exit, no payload proof\n'
                     if probe == 'error':
@@ -254,6 +262,39 @@ class AndroidApkAuditTests(unittest.TestCase):
             with self.subTest(forbidden=forbidden):
                 self.assertTrue(check(names+[forbidden]), forbidden+' must not be accepted as game payload')
 
+    def test_missing_monza_payload_resource_is_rejected(self):
+        check = self.module().payload_entry_errors
+        names = list(miniature_entries())
+        self.assertEqual(check(names), [])
+        for missing in ('assets/assets/track/monza_2026/track_manifest.json',
+                        'assets/assets/track/monza_2026/monza_2026.glb.import',
+                        'assets/.godot/imported/monza_2026.glb-44444444444444444444444444444444.scn',
+                        'assets/scripts/race_tracks.gdc'):
+            with self.subTest(missing=missing):
+                self.assertTrue(check([name for name in names if name != missing]))
+
+    def test_monza_payload_does_not_allow_unlisted_media(self):
+        module = self.module()
+        names = list(miniature_entries())
+        self.assertEqual(module.payload_entry_errors(names), [])
+        inventory = json.loads((ROOT/'data/monza_2026/runtime_assets.json').read_text())
+        self.assertEqual(inventory['circuit_id'], 'monza-2026')
+        self.assertEqual(len(inventory['files']), 22)
+        for resource in inventory['files']:
+            path = resource.removeprefix('res://')
+            self.assertTrue(module._approved_payload_entry(path), path)
+            self.assertEqual(module.payload_entry_errors(names+['assets/'+path+'.import']), [])
+            extension = 'scn' if path.endswith('.glb') else 's3tc.ctex'
+            imported = '.godot/imported/'+Path(path).name+'-'+'5'*32+'.'+extension
+            self.assertTrue(module._approved_payload_entry(imported), imported)
+        for path in ('assets/track/monza_2026/private-reference.png',
+                     'assets/track/monza_2026/monza_2026_monza_unlisted_color.png',
+                     '.godot/imported/private-reference.png-'+'5'*32+'.ctex',
+                     'assets/track/monza_2026/extra.glb',
+                     'assets/track/monza_2026/reference.json'):
+            self.assertFalse(module._approved_payload_entry(path), path)
+            self.assertTrue(module.payload_entry_errors(names+['assets/'+path]))
+
     def test_extract_rejects_traversal_duplicates_and_nonempty_destination(self):
         extract = self.module().extract_payload
         with tempfile.TemporaryDirectory() as directory:
@@ -292,7 +333,8 @@ class AndroidApkAuditTests(unittest.TestCase):
 
     def test_zero_exit_without_payload_marker_is_failure(self):
         module = self.module()
-        for mode in ('missing_marker', 'missing_report', 'error', 'wrong_main_scene_report'):
+        for mode in ('missing_marker', 'missing_report', 'error', 'wrong_main_scene_report',
+                     'missing_monza_report', 'missing_monza_runtime'):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 sdk, godot = self.fixture_tools(root)
@@ -353,7 +395,8 @@ class AndroidApkAuditTests(unittest.TestCase):
                                      'Android TV', str(resource_zip)], capture_output=True, text=True, timeout=60)
             checker = require_module('tools.verify').check_process
             self.assertEqual(checker(result.returncode, result.stdout, result.stderr), [])
-            for mode in ('intact', 'lost_json', 'lost_import', 'wrong_main_scene'):
+            for mode in ('intact', 'lost_json', 'lost_import', 'wrong_main_scene',
+                         'lost_monza_json', 'lost_monza_map', 'lost_monza_import', 'lost_catalog'):
                 with self.subTest(mode=mode):
                     payload = root/mode
                     payload.mkdir()
@@ -380,11 +423,34 @@ class AndroidApkAuditTests(unittest.TestCase):
                         remap = (payload/'assets/track/sochi_2021.glb.import').read_text()
                         target = re.search(r'path="res://([^"]+)"', remap)[1]
                         (payload/target).unlink()
+                    elif mode == 'lost_monza_json':
+                        self.assertTrue((payload/'assets/track/monza_2026/track_manifest.json').is_file(),
+                                        'intact export must contain Monza JSON before mutation')
+                        (payload/'assets/track/monza_2026/track_manifest.json').unlink()
+                    elif mode == 'lost_monza_map':
+                        self.assertTrue((payload/'assets/track/monza_2026/monza_2026.glb.import').is_file(),
+                                        'intact export must contain Monza import map before mutation')
+                        (payload/'assets/track/monza_2026/monza_2026.glb.import').unlink()
+                    elif mode == 'lost_monza_import':
+                        self.assertTrue((payload/'assets/track/monza_2026/monza_2026.glb.import').is_file(),
+                                        'intact export must contain Monza remap before target mutation')
+                        remap = (payload/'assets/track/monza_2026/monza_2026.glb.import').read_text()
+                        target = re.search(r'path="res://([^"]+)"', remap)[1]
+                        (payload/target).unlink()
+                    elif mode == 'lost_catalog':
+                        targets = list((payload/'scripts').glob('race_tracks.gd*'))
+                        self.assertTrue(targets)
+                        for target in targets:
+                            target.unlink()
                     report_path = root/(mode+'-report.json')
-                    result = subprocess.run([godot, '--headless', '--rendering-method', 'gl_compatibility',
-                        '--path', str(payload), '--script', str(script), '--',
-                        '--save-path', str(root/(mode+'-save.json')), '--report', str(report_path)],
-                        cwd=payload, capture_output=True, text=True, timeout=25)
+                    try:
+                        result = subprocess.run([godot, '--headless', '--rendering-method', 'gl_compatibility',
+                            '--path', str(payload), '--script', str(script), '--',
+                            '--save-path', str(root/(mode+'-save.json')), '--report', str(report_path)],
+                            cwd=payload, capture_output=True, text=True, timeout=25)
+                    except subprocess.TimeoutExpired as exc:
+                        self.fail('cold payload probe must reject missing dependency without hanging: '
+                                  +mode+' '+str(exc.stdout)+' '+str(exc.stderr))
                     if mode == 'intact':
                         self.assertEqual(checker(result.returncode, result.stdout, result.stderr), [], result.stdout+result.stderr)
                         self.assertIn('ANDROID PAYLOAD: PASSED', result.stdout)
@@ -393,6 +459,8 @@ class AndroidApkAuditTests(unittest.TestCase):
                         self.assertEqual(report['main_scene'], 'res://scenes/race_app.tscn')
                         self.assertFalse(report['sparse_index_loaded'], 'ZIP fixture cannot claim real APK sparse evidence')
                         self.assertGreater(report['physics_frames'], 0)
+                        self.assertEqual(report.get('track_ids'), ['sochi-2021', 'monza-2026'])
+                        self.assertEqual(set(report.get('track_runtime', {})), {'sochi-2021', 'monza-2026'})
                     else:
                         self.assertNotEqual(result.returncode, 0, result.stdout+result.stderr)
                         self.assertNotIn('ANDROID PAYLOAD: PASSED', result.stdout)

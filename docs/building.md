@@ -86,6 +86,57 @@ python3 "$ROOT/tools/prepare_android_tv.py" --build-dir "$ROOT/godot/android/bui
 Gradle-манифест с leanback/баннером; mobile экспортирует stock prebuilt APK.
 Аудит готового TV APK — отдельный будущий шаг из `android-tv.md`, не resource ZIP.
 
+### Обе трассы: SDK-free проверка экспортных ресурсов
+
+Все пять presets используют одинаковый **явный** набор ресурсов, не
+`all_resources`. В нём, помимо прежних сцен, кода и McLaren:
+
+- `res://scripts/race_tracks.gd`;
+- `res://assets/track/sochi_2021.glb`;
+- `res://assets/track/monza_2026/monza_2026.glb`.
+
+Не-ресурсные JSON включены точными именами:
+`assets/track/track_manifest.json` и
+`assets/track/monza_2026/track_manifest.json`; offline notices остаются в
+`assets/legal/third_party_notices.txt`. Текстуры приходят как зависимости GLB.
+Конечный набор Монцы — один GLB и 21 PNG из
+`data/monza_2026/runtime_assets.json`; аудит закрепляет эти имена независимо
+от JSON. Новые файлы в папке Монцы **не получают автоматического разрешения**.
+Референсы, Blender, тесты, инструменты и исходная геобаза в runtime не входят.
+
+Из корня checkout:
+
+```bash
+python3 -m unittest tests.test_android_tv_export tests.test_multiplatform_export tests.test_android_apk_audit -v
+```
+
+Этот прогон реально вызывает `--export-pack` для каждого preset, извлекает
+полученные ZIP в отдельные временные каталоги и холодно загружает обе
+PackedScene, оба манифеста и каталог. Поочерёдное удаление import map,
+импортированной модели, JSON Монцы или каталога должно давать отказ.
+Редакторский проект, повторный импорт в извлечённом каталоге и запасной PCK
+не используются. Проверки запрещённых файлов, разрешений и TV/touch features
+также обязательны.
+
+Для отдельного просмотра упаковки можно создать resource ZIP в новом `$OUT`:
+
+```bash
+"$GODOT" --headless --path "$ROOT/godot" --export-pack "Android TV" "$OUT/tv-resources.zip"
+"$GODOT" --headless --path "$ROOT/godot" --export-pack "Android" "$OUT/touch-resources.zip"
+"$GODOT" --headless --path "$ROOT/godot" --export-pack "macOS" "$OUT/macos-resources.zip"
+"$GODOT" --headless --path "$ROOT/godot" --export-pack "Windows Desktop" "$OUT/windows-resources.zip"
+"$GODOT" --headless --path "$ROOT/godot" --export-pack "Linux" "$OUT/linux-resources.zip"
+```
+
+ZIP не является APK/APP/EXE и не доказывает нативный запуск. Внешний
+`tools/android_payload_probe.gd` дополнительно проверяет обе трассы и короткое
+физическое начало заезда в извлечённом TV payload с одним изолированным
+профилем, освобождая первый runtime перед вторым. Это не три круга, не
+Android-устройство и не GPU benchmark. Аудит **настоящего подписанного APK**
+остаётся отдельной командой из `android-tv.md`; без актуального APK и уже
+подготовленных tools/template он отмечается как невыполненный, а SDK/Gradle
+не скачиваются автоматически.
+
 ## Windows PowerShell
 
 Рабочая папка — корень checkout. `$env:GODOT` — полный путь к Godot 4.7.2
@@ -167,8 +218,8 @@ OUT="$ROOT/.verification/touch-preview-$(date -u +%Y%m%dT%H%M%SZ)-$$"
 mkdir "$OUT" "$OUT/images"
 "$GODOT" --path "$ROOT/godot" --rendering-method gl_compatibility \
   --script res://tools/smoke_time_attack.gd -- \
-  --touch-preview --save-path "$OUT/save.json" --capture-dir "$OUT/images" \
-  --source-report "$ROOT/godot/.verification/race-flow.json" --auto-capture
+  --touch-preview --track sochi-2021 --save-path "$OUT/save.json" --capture-dir "$OUT/images" \
+  --source-report "$ROOT/.verification/race-flow.json" --auto-capture
 ```
 
 Не переиспользуйте каталог/файл предыдущего запуска. Без `--auto-capture`
@@ -182,3 +233,7 @@ mkdir "$OUT" "$OUT/images"
 `touch-preview-report.json` перечисляет снимки, источник и native `not_run`.
 `--tv-preview` имеет приоритет над `--touch-preview`; старые desktop/TV
 smoke используют отдельные новые `--save-path` и `--capture-dir`.
+Для Монцы передайте `--track monza-2026` и успешный физический source-report
+**этой же трассы**: времена Сочи не допускаются как подтверждение Монцы.
+Без `--track` выбирается Сочи. Выбор действует только в текущем запуске,
+не записывается в save и не меняет общие профили гонщиков.

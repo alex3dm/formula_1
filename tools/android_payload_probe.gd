@@ -7,7 +7,8 @@ var _save_path := ""
 var _app: Node
 var _store: RefCounted
 var _report := {"payload_loaded":false,"android_runtime":"not_run","environment":"payload load on desktop",
-	"sparse_index_loaded":false,"physics_frames":0,"mesh_count":0,"material_count":0,"texture_count":0}
+	"sparse_index_loaded":false,"physics_frames":0,"mesh_count":0,"material_count":0,"texture_count":0,
+	"track_ids":[],"track_runtime":{}}
 
 func _arg(name: String) -> String:
 	var args := OS.get_cmdline_user_args()
@@ -56,18 +57,34 @@ func _run() -> void:
 	_check(_report.application_name == "Race: Time Attack","wrong TV application name")
 	_check(_report.effective_renderer == "gl_compatibility" and ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile") == "gl_compatibility","exported TV/native renderer mismatch")
 	_check(_report.viewport == [1920,1080] and _report.fullscreen,"exported 1080p/fullscreen settings missing")
-	var manifest_path := "res://assets/track/track_manifest.json"
-	if not _check(FileAccess.file_exists(manifest_path),"track_manifest.json missing from actual payload"):
+	var catalog_path := "res://scripts/race_tracks.gd"
+	if not _check(ResourceLoader.exists(catalog_path),"trusted circuit catalog missing from actual payload"):
 		await _finish()
 		return
-	var manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
-	_check(manifest is Dictionary and manifest.get("circuit_id") == "sochi-2021" and manifest.get("schema_version") == 1,"actual track JSON invalid")
+	var catalog := load(catalog_path) as Script
+	if not _check(catalog != null and catalog.can_instantiate() and catalog.has_method("get_track"),"exported circuit catalog is invalid"):
+		await _finish()
+		return
+	var tracks: Array[Dictionary] = [
+		{"id":"sochi-2021","manifest":"res://assets/track/track_manifest.json","scene":"res://assets/track/sochi_2021.glb"},
+		{"id":"monza-2026","manifest":"res://assets/track/monza_2026/track_manifest.json","scene":"res://assets/track/monza_2026/monza_2026.glb"}]
+	for track in tracks:
+		var catalog_entry: Dictionary = catalog.get_track(track.id)
+		_check(catalog_entry.get("manifest_path") == track.manifest and catalog_entry.get("scene_path") == track.scene,"exported catalog paths mismatch: "+str(track.id))
+		if not _check(FileAccess.file_exists(track.manifest),"track JSON missing from actual payload: "+str(track.id)):
+			await _finish()
+			return
+		var manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string(track.manifest))
+		_check(manifest is Dictionary and manifest.get("circuit_id") == track.id and manifest.get("schema_version") == 1,"actual track JSON invalid: "+str(track.id))
 	var legal := FileAccess.get_file_as_string("res://assets/legal/third_party_notices.txt")
 	_check(legal.contains("OpenStreetMap") and legal.contains("dark_igorek") and legal.contains("CC BY"),"offline attribution missing from payload")
 	if not _errors.is_empty():
 		await _finish()
 		return
-	for path in ["res://assets/track/sochi_2021.glb","res://assets/cars/mclaren_mp45.glb"]:
+	for path in ["res://assets/track/sochi_2021.glb","res://assets/track/monza_2026/monza_2026.glb","res://assets/cars/mclaren_mp45.glb"]:
+		if not _check(ResourceLoader.exists(path),"resource/remap missing: "+path):
+			await _finish()
+			return
 		var packed := load(path) as PackedScene
 		if not _check(packed != null,"resource/remap target missing: "+path):
 			await _finish()
@@ -75,6 +92,7 @@ func _run() -> void:
 		var model := packed.instantiate()
 		_inspect_meshes(model)
 		model.free()
+	_report.track_ids = ["sochi-2021","monza-2026"]
 	_check(_report.mesh_count > 0 and _report.material_count > 0 and _report.texture_count > 0,"models/materials/textures did not load")
 	var store_script := load("res://scripts/race_store.gd") as Script
 	var app_scene := load(entry) as PackedScene
@@ -83,6 +101,9 @@ func _run() -> void:
 		return
 	_store = store_script.new(_save_path)
 	_app = app_scene.instantiate()
+	if not _check(_app.has_method("configure") and _app.has_method("select_track"),"exported app script/dependencies invalid"):
+		await _finish()
+		return
 	_app.configure(_store)  # Isolated path before the application enters the tree.
 	root.add_child(_app)
 	for frame in range(3):
@@ -94,24 +115,34 @@ func _run() -> void:
 	if not _check(created.get("ok",false),"actual exported store could not commit isolated profile"):
 		await _finish()
 		return
-	var started: Dictionary = _app.start_race()
-	if not _check(started.get("ok",false),"actual exported app could not start physical race"):
-		await _finish()
-		return
-	var runtime: Node = _app.get_runtime()
-	if not _check(runtime != null,"actual runtime missing"):
-		await _finish()
-		return
-	var car: CharacterBody3D = runtime.get_vehicle()
-	var before := car.global_position
-	for frame in range(8):
-		await physics_frame
-		_report.physics_frames += 1
-	var state: Dictionary = runtime.snapshot()
-	_report.phase = state.phase
-	_report.driver_id = state.driver_id
-	_check(state.phase == "roll_in" and car.global_position.distance_to(before) > 0,"exported physical rolling start did not move")
-	_check(not _store.snapshot().profiles.is_empty() and _store.snapshot().profiles[0].id == state.driver_id,"exported race owner differs from committed profile")
+	_app.request_leave("tracks")
+	for track in tracks:
+		if not _check(_app.select_track(track.id).get("ok",false) and _app.continue_to_profiles().get("ok",false),"actual exported circuit navigation failed: "+str(track.id)):
+			await _finish()
+			return
+		var started: Dictionary = _app.start_race()
+		if not _check(started.get("ok",false),"actual exported app could not start physical race: "+str(track.id)):
+			await _finish()
+			return
+		var runtime: Node = _app.get_runtime()
+		if not _check(runtime != null,"actual runtime missing"):
+			await _finish()
+			return
+		var car: CharacterBody3D = runtime.get_vehicle()
+		var before := car.global_position
+		for frame in range(8):
+			await physics_frame
+			_report.physics_frames += 1
+		var state: Dictionary = runtime.snapshot()
+		_report.phase = state.phase
+		_report.driver_id = state.driver_id
+		_report.track_runtime[track.id] = {"track_id":state.track_id,"phase":state.phase,"physics_frames":8}
+		_check(state.track_id == track.id and _app.get_state().active_track_id == track.id,"exported runtime loaded wrong circuit")
+		_check(state.phase == "roll_in" and car.global_position.distance_to(before) > 0,"exported physical rolling start did not move: "+str(track.id))
+		_check(not _store.snapshot().profiles.is_empty() and _store.snapshot().profiles[0].id == state.driver_id,"exported race owner differs from committed profile")
+		_app.request_leave("tracks")
+		_app.confirm_leave(true)
+		_check(_app.get_state().screen == "tracks" and _app.get_runtime() == null,"exported circuit switch did not release prior world")
 	_report.payload_loaded = _errors.is_empty()
 	await _finish()
 

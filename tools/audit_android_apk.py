@@ -37,6 +37,12 @@ TRACK_TEXTURES = ('fencesteel_color', 'barrierconcrete_color', 'concrete_normal'
     'parkgrass_color', 'facadeblue_color', 'facadepaleblue_color', 'seatblue_color', 'parkpavinglight_color',
     'parkpaving_color', 'treebark_color', 'treeleaf_color', 'roadbase_color', 'asphalt_normal',
     'runoffblue_color', 'vergegreen_color')
+# Frozen, reviewed Monza inventory. Never authorize paths by reading runtime JSON.
+MONZA_TEXTURES = ('asphalt_normal', 'barrierconcrete_color', 'boardblack_color', 'concrete_normal',
+    'fencesteel_color', 'forestbark_color', 'forestleaf_color', 'forestleaflight_color', 'kerbred_color',
+    'ovalconcrete_color', 'parkgrass_color', 'pitdoor_color', 'pitfacade_color', 'pitglass_color',
+    'roadbase_color', 'roadwhite_color', 'roofmetal_color', 'runoffasphalt_color',
+    'runoffgravel_color', 'seatpale_color', 'seatred_color')
 CAR_TEXTURES = ('wheels_mat_BaseColor.jpg', 'wheels_mat_Metallic-wheels_mat_Roughness.png', 'wheels_mat_Normal.png',
     'bottom_details_mat_BaseColor.jpg', 'bottom_details_mat_Metallic-bottom_details_mat_Roughness.png',
     'bottom_details_mat_Normal.png', 'body_mat_BaseColor.jpg', 'body_mat_Metallic-body_mat_Roughness.png',
@@ -45,6 +51,8 @@ CAR_TEXTURES = ('wheels_mat_BaseColor.jpg', 'wheels_mat_Metallic-wheels_mat_Roug
     'glass_details_mat_Normal.png', 'interior_mat_BaseColor.jpg',
     'interior_mat_Metallic-interior_mat_Roughness.png', 'interior_mat_Normal.png')
 RUNTIME_ASSETS = frozenset(('assets/track/sochi_2021.glb', 'assets/cars/mclaren_mp45.glb',
+    'assets/track/monza_2026/monza_2026.glb',
+    *('assets/track/monza_2026/monza_2026_monza_'+name+'.png' for name in MONZA_TEXTURES),
     *('assets/track/sochi_2021_sochi_'+name+'.png' for name in TRACK_TEXTURES),
     *('assets/cars/mclaren_mp45_'+name for name in CAR_TEXTURES)))
 
@@ -55,7 +63,8 @@ def _approved_payload_entry(path):
         return True  # Empty directory entries cannot carry extra content.
     if path in {'project.binary', 'assets.sparsepck', '_cl_', '.godot/global_script_class_cache.cfg',
                 '.godot/uid_cache.bin', '.godot/extension_list.cfg',
-                'assets/track/track_manifest.json', 'assets/legal/third_party_notices.txt'}:
+                'assets/track/track_manifest.json', 'assets/track/monza_2026/track_manifest.json',
+                'assets/legal/third_party_notices.txt'}:
         return True
     if path in {p+suffix for p in RUNTIME_ASSETS for suffix in ('', '.import', '.remap')}:
         return True
@@ -176,12 +185,21 @@ def payload_entry_errors(names: list[str]) -> list[str]:
     errors = []
     entries = set(names)
     for name in ('assets/project.binary', 'assets/assets.sparsepck', 'assets/_cl_',
-                 'assets/assets/track/track_manifest.json', 'assets/assets/legal/third_party_notices.txt'):
+                 'assets/assets/track/track_manifest.json',
+                 'assets/assets/track/monza_2026/track_manifest.json',
+                 'assets/assets/legal/third_party_notices.txt'):
         if name not in entries:
             errors.append('Payload: missing '+name)
-    for resource in ('scenes/race_app.tscn', 'assets/track/sochi_2021.glb', 'assets/cars/mclaren_mp45.glb'):
+    for resource in ('scenes/race_app.tscn', 'assets/track/sochi_2021.glb',
+                     'assets/track/monza_2026/monza_2026.glb', 'assets/cars/mclaren_mp45.glb'):
         if not any('assets/'+resource+suffix in entries for suffix in ('', '.remap', '.import')):
             errors.append('Payload: missing resource/remap '+resource)
+        elif resource.endswith('.glb') and 'assets/'+resource not in entries:
+            target = r'assets/\.godot/imported/'+re.escape(PurePosixPath(resource).name)+r'-[0-9a-f]{32}\.scn'
+            if not any(re.fullmatch(target, name) for name in entries):
+                errors.append('Payload: missing imported model target '+resource)
+    if not any('assets/scripts/race_tracks'+suffix in entries for suffix in ('.gd', '.gdc', '.gd.remap')):
+        errors.append('Payload: missing trusted circuit catalog')
     for name in names:
         if not name.startswith('assets/'):
             continue
@@ -358,6 +376,7 @@ def audit(apk: Path, *, sdk: Path, godot: Path, out: Path) -> dict:
             raise ValueError('Payload success marker/report missing')
         loaded = json.loads(probe_report.read_text())
         expected = {'payload_loaded': True, 'sparse_index_loaded': True, 'android_tv': True,
+                    'track_ids': ['sochi-2021', 'monza-2026'],
                     'main_scene': 'res://scenes/race_app.tscn',
                     'effective_renderer': 'gl_compatibility', 'application_name': 'Race: Time Attack',
                     'viewport': [1920, 1080], 'fullscreen': True, 'phase': 'roll_in',
@@ -366,6 +385,14 @@ def audit(apk: Path, *, sdk: Path, godot: Path, out: Path) -> dict:
                 not isinstance(loaded.get(k), (int, float)) or loaded[k] <= 0
                 for k in ('physics_frames', 'mesh_count', 'material_count', 'texture_count')):
             raise ValueError('Payload report does not prove exported TV settings/resources/physics')
+        circuits = loaded.get('track_runtime')
+        if not isinstance(circuits, dict) or set(circuits) != {'sochi-2021', 'monza-2026'}:
+            raise ValueError('Payload report must prove both exported circuit runtimes')
+        for track_id, state in circuits.items():
+            if (not isinstance(state, dict) or state.get('track_id') != track_id
+                    or state.get('phase') != 'roll_in' or not isinstance(state.get('physics_frames'), (int, float))
+                    or state['physics_frames'] <= 0):
+                raise ValueError('Payload report has invalid circuit runtime: '+track_id)
         if _sha256(apk) != before:
             raise ValueError('APK changed during audit; hashes/signature no longer bind the same bytes')
         report.update(status='passed', payload_loaded=True, payload_report=str(probe_report))

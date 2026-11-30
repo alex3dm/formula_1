@@ -1,6 +1,7 @@
 """SDK-free export contracts, not evidence of native platform builds."""
 import copy
 import fnmatch
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -23,6 +24,9 @@ def multiplatform_errors(config: dict) -> list[str]:
     if len(presets) != 5 or set(by_name) != set(NAMES):
         errors.append("exactly five platform presets required")
     runtime = set(config.get("preset.0", {}).get("export_files", []))
+    required = {"res://scenes/race_app.tscn", "res://scripts/race_tracks.gd",
+                "res://assets/track/sochi_2021.glb", "res://assets/track/monza_2026/monza_2026.glb",
+                "res://assets/cars/mclaren_mp45.glb"}
     for name in NAMES:
         if name not in by_name:
             errors.append("missing preset " + name)
@@ -34,9 +38,12 @@ def multiplatform_errors(config: dict) -> list[str]:
             errors.append(name + ": wrong feature")
         if preset.get("export_filter") != "resources" or set(preset.get("export_files", [])) != runtime:
             errors.append(name + ": runtime closure differs")
+        for path in required - set(preset.get("export_files", [])):
+            errors.append(name + ": missing resource " + path)
         includes = preset.get("include_filter", "").split(",")
         excludes = preset.get("exclude_filter", "").split(",")
-        for path in ("assets/track/track_manifest.json", "assets/legal/third_party_notices.txt"):
+        for path in ("assets/track/track_manifest.json", "assets/track/monza_2026/track_manifest.json",
+                     "assets/legal/third_party_notices.txt"):
             if path not in includes or any(fnmatch.fnmatchcase(path, pattern) for pattern in excludes):
                 errors.append(name + ": missing non-resource " + path)
         for path in ("tests/test_race_app.gd", "tools/smoke_time_attack.gd", "android/build/config.gradle",
@@ -102,7 +109,11 @@ func _initialize() -> void:
 \t\tprint("PAYLOAD: wrong input mode")
 \t\tquit(1)
 \t\treturn
-\tfor path in ["res://scenes/race_app.tscn","res://assets/track/sochi_2021.glb","res://assets/cars/mclaren_mp45.glb"]:
+\tvar tracks: Script = load("res://scripts/race_tracks.gd")
+\tif tracks == null or tracks.all().size() != 2 or tracks.get_track("monza-2026").is_empty():
+\t\tquit(1)
+\t\treturn
+\tfor path in ["res://scenes/race_app.tscn","res://assets/track/sochi_2021.glb","res://assets/track/monza_2026/monza_2026.glb","res://assets/cars/mclaren_mp45.glb"]:
 \t\tif load(path) == null:
 \t\t\tquit(1)
 \t\t\treturn
@@ -113,6 +124,11 @@ func _initialize() -> void:
 \t\t\treturn
 \tfor path in ["res://assets/track/track_manifest.json","res://assets/legal/third_party_notices.txt"]:
 \t\tif FileAccess.get_file_as_string(path).is_empty():
+\t\t\tquit(1)
+\t\t\treturn
+\tfor pair in [["res://assets/track/track_manifest.json","sochi-2021"],["res://assets/track/monza_2026/track_manifest.json","monza-2026"]]:
+\t\tvar manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string(pair[0]))
+\t\tif not manifest is Dictionary or manifest.get("schema_version") != 1 or manifest.get("circuit_id") != pair[1]:
 \t\t\tquit(1)
 \t\t\treturn
 \tprint("PAYLOAD: PASSED")
@@ -127,10 +143,36 @@ class MultiplatformExportTests(unittest.TestCase):
     def test_export_matrix_and_platform_options(self):
         self.assertEqual(multiplatform_errors(self.read_config()), [])
 
+    def test_export_closure_contains_both_tracks(self):
+        config = self.read_config()
+        required = {"res://scripts/race_tracks.gd", "res://assets/track/sochi_2021.glb",
+                    "res://assets/track/monza_2026/monza_2026.glb"}
+        for index in range(5):
+            section = f"preset.{index}"
+            with self.subTest(preset=config[section]["name"]):
+                self.assertTrue(required <= set(config[section]["export_files"]))
+                self.assertIn("assets/track/monza_2026/track_manifest.json",
+                              config[section]["include_filter"].split(","))
+                for resource in required:
+                    bad = copy.deepcopy(config)
+                    bad[section]["export_files"].remove(resource)
+                    self.assertTrue(multiplatform_errors(bad))
+                bad = copy.deepcopy(config)
+                bad[section]["include_filter"] = "assets/track/track_manifest.json,assets/legal/third_party_notices.txt"
+                self.assertTrue(multiplatform_errors(bad))
+        # A uniformly broken closure must not pass merely because all presets match.
+        bad = copy.deepcopy(config)
+        for index in range(5):
+            bad[f"preset.{index}"]["export_files"] = [
+                resource for resource in bad[f"preset.{index}"]["export_files"]
+                if resource != "res://assets/track/monza_2026/monza_2026.glb"]
+        self.assertTrue(multiplatform_errors(bad))
+
     def test_runtime_filters_match_all_presets(self):
         config = self.read_config()
         self.assertEqual(multiplatform_errors(config), [])
         required = {"res://scenes/race_app.tscn", "res://assets/track/sochi_2021.glb",
+                    "res://assets/track/monza_2026/monza_2026.glb", "res://scripts/race_tracks.gd",
                     "res://assets/cars/mclaren_mp45.glb", "res://scripts/race_platform.gd"}
         required.update({"res://scripts/race_touch_layout.gd", "res://scripts/race_touch_menu_layout.gd"})
         required.update({"res://scripts/race_touch_state.gd", "res://scripts/race_touch_controls.gd"})
@@ -187,6 +229,27 @@ class MultiplatformExportTests(unittest.TestCase):
                     loaded = subprocess.run(command, cwd=payload, capture_output=True, text=True, timeout=25)
                     self.assertEqual(check_process(loaded.returncode, loaded.stdout, loaded.stderr), [])
                     self.assertIn("PAYLOAD: PASSED", loaded.stdout)
+                    monza_map = payload / "assets/track/monza_2026/monza_2026.glb.import"
+                    self.assertTrue(monza_map.is_file(), "Monza GLB import map missing from exported payload")
+                    monza_target = payload / re.search(r'path="res://([^"]+)"', monza_map.read_text())[1]
+                    catalog = list((payload / "scripts").glob("race_tracks.gd*"))
+                    self.assertTrue(catalog, "trusted circuit catalog missing")
+                    mutations = {"monza_import_map": [monza_map], "monza_import_target": [monza_target],
+                                 "monza_manifest": [payload / "assets/track/monza_2026/track_manifest.json"],
+                                 "track_catalog": catalog}
+                    for dependency, targets in mutations.items():
+                        with self.subTest(preset=name, dependency=dependency):
+                            originals = {target: target.read_bytes() for target in targets}
+                            for target in targets:
+                                target.unlink()
+                            broken = subprocess.run(command, cwd=payload, capture_output=True, text=True, timeout=25)
+                            self.assertTrue(check_process(broken.returncode, broken.stdout, broken.stderr)
+                                            or "PAYLOAD: PASSED" not in broken.stdout,
+                                            dependency + ": lost dependency was not detected")
+                            self.assertNotIn("PAYLOAD: PASSED", broken.stdout)
+                            for target, data in originals.items():
+                                target.write_bytes(data)
+                    self.assertFalse((payload / "project.godot").exists(), "no editor import/source fallback")
                     if name in ("Android TV", "Android"):
                         for helper in ("race_platform", "race_touch_state", "race_touch_controls"):
                             targets = {target: target.read_bytes()

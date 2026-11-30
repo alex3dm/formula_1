@@ -90,12 +90,14 @@ def preset_errors(config):
         errors.append('selected resource dependency closure required')
     resources = set(preset.get('export_files', []))
     for path in ('res://scenes/race_app.tscn', 'res://assets/track/sochi_2021.glb',
+                 'res://assets/track/monza_2026/monza_2026.glb', 'res://scripts/race_tracks.gd',
                  'res://assets/cars/mclaren_mp45.glb'):
         if path not in resources:
             errors.append('missing dynamic/entry resource '+path)
     includes = [s.strip() for s in preset.get('include_filter', '').split(',') if s.strip()]
     excludes = [s.strip() for s in preset.get('exclude_filter', '').split(',') if s.strip()]
-    for path in ('assets/track/track_manifest.json', 'assets/legal/third_party_notices.txt'):
+    for path in ('assets/track/track_manifest.json', 'assets/track/monza_2026/track_manifest.json',
+                 'assets/legal/third_party_notices.txt'):
         if not any(fnmatch.fnmatchcase(path, pattern) for pattern in includes):
             errors.append('missing non-resource include '+path)
         if any(fnmatch.fnmatchcase(path, pattern) for pattern in excludes):
@@ -133,6 +135,19 @@ class AndroidTvExportTests(unittest.TestCase):
         path = ROOT/'godot/export_presets.cfg'
         self.assertTrue(path.is_file(), 'Android TV export preset is missing')
         return read_godot_config(ROOT, path)
+
+    def test_missing_monza_export_resource_is_rejected(self):
+        config = self.read_preset()
+        self.assertEqual(preset_errors(config), [])
+        for resource in ('res://assets/track/monza_2026/monza_2026.glb',
+                         'res://scripts/race_tracks.gd'):
+            with self.subTest(resource=resource):
+                bad = copy.deepcopy(config)
+                bad['preset.0']['export_files'].remove(resource)
+                self.assertTrue(any(resource in error for error in preset_errors(bad)))
+        bad = copy.deepcopy(config)
+        bad['preset.0']['include_filter'] = 'assets/track/track_manifest.json,assets/legal/third_party_notices.txt'
+        self.assertTrue(any('monza_2026/track_manifest.json' in error for error in preset_errors(bad)))
 
     def test_sdk_free_export_keeps_gdscript_preload_dependencies(self):
         godot = self.godot()
