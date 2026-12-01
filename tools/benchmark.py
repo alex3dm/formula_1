@@ -11,6 +11,7 @@ ROOT=Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0,str(ROOT))
 from tools.verify import _engine, check_process, run_logged_process
+from tools.track.circuits import circuit_spec
 
 
 def frame_statistics(frame_times_us):
@@ -26,10 +27,15 @@ def frame_statistics(frame_times_us):
                 stalls_over_100ms=len(stalls),stall_time_seconds=sum(stalls)/1000000)
 
 
-def report_errors(report):
+def report_errors(report, *, expected_track_id="sochi-2021"):
     errors=[]
+    try:
+        spec=circuit_spec(expected_track_id)
+    except ValueError:
+        return ['unknown expected track']
     requirements={
-        'generator_owner':report.get('generator_owner')=='sochi_2021',
+        'track identity':report.get('track_id','sochi-2021')==expected_track_id,
+        'generator_owner':report.get('generator_owner')==spec.owner,
         'completed':report.get('completed') is True,
         'warmup':report.get('warmup_seconds',0)>=60,
         'duration':report.get('measurement_seconds',0)>=600,
@@ -71,10 +77,12 @@ def run_engine(command, *, cwd, log, timeout):
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--track',choices=('sochi-2021','monza-2026'),default='sochi-2021')
     parser.add_argument('--seconds',type=float,default=600)
     parser.add_argument('--warmup',type=float,default=60)
     parser.add_argument('--report',type=Path,required=True)
     args=parser.parse_args(argv)
+    spec=circuit_spec(args.track)
     if not args.report.is_absolute() or args.seconds<=0 or args.warmup<0:
         parser.error('Use positive seconds, nonnegative warmup and an absolute report path')
     try:
@@ -83,11 +91,11 @@ def main(argv=None):
         print(exc,file=sys.stderr)
         return 1
     command=[godot,'--path','godot','--script','res://tools/benchmark_route.gd','--',
-             '--seconds',str(args.seconds),'--warmup',str(args.warmup),'--report',str(args.report)]
+             '--track',args.track,'--seconds',str(args.seconds),'--warmup',str(args.warmup),'--report',str(args.report)]
     log=args.report.with_suffix('.log')
     if args.report.is_file():
         previous=json.loads(args.report.read_text())
-        if previous.get('generator_owner')!='sochi_2021':
+        if previous.get('generator_owner')!=spec.owner or previous.get('track_id','sochi-2021')!=args.track:
             parser.error('Refusing to overwrite a foreign report')
     elif log.exists():
         parser.error('Existing log without an owned report; choose a new output name')
@@ -108,14 +116,15 @@ def main(argv=None):
     except ImportError:
         report['peak_process_memory_bytes']=None
         report['peak_memory_method']='unavailable on this launcher platform'
-    for relative in ['godot/assets/track/sochi_2021.glb','godot/assets/track/track_manifest.json']:
+    base=Path('godot/assets/track') if args.track=='sochi-2021' else Path('godot/assets/track')/spec.owner
+    for relative in [str(base/spec.asset_name),str(base/'track_manifest.json'),'godot/assets/cars/mclaren_mp45.glb']:
         report.setdefault('asset_sha256',{})[relative]=hashlib.sha256((ROOT/relative).read_bytes()).hexdigest()
     frames=[]
     for segment in report['camera_segments']:
         segment['statistics']=frame_statistics(segment['frame_times_us'])
         frames.extend(segment['frame_times_us'])
     report['statistics']=frame_statistics(frames)
-    errors=report_errors(report)
+    errors=report_errors(report,expected_track_id=args.track)
     report['full_protocol_passed']=not errors
     report['protocol_errors']=errors
     args.report.write_text(json.dumps(report,ensure_ascii=False,indent=2))

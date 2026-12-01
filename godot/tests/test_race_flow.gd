@@ -36,10 +36,14 @@ class MotionAudit extends Node:
 			driver.stop_requested = true
 
 func run(tree: SceneTree, t: RefCounted) -> void:
+	await test_three_real_laps_keep_track_and_owner(tree,t)
+
+func test_three_real_laps_keep_track_and_owner(tree: SceneTree, t: RefCounted) -> void:
 	await _run_flow(tree,t,false)
 	await _run_flow(tree,t,true)
+	await _run_flow(tree,t,false,"monza-2026")
 
-func _run_flow(tree: SceneTree, t: RefCounted, tv_mode: bool) -> void:
+func _run_flow(tree: SceneTree, t: RefCounted, tv_mode: bool, track_id: String = "sochi-2021") -> void:
 	var directory := "user://race-flow-"+str(OS.get_process_id())+"-"+str(Time.get_ticks_usec())
 	var path := directory+"/save.json"
 	var store := Store.new(path)
@@ -60,6 +64,7 @@ func _run_flow(tree: SceneTree, t: RefCounted, tv_mode: bool) -> void:
 		app.configure_platform(true,true)
 	tree.root.add_child(app)
 	await tree.process_frame
+	t.expect(app.select_track(track_id).ok,"physical flow selects its actual circuit")
 	t.expect(app.continue_to_profiles().ok,"physical flow passes default circuit selection before choosing driver")
 	t.expect(app.select_profile(created.profile.id).ok and app.start_race().ok,"real application starts chosen driver")
 	var runtime: Node = app.get_runtime()
@@ -98,6 +103,7 @@ func _run_flow(tree: SceneTree, t: RefCounted, tv_mode: bool) -> void:
 			break
 		driver.stop_requested = false
 		var report: Dictionary = await driver.run_lap(tree,car,manifest,480.0)
+		t.expect(report.get("track_id") == track_id,"physical driver report identifies its actual circuit")
 		var brief := {"qa_completed":report.completed,"cancelled":report.get("cancelled",false),"elapsed_s":report.elapsed_seconds,"failures":report.failures}
 		reports.append(brief)
 		print("RACE FLOW DRIVER: ",JSON.stringify(brief)," GAME: ",JSON.stringify(runtime.snapshot()))
@@ -108,7 +114,8 @@ func _run_flow(tree: SceneTree, t: RefCounted, tv_mode: bool) -> void:
 	t.expect(final.completed and final.lap_times_ms.size() == 3,"real motion completes exactly three game laps")
 	for ms in final.lap_times_ms:
 		t.expect(ms > 0,"positive measured lap duration")
-	var expected_m := 3.0*5850.911647220893
+	var expected_m := 3.0*float(manifest.measured_length_m)
+	t.expect(final.get("track_id") == track_id and app.get_state().active_track_id == track_id,"three real laps retain original track")
 	t.expect(absf(audit.distance_m-expected_m) < expected_m*0.03,"independent body distance covers three full laps")
 	t.expect(not audit.discontinuous and not audit.timed_out,"no teleports or timeout during timed driving")
 	t.expect(car.call("get_reset_count") == resets_before and car.call("get_rescue_count") == rescues_before,"no reset or rescue during continuous flow")
@@ -121,19 +128,22 @@ func _run_flow(tree: SceneTree, t: RefCounted, tv_mode: bool) -> void:
 	store.close()
 	var reopened := Store.new(path)
 	t.expect(reopened.open().ok,"save reopens after full flow")
-	var history := reopened.history(created.profile.id)
-	t.expect(history.size() == 1 and reopened.history(another.profile.id).is_empty(),"one complete result with original owner only")
+	var history := reopened.history(created.profile.id,track_id)
+	var other_track := "sochi-2021" if track_id == "monza-2026" else "monza-2026"
+	t.expect(history.size() == 1 and reopened.history(another.profile.id,track_id).is_empty() and reopened.history(created.profile.id,other_track).is_empty(),"one complete result with original owner/circuit only")
 	if history.size() == 1:
 		t.expect(history[0].lap_times_ms == final.lap_times_ms,"restart restores each actual measured time")
 	var artifact_dir := ProjectSettings.globalize_path("res://").get_base_dir().path_join(".verification")
 	if tv_mode:
 		artifact_dir = artifact_dir.path_join("android-tv")
+	elif track_id == "monza-2026":
+		artifact_dir = artifact_dir.path_join("monza-2026")
 	DirAccess.make_dir_recursive_absolute(artifact_dir)
 	var artifact := FileAccess.open(artifact_dir.path_join("tv-race-flow.json" if tv_mode else "race-flow.json"),FileAccess.WRITE)
 	if artifact != null:
 		artifact.store_string(JSON.stringify({"save":store.snapshot(),"game":final,"snapshots":audit.snapshots,"distance_m":audit.distance_m,"maximum_step_m":audit.maximum_step_m,"driver_reports":reports,"tv_pause_recovery":tv_mode,"rescue_count":car.get_rescue_count()},"  "))
 		artifact.close()
-	print("RACE FLOW: ",JSON.stringify({"completed":final.completed,"lap_times_ms":final.lap_times_ms,"distance_m":audit.distance_m,"maximum_step_m":audit.maximum_step_m,"finish_count":finish_count[0],"tv_pause_recovery":tv_mode}))
+	print("RACE FLOW: ",JSON.stringify({"track_id":track_id,"completed":final.completed,"lap_times_ms":final.lap_times_ms,"distance_m":audit.distance_m,"maximum_step_m":audit.maximum_step_m,"finish_count":finish_count[0],"tv_pause_recovery":tv_mode}))
 	audit.queue_free()
 	app.queue_free()
 	await tree.process_frame

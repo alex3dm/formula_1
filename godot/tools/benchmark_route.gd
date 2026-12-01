@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Tracks = preload("res://scripts/race_tracks.gd")
+
 var _driver: RefCounted
 var _car: CharacterBody3D
 var _manifest: Dictionary
@@ -86,8 +88,14 @@ func _benchmark() -> void:
 	var output := _argument(args, "--report", "")
 	var seconds := _argument(args, "--seconds", "600").to_float()
 	var warmup := _argument(args, "--warmup", "60").to_float()
+	var track_id := _argument(args,"--track",Tracks.DEFAULT_ID)
+	var track := Tracks.get_track(track_id)
 	if not output.is_absolute_path() or seconds <= 0 or warmup < 0:
 		push_error("Use --seconds 600 --report <absolute_json>; optional --warmup defaults to 60")
+		quit(1)
+		return
+	if track.is_empty():
+		push_error("Benchmark unknown track: "+track_id)
 		quit(1)
 		return
 	if DisplayServer.get_name() == "headless" or OS.get_cmdline_args().has("--fixed-fps"):
@@ -101,7 +109,7 @@ func _benchmark() -> void:
 	DisplayServer.window_move_to_foreground()
 	if FileAccess.file_exists(output):
 		var previous: Variant = JSON.parse_string(FileAccess.get_file_as_string(output))
-		if not previous is Dictionary or previous.get("generator_owner") != "sochi_2021":
+		if not previous is Dictionary or previous.get("generator_owner") != track.generator_owner or previous.get("track_id","sochi-2021") != track_id:
 			push_error("Refusing foreign benchmark report")
 			quit(1)
 			return
@@ -110,7 +118,7 @@ func _benchmark() -> void:
 		quit(1)
 		return
 	_output = output
-	_report = {"generator_owner": "sochi_2021", "completed": false, "failures": [], "resets": 0, "fell_through": false,
+	_report = {"generator_owner": track.generator_owner, "track_id":track_id, "completed": false, "failures": [], "resets": 0, "fell_through": false,
 		"completed_laps": 0, "distance_m": 0.0, "warmup_seconds": 0.0, "measurement_seconds": 0.0,
 		"display_server": DisplayServer.get_name(), "renderer": RenderingServer.get_current_rendering_method(),
 		"driver": RenderingServer.get_current_rendering_driver_name(), "device": RenderingServer.get_video_adapter_name(),
@@ -119,10 +127,21 @@ func _benchmark() -> void:
 		"max_fps": Engine.max_fps, "physics_ticks_per_second": Engine.physics_ticks_per_second,
 		"time_scale": Engine.time_scale, "camera_segments": [], "timestamp_utc": Time.get_datetime_string_from_system(true)}
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate() as Node3D
+	var configured: Dictionary = _main.get_node("TrackRoot").configure_track(track_id)
+	if not configured.ok:
+		push_error("Benchmark track configuration failed: "+str(configured.error))
+		_main.free()
+		quit(1)
+		return
 	root.add_child(_main)
 	_car = _main.get_node("TestVehicle") as CharacterBody3D
 	_car.set("read_player_input", false)
 	_manifest = _main.get_node("TrackRoot").call("get_manifest")
+	if _manifest.get("circuit_id") != track_id:
+		push_error("Benchmark did not load selected circuit")
+		_main.free()
+		quit(1)
+		return
 	_driver = (load("res://tests/qa_lap.gd") as Script).new()
 	for i in range(40):
 		await physics_frame

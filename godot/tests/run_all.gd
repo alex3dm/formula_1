@@ -20,6 +20,7 @@ const SUITES := {
 	"track_loading":"res://tests/test_track_loading.gd",
 	"track_menu":"res://tests/test_track_menu.gd",
 	"track_app":"res://tests/test_track_app.gd",
+	"multitrack_routes":"res://tests/test_multitrack_routes.gd",
 }
 
 func _initialize() -> void:

@@ -16,6 +16,11 @@ var _touch_mode := Platform.is_touch()
 var _touch_applied := false
 var _touch_metrics: Dictionary = {}
 var _desktop_rects: Dictionary = {}
+var _track_caption := "Race: Time Attack"
+
+func set_track_context(track: Dictionary) -> void:
+	_track_caption = "Race: Time Attack" if track.is_empty() else str(track.name).to_upper()+" · "+str(track.year)
+	$Title.text = _track_caption
 
 func _ready() -> void:
 	$Attribution.meta_clicked.connect(func(meta: Variant) -> void:
@@ -34,7 +39,7 @@ func set_touch_mode(enabled: bool) -> void:
 	_touch_applied = true
 	_touch_mode = touch
 	if touch:
-		$Title.text = "Race: Time Attack"
+		$Title.text = _track_caption
 		$ControlsLabel.text = TOUCH_CONTROLS
 		_refresh_touch_layout(true)
 
@@ -62,7 +67,7 @@ func set_tv_mode(enabled: bool) -> void:
 	_tv_mode = enabled
 	$ControlsLabel.text = TV_CONTROLS if enabled else _normal_controls
 	$ControlsLabel.add_theme_font_size_override("font_size",22 if enabled else 19)
-	$Title.text = "Race: Time Attack" if enabled else "СОЧИ АВТОДРОМ · 2021"
+	$Title.text = _track_caption
 	var rects := {"HeaderPanel":Rect2(96,54,520,60),"Title":Rect2(112,64,488,44),
 		"StatusPanel":Rect2(96,-270,304,125),"SpeedLabel":Rect2(116,-263,272,67),
 		"ModeLabel":Rect2(118,-192,266,36),"ControlsLabel":Rect2(96,-132,size.x-192,78),

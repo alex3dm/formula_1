@@ -219,7 +219,7 @@ mkdir "$OUT" "$OUT/images"
 "$GODOT" --path "$ROOT/godot" --rendering-method gl_compatibility \
   --script res://tools/smoke_time_attack.gd -- \
   --touch-preview --track sochi-2021 --save-path "$OUT/save.json" --capture-dir "$OUT/images" \
-  --source-report "$ROOT/.verification/race-flow.json" --auto-capture
+  --source-report "$ROOT/godot/.verification/race-flow.json" --auto-capture
 ```
 
 Не переиспользуйте каталог/файл предыдущего запуска. Без `--auto-capture`

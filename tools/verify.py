@@ -25,6 +25,7 @@ REQUIRED_GODOT_SUITES = (
     'track_loading',
     'track_menu',
     'track_app',
+    'multitrack_routes',
 )
 
 

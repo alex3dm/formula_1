@@ -1,6 +1,7 @@
 extends Node3D
 
 const Platform = preload("res://scripts/race_platform.gd")
+const Tracks = preload("res://scripts/race_tracks.gd")
 
 # Direction from the scene toward the sun: ahead/right of the start straight,
 # about 16 degrees above the horizon (kept low enough to sit inside the
@@ -20,6 +21,7 @@ func _ready() -> void:
 	var manifest: Dictionary = loader.call("get_manifest")
 	if manifest.is_empty():
 		return
+	get_node("HudLayer/Hud").set_track_context(Tracks.get_track(str(manifest.circuit_id)))
 	var position_: Array = manifest["spawn_position"]
 	var forward_: Array = manifest["spawn_forward"]
 	var position := Vector3(position_[0], position_[1], position_[2]) + Vector3.UP * 0.2

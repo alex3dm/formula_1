@@ -64,11 +64,15 @@ func _desired_speed(samples: Array, s: float, closed: bool, length: float) -> fl
 	return speed
 
 func run_lap(tree: SceneTree, vehicle: TestVehicle, manifest: Dictionary, timeout_seconds: float = 480.0) -> Dictionary:
-	return await _drive(tree, vehicle, manifest["route_samples"], float(manifest["measured_length_m"]), true, manifest["turns"], timeout_seconds)
+	var report: Dictionary = await _drive(tree, vehicle, manifest["route_samples"], float(manifest["measured_length_m"]), true, manifest["turns"], timeout_seconds)
+	report.track_id = str(manifest.get("circuit_id","sochi-2021"))
+	return report
 
 func run_pit(tree: SceneTree, vehicle: TestVehicle, manifest: Dictionary, timeout_seconds: float = 180.0) -> Dictionary:
 	var samples: Array = manifest["pit_samples"]
-	return await _drive(tree, vehicle, samples, float(samples[-1]["s_m"]), false, [], timeout_seconds)
+	var report: Dictionary = await _drive(tree, vehicle, samples, float(samples[-1]["s_m"]), false, [], timeout_seconds)
+	report.track_id = str(manifest.get("circuit_id","sochi-2021"))
+	return report
 
 func _drive(tree: SceneTree, vehicle: TestVehicle, samples: Array, length: float, closed: bool, turns: Array, timeout_seconds: float) -> Dictionary:
 	var report := {"completed": false, "distance_m": 0.0, "visited_turns": [], "fell_through": false, "resets": 0,

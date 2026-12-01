@@ -294,6 +294,8 @@ func test_selected_monza_starts_real_runtime(tree: SceneTree, t: RefCounted) -> 
 		var runtime: Node = app.get_runtime()
 		var manifest: Dictionary = runtime.get_node("World/TrackRoot").get_manifest()
 		t.expect(manifest.circuit_id == "monza-2026" and runtime.snapshot().track_id == "monza-2026","real loaded world and session are Monza, not a relabelled Sochi")
+		var title: Label = runtime.get_node("World/HudLayer/Hud/Title")
+		t.expect(title.text.contains("МОНЦА") and title.text.contains("2026") and not title.text.contains("СОЧИ"),"actual Monza gameplay HUD cannot claim Sochi")
 		for frame in range(300):
 			await tree.physics_frame
 			if runtime.snapshot().phase == "running":
