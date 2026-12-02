@@ -36,10 +36,19 @@ def owned_material(scene, name: str, color: tuple, roughness: float = 0.8,
     return mat
 
 
+def _shared_collections(scene):
+    scene_collections = {scene.collection, *scene.collection.children_recursive}
+    other_collections = {col for other in bpy.data.scenes if other != scene
+                         for col in (other.collection, *other.collection.children_recursive)}
+    return scene_collections & other_collections
+
+
 def collection(scene, name):
     owner = scene_owner(scene)
     for item in scene.collection.children:
         if (item.name == name or item.get("logical_name") == name) and item.get("generator_owner") == owner:
+            if item in _shared_collections(scene):
+                raise RuntimeError("Generated destination is in a shared collection; unshare it before rebuilding")
             return item
     item = bpy.data.collections.new(name)
     item["logical_name"] = name
@@ -60,10 +69,11 @@ def replace_generated(scene: bpy.types.Scene, part: str) -> None:
     objects = [o for o in scene.objects
                if o.get("generator_owner") == owner and o.get("generator_part") == part]
     scene_collections = {scene.collection, *scene.collection.children_recursive}
-    other_collections = {col for other in bpy.data.scenes if other != scene
-                         for col in (other.collection, *other.collection.children_recursive)}
-    if any(col in scene_collections and col in other_collections
-           for obj in objects for col in obj.users_collection):
+    shared = _shared_collections(scene)
+    # Owned groups are reused across layers: preflight even empty destinations,
+    # before removing any old objects or letting a first cross-layer build write.
+    if (any(col.get("generator_owner") == owner for col in shared) or
+            any(col in shared for obj in objects for col in obj.users_collection)):
         raise RuntimeError("Generated layer is in a shared collection; unshare it before rebuilding")
     for obj in objects:
         if any(other != scene and obj.name in other.objects for other in bpy.data.scenes):
@@ -79,13 +89,14 @@ def replace_generated(scene: bpy.types.Scene, part: str) -> None:
 
 
 def mesh_object(scene, group, name, vertices, faces, part, uv=None):
+    destination = collection(scene, group)
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(vertices, [], faces)
     mesh.update()
     if mesh.validate():
         raise ValueError(f"Invalid generated geometry: {name}")
     obj = bpy.data.objects.new(name, mesh)
-    collection(scene, group).objects.link(obj)
+    destination.objects.link(obj)
     tag(obj, part, scene_owner(scene))
     layer = mesh.uv_layers.new(name="UVMap")
     for polygon in mesh.polygons:

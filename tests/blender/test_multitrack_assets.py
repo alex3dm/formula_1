@@ -97,6 +97,38 @@ class MultitrackAssetTests(unittest.TestCase):
         self.assertIn(obj.name, other.objects)
         self.assertIn(obj.name, self.scene.objects)
 
+    def test_first_cross_layer_rebuild_refuses_shared_destination_before_deletion(self):
+        other = self.new_scene("SHARED_CROSS_LAYER", "sochi_2021")
+        vertices, faces = [(0,0,0),(1,0,0),(0,1,0)], [(0,1,2)]
+        road = self.helpers.mesh_object(self.scene, "TRACK_VISUAL", "SharedExistingRoad",
+                                        vertices, faces, "road")
+        group = road.users_collection[0]
+        other.collection.children.link(group)
+        previous = self.helpers.mesh_object(self.scene, "ENVIRONMENT_NEAR", "PreviousPrivateEnvironment",
+                                            vertices, faces, "environment")
+        before_scene = {obj.as_pointer() for obj in self.scene.objects}
+        before_other = {obj.as_pointer() for obj in other.objects}
+        # No environment object has ever been added to the shared road group.
+        with self.assertRaisesRegex(RuntimeError, "shared collection"):
+            self.helpers.replace_generated(self.scene, "environment")
+        self.assertEqual({obj.as_pointer() for obj in self.scene.objects}, before_scene,
+                         "Preflight must happen before deleting the private old layer")
+        self.assertEqual({obj.as_pointer() for obj in other.objects}, before_other)
+        self.assertIn(previous.name, self.scene.objects)
+
+    def test_shared_destination_rejects_mesh_creation_without_orphan_allocations(self):
+        other = self.new_scene("SHARED_DIRECT_DESTINATION", "sochi_2021")
+        group = self.helpers.collection(self.scene, "TRACK_VISUAL")
+        other.collection.children.link(group)  # Empty shared destinations are unsafe too.
+        before_objects = {obj.as_pointer() for obj in bpy.data.objects}
+        before_meshes = {mesh.as_pointer() for mesh in bpy.data.meshes}
+        with self.assertRaisesRegex(RuntimeError, "shared collection"):
+            self.helpers.mesh_object(self.scene, "TRACK_VISUAL", "MustNotLeak",
+                                     [(0,0,0),(1,0,0),(0,1,0)], [(0,1,2)], "environment")
+        self.assertEqual({obj.as_pointer() for obj in bpy.data.objects}, before_objects)
+        self.assertEqual({mesh.as_pointer() for mesh in bpy.data.meshes}, before_meshes)
+        self.assertEqual(list(other.objects), [])
+
     def test_monza_export_identity_and_foreign_output_guard(self):
         self.helpers.mesh_object(self.scene, "TRACK_VISUAL", "MetricMonza",
                                  [(0,0,0),(1,0,0),(1,1,0)], [(0,1,2)], "road")

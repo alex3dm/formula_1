@@ -52,6 +52,30 @@ class MonzaEnvironmentTests(unittest.TestCase):
     def build(self):
         return self.module.build_monza_environment(self.scene, self.track, self.landmarks, self.layout)
 
+    def test_first_environment_pass_refuses_shared_road_before_any_mutation(self):
+        helpers = require_module("tools.blender.scene_helpers")
+        other = bpy.data.scenes.new("UNRELATED_SOCHI_PREVIEW")
+        other["generator_owner"] = "sochi_2021"
+        self.addCleanup(bpy.data.scenes.remove, other)
+        vertices, faces = [(0,0,0),(1,0,0),(0,1,0)], [(0,1,2)]
+        road = helpers.mesh_object(self.scene, "TRACK_VISUAL", "ExistingSharedRoad",
+                                   vertices, faces, "road")
+        other.collection.children.link(road.users_collection[0])
+        helpers.mesh_object(self.scene, "ENVIRONMENT_NEAR", "PrivateOldTree",
+                            vertices, faces, "environment")
+        before_scene = {obj.as_pointer() for obj in self.scene.objects}
+        before_other = {obj.as_pointer() for obj in other.objects}
+        before_meshes = {mesh.as_pointer() for mesh in bpy.data.meshes}
+        before_materials = {mat.as_pointer() for mat in bpy.data.materials}
+        self.layout["tree_count"] = 0
+        with self.assertRaisesRegex(RuntimeError, "shared collection"):
+            self.build()
+        self.assertEqual({obj.as_pointer() for obj in self.scene.objects}, before_scene)
+        self.assertEqual({obj.as_pointer() for obj in other.objects}, before_other,
+                         "First environment/dressing must not add Monza markings to another scene")
+        self.assertEqual({mesh.as_pointer() for mesh in bpy.data.meshes}, before_meshes)
+        self.assertEqual({mat.as_pointer() for mat in bpy.data.materials}, before_materials)
+
     def test_monza_landmarks_and_planting_are_reproducible(self):
         sentinel = bpy.data.objects.new("ManualMonzaDetail", None)
         self.scene.collection.objects.link(sentinel)
