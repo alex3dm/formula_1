@@ -7,6 +7,8 @@ const Tracks = preload("res://scripts/race_tracks.gd")
 const START_SPEED_MPS := 120.0/3.6
 # Free straight-line lead-in is verified against each accepted control line.
 const LEAD_IN_M := 75.0
+const CORNER_PREVIEW_M := 4.0
+const MIN_CORNER_HEADING_ALIGNMENT := 0.5
 
 signal state_changed(state: Dictionary)
 signal finished(result: Dictionary)
@@ -22,6 +24,7 @@ var _car: TestVehicle
 var _world: Node3D
 var _hint := 0.0
 var _lane := "main"
+var _corner_limit_mps := INF
 var _previous := Vector3.ZERO
 var _discontinuous := false
 var _finished_emitted := false
@@ -73,6 +76,7 @@ func start(driver_id: String) -> Dictionary:
 		return started
 	_hint = start_s
 	_lane = "main"
+	_corner_limit_mps = INF
 	_discontinuous = false
 	_finished_emitted = false
 	_world.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -104,7 +108,8 @@ func _physics_process(_delta: float) -> void:
 		_car.set_controls(throttle,steering)
 	elif phase == "running" and player_input_enabled:
 		var axes: Vector2 = _input_router.driving_axes()
-		_car.set_controls(axes.x,axes.y)
+		var limit := _corner_limit_mps if _input_router.is_driving_enabled() else INF
+		_car.set_controls(axes.x,axes.y,limit)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if player_input_enabled and _session.snapshot().phase == "running" and _input_router.is_driving_enabled() and _input_router.accept_once(event,&"vehicle_reset"):
@@ -112,6 +117,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _observe_physics(delta: float) -> void:
+	# Only a fresh projection after movement may set the next tick's limit.
+	_corner_limit_mps = INF
 	var phase: String = _session.snapshot().phase
 	if phase not in ["roll_in","running"]:
 		return
@@ -126,6 +133,7 @@ func _observe_physics(delta: float) -> void:
 	_hint = observed.s_m
 	_lane = observed.lane
 	_previous = _car.global_position
+	var may_assist := phase == "running" and player_input_enabled and not _discontinuous
 	_discontinuous = false
 	var state := _session.snapshot()
 	if state.completed:
@@ -138,7 +146,21 @@ func _observe_physics(delta: float) -> void:
 			finished.emit(result)
 	elif state.phase == "running" and float(observed.outside_m) > 10.0:
 		request_rescue()
+	elif may_assist:
+		_corner_limit_mps = _projected_corner_limit(observed)
 	state_changed.emit(snapshot())
+
+func _projected_corner_limit(observed: Dictionary) -> float:
+	var lane: String = observed.lane
+	if lane != "main" or float(observed.outside_m) > 0.0:
+		return INF
+	var road_forward: Vector3 = -observed.pose.basis.z
+	var car_forward := -_car.global_basis.z
+	var road_heading := Vector2(road_forward.x,road_forward.z).normalized()
+	var car_heading := Vector2(car_forward.x,car_forward.z).normalized()
+	if car_heading.dot(road_heading) <= MIN_CORNER_HEADING_ALIGNMENT:
+		return INF
+	return _route.corner_speed_limit_mps(float(observed.s_m)+CORNER_PREVIEW_M,lane)
 
 func request_rescue() -> void:
 	if _session.snapshot().phase != "running":
@@ -149,17 +171,20 @@ func request_rescue() -> void:
 	_car.rescue_to(target.pose)
 	_hint = target.s_m
 	_lane = "main"
+	_corner_limit_mps = INF
 	_previous = _car.global_position
 	_discontinuous = true
 
 func set_paused(paused: bool) -> void:
 	if paused:
+		_corner_limit_mps = INF
 		_car.set_controls(0,0)
 	_session.set_paused(paused)
 	state_changed.emit(snapshot())
 
 func cancel() -> void:
 	_session.cancel()
+	_corner_limit_mps = INF
 	_car.set_controls(0,0)
 	_car.set_physics_process(false)
 	state_changed.emit(snapshot())
