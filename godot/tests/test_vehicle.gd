@@ -9,6 +9,63 @@ func _ticks(tree: SceneTree, count: int) -> void:
 func _pose(position: Vector3, forward: Vector3 = Vector3.FORWARD) -> Transform3D:
 	return Transform3D(Basis.looking_at(forward.normalized(), Vector3.UP), position)
 
+func _signed_speed(car: CharacterBody3D) -> float:
+	return car.velocity.dot(-car.global_basis.z)
+
+func test_corner_limit_slows_held_gas(tree: SceneTree, t: RefCounted, car: CharacterBody3D, spawn: Transform3D) -> void:
+	car.call("prepare_rolling_start",spawn,20.0)
+	car.call("set_controls",1.0,0.0,8.0)
+	var previous_speed := _signed_speed(car)
+	var largest_speed_drop := 0.0
+	for tick in range(30):
+		await tree.physics_frame
+		var speed := _signed_speed(car)
+		largest_speed_drop = maxf(largest_speed_drop,previous_speed-speed)
+		previous_speed = speed
+	t.expect(previous_speed > 8.0 and previous_speed < 18.0, "corner limit decelerates despite held gas")
+	t.expect(largest_speed_drop <= 0.35, "corner limit does not snap speed down in one physics tick")
+	t.expect(car.global_position.z < spawn.origin.z-1.0 and car.global_basis.is_equal_approx(spawn.basis),
+		"corner braking still moves the body and does not steer")
+	car.call("set_controls",1.0,0.0)
+	await _ticks(tree,15)
+	t.expect(_signed_speed(car) > previous_speed+1.0, "ordinary controls release the previous corner limit")
+
+func test_corner_limit_skips_adequate_speed(tree: SceneTree, t: RefCounted, car: CharacterBody3D, spawn: Transform3D) -> void:
+	car.call("prepare_rolling_start",spawn,6.0)
+	car.call("set_controls",0.0,0.0)
+	await _ticks(tree,30)
+	var normal_coast := _signed_speed(car)
+	car.call("prepare_rolling_start",spawn,6.0)
+	car.call("set_controls",0.0,0.0,8.0)
+	await _ticks(tree,30)
+	t.expect(absf(_signed_speed(car)-normal_coast) < 0.05 and _signed_speed(car) <= 6.0,
+		"a car below the limit coasts normally with no added power")
+
+	car.call("prepare_rolling_start",spawn,20.0)
+	car.call("set_controls",0.0,0.0)
+	await _ticks(tree,30)
+	var fast_coast := _signed_speed(car)
+	car.call("prepare_rolling_start",spawn,20.0)
+	car.call("set_controls",0.0,0.0,8.0)
+	await _ticks(tree,30)
+	var assisted_coast := _signed_speed(car)
+	t.expect(assisted_coast > 0.0 and assisted_coast < fast_coast-2.0, "coasting above the limit also slows the car")
+	car.call("set_controls",1.0,0.0,NAN)
+	await _ticks(tree,15)
+	t.expect(_signed_speed(car) > assisted_coast+1.0, "invalid corner limit clears the previous restriction")
+
+func test_corner_limit_preserves_manual_brake_and_reverse(tree: SceneTree, t: RefCounted, car: CharacterBody3D, spawn: Transform3D) -> void:
+	car.call("prepare_rolling_start",spawn,12.0)
+	car.call("set_controls",-1.0,0.0,8.0)
+	await _ticks(tree,2)
+	t.expect(_signed_speed(car) < 11.2, "manual brake can decelerate harder than the corner limit")
+	await _ticks(tree,160)
+	t.expect(_signed_speed(car) < -0.2, "held manual brake still engages reverse after stopping")
+	car.call("reset_to",spawn)
+	car.call("set_controls",0.0,0.0,8.0)
+	await _ticks(tree,60)
+	t.expect(absf(_signed_speed(car)) < 0.05, "corner limit on its own does not engage reverse from rest")
+
 func _rim_normal(mesh_node: MeshInstance3D, center: Vector3) -> Vector3:
 	var arrays := mesh_node.mesh.surface_get_arrays(0)
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -182,6 +239,17 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	t.expect(float(car.call("get_speed_kph")) < before, "S brakes positive speed")
 	await _ticks(tree, 160)
 	t.expect(car.velocity.dot(-car.global_basis.z) < -0.2, "held S reverses only after stopping")
+
+	var has_corner_limit := false
+	for method in car.get_method_list():
+		if method.name == "set_controls":
+			has_corner_limit = method.args.size() == 3
+			break
+	t.expect(has_corner_limit, "physical controls accept a corner speed limit")
+	if has_corner_limit:
+		await test_corner_limit_slows_held_gas(tree,t,car,spawn)
+		await test_corner_limit_skips_adequate_speed(tree,t,car,spawn)
+		await test_corner_limit_preserves_manual_brake_and_reverse(tree,t,car,spawn)
 
 	# Swept CharacterBody motion at genuine accumulated high speed, no teleports.
 	var wall := StaticBody3D.new()

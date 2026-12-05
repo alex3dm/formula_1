@@ -2,6 +2,9 @@ class_name TestVehicle
 extends CharacterBody3D
 
 ## Check vehicle with a McLaren MP4/5 visual, not an F1 dynamics model. Metres and seconds.
+const CORNER_BRAKE_DECEL_MPS2 := 18.0
+const CORNER_SPEED_RESPONSE := 4.0
+
 @export var read_player_input: bool = true
 @export var maximum_forward_speed: float = 72.0
 @export var acceleration: float = 18.0
@@ -11,6 +14,7 @@ extends CharacterBody3D
 
 var _speed: float = 0.0
 var _throttle: float = 0.0
+var _corner_limit_mps := INF
 var _steering: float = 0.0
 var _smoothed_steering: float = 0.0
 var _reverse_wait: float = 0.0
@@ -36,9 +40,10 @@ func _ready() -> void:
 	max_slides = 6
 	_bind_visual()
 
-func set_controls(throttle: float, steering: float) -> void:
+func set_controls(throttle: float, steering: float, corner_limit_mps: float = INF) -> void:
 	_throttle = clampf(throttle, -1.0, 1.0) if is_finite(throttle) else 0.0
 	_steering = clampf(steering, -1.0, 1.0) if is_finite(steering) else 0.0
+	_corner_limit_mps = corner_limit_mps if is_finite(corner_limit_mps) and corner_limit_mps > 0.0 else INF
 
 func get_speed_kph() -> float:
 	return absf(_speed) * 3.6
@@ -61,6 +66,7 @@ func reset_to(spawn: Transform3D) -> void:
 	velocity = Vector3.ZERO
 	_speed = 0.0
 	_throttle = 0.0
+	_corner_limit_mps = INF
 	_steering = 0.0
 	_smoothed_steering = 0.0
 	_reverse_wait = 0.0
@@ -77,6 +83,7 @@ func rescue_to(spawn: Transform3D) -> void:
 	velocity = Vector3.ZERO
 	_speed = 0.0
 	_throttle = 0.0
+	_corner_limit_mps = INF
 	_steering = 0.0
 	_smoothed_steering = 0.0
 	_reverse_wait = 0.0
@@ -101,6 +108,7 @@ func _physics_process(delta: float) -> void:
 	if read_player_input:
 		var axes: Vector2 = _input_router.driving_axes()
 		set_controls(axes.x,axes.y)
+	var speed_before := _speed
 	if _throttle > 0.0:
 		_reverse_wait = 0.0
 		if _speed < -0.05:
@@ -121,6 +129,11 @@ func _physics_process(delta: float) -> void:
 	else:
 		_reverse_wait = 0.0
 		_speed = move_toward(_speed, 0.0, 1.5 * step)
+	if _throttle >= 0.0 and speed_before > 0.0 and is_finite(_corner_limit_mps) and is_on_floor():
+		# Limit forward acceleration without feeding the manual brake/reverse input.
+		var assisted_accel := clampf((_corner_limit_mps-speed_before)*CORNER_SPEED_RESPONSE,
+			-CORNER_BRAKE_DECEL_MPS2,acceleration)
+		_speed = minf(_speed,speed_before+assisted_accel*step)
 	_speed = move_toward(_speed, 0.0, 0.0015 * _speed * _speed * step)
 	_smoothed_steering = move_toward(_smoothed_steering, _steering, 4.0 * step)
 	var steering_angle := _smoothed_steering * 0.55 / (1.0 + absf(_speed) / 30.0)
