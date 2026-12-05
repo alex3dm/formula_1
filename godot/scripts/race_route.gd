@@ -2,10 +2,16 @@ class_name RaceRoute
 extends RefCounted
 
 const SEARCH_M := 150.0
+const CORNER_SAMPLE_HALF_SPAN_M := 8.0
+const CORNER_APPROACH_DECEL_MPS2 := 12.0
+const CORNER_EXIT_ACCEL_MPS2 := 8.0
+const CORNER_LATERAL_ACCEL_MPS2 := 6.0
+const MIN_CORNER_SPEED_MPS := 5.0
 var _length := 0.0
 var _control := 0.0
 var _main: Array[Dictionary] = []
 var _pit: Array[Dictionary] = []
+var _corner_speed_squared := PackedFloat64Array()
 var _pit_entry := 0.0
 var _pit_span := 0.0
 var _pit_length := 0.0
@@ -46,6 +52,7 @@ func _convert(raw: Variant) -> Array[Dictionary]:
 func configure(manifest: Dictionary) -> Dictionary:
 	_main = []
 	_pit = []
+	_corner_speed_squared = PackedFloat64Array()
 	_length = 0.0
 	var length_value: Variant = manifest.get("measured_length_m")
 	if not (length_value is float or length_value is int) or not is_finite(float(length_value)) or float(length_value) <= 0:
@@ -95,6 +102,7 @@ func configure(manifest: Dictionary) -> Dictionary:
 					if blend >= 0 and blend <= 1:
 						var lateral := (a.lerp(b,blend)-_line_origin).dot(_line_left)
 						_gates.append(Vector2(lateral-float(_pit[index].rw)-10.0,lateral+float(_pit[index].lw)+10.0))
+	_build_corner_speed_profile()
 	return {"ok":true}
 
 func get_length_m() -> float:
@@ -110,6 +118,65 @@ func _index_at(rows: Array[Dictionary], s: float) -> int:
 		else:
 			high = middle-1
 	return low
+
+func _main_segment_length(index: int) -> float:
+	var next_s: float = _length if index == _main.size()-1 else _main[index+1].s
+	return next_s-float(_main[index].s)
+
+func _main_position_xz_at(native_s_m: float) -> Vector2:
+	var wrapped := fposmod(native_s_m,_length)
+	var index := _index_at(_main,wrapped)
+	var next := (index+1)%_main.size()
+	var start: Vector3 = _main[index].p
+	var end: Vector3 = _main[next].p
+	var blend := (wrapped-float(_main[index].s))/_main_segment_length(index)
+	var point := start.lerp(end,blend)
+	return Vector2(point.x,point.z)
+
+func _build_corner_speed_profile() -> void:
+	var count := _main.size()
+	_corner_speed_squared.resize(count)
+	_corner_speed_squared.fill(INF)
+	for index in range(count):
+		var station: float = _main[index].s
+		var center: Vector3 = _main[index].p
+		var center_xz := Vector2(center.x,center.z)
+		var incoming := center_xz-_main_position_xz_at(station-CORNER_SAMPLE_HALF_SPAN_M)
+		var outgoing := _main_position_xz_at(station+CORNER_SAMPLE_HALF_SPAN_M)-center_xz
+		var incoming_m := incoming.length()
+		var outgoing_m := outgoing.length()
+		if incoming_m < 0.1 or outgoing_m < 0.1:
+			continue
+		var curvature := absf(incoming.angle_to(outgoing))/(0.5*(incoming_m+outgoing_m))
+		var effective_curvature := curvature*smoothstep(0.012,0.025,curvature)
+		if effective_curvature > 0.000001:
+			_corner_speed_squared[index] = maxf(MIN_CORNER_SPEED_MPS*MIN_CORNER_SPEED_MPS,
+				CORNER_LATERAL_ACCEL_MPS2/effective_curvature)
+	# The second sweep in each direction carries the envelope across the seam.
+	# Backward braking prepares the entry; forward recovery softens the exit.
+	for _sweep in range(2):
+		for index in range(count-1,-1,-1):
+			var next := (index+1)%count
+			var brake_budget := 2.0*CORNER_APPROACH_DECEL_MPS2*_main_segment_length(index)
+			_corner_speed_squared[index] = minf(_corner_speed_squared[index],_corner_speed_squared[next]+brake_budget)
+	for _sweep in range(2):
+		for index in range(count):
+			var next := (index+1)%count
+			var recovery_budget := 2.0*CORNER_EXIT_ACCEL_MPS2*_main_segment_length(index)
+			_corner_speed_squared[next] = minf(_corner_speed_squared[next],_corner_speed_squared[index]+recovery_budget)
+
+func corner_speed_limit_mps(s_m: float, lane: String) -> float:
+	if lane != "main" or _corner_speed_squared.is_empty() or not is_finite(s_m):
+		return INF
+	var native := fposmod(s_m+_control,_length)
+	var index := _index_at(_main,native)
+	var next := (index+1)%_main.size()
+	var start_limit := _corner_speed_squared[index]
+	var end_limit := _corner_speed_squared[next]
+	if not is_finite(start_limit) or not is_finite(end_limit):
+		return INF
+	var blend := (native-float(_main[index].s))/_main_segment_length(index)
+	return sqrt(lerpf(start_limit,end_limit,blend))
 
 func _point(a: Dictionary, b: Dictionary, blend: float, s: float, lane: String) -> Dictionary:
 	var p: Vector3 = (a.p as Vector3).lerp(b.p,blend)
