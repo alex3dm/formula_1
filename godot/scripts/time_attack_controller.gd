@@ -9,6 +9,7 @@ const START_SPEED_MPS := 120.0/3.6
 const LEAD_IN_M := 75.0
 const CORNER_PREVIEW_M := 4.0
 const MIN_CORNER_HEADING_ALIGNMENT := 0.5
+const CORNER_EXIT_ACCEL_MPS2 := 8.0
 
 signal state_changed(state: Dictionary)
 signal finished(result: Dictionary)
@@ -118,6 +119,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _observe_physics(delta: float) -> void:
 	# Only a fresh projection after movement may set the next tick's limit.
+	var previous_limit := _corner_limit_mps
 	_corner_limit_mps = INF
 	var phase: String = _session.snapshot().phase
 	if phase not in ["roll_in","running"]:
@@ -130,10 +132,11 @@ func _observe_physics(delta: float) -> void:
 		return
 	var crossing := -1.0 if _discontinuous else _route.crossing_fraction(_previous,_car.global_position)
 	_session.tick(minf(delta,0.05),observed.s_m,crossing,_discontinuous)
+	var previous_station := _hint
 	_hint = observed.s_m
 	_lane = observed.lane
 	_previous = _car.global_position
-	var may_assist := phase == "running" and player_input_enabled and not _discontinuous
+	var may_assist: bool = phase == "running" and player_input_enabled and not _discontinuous and _input_router.is_driving_enabled()
 	_discontinuous = false
 	var state := _session.snapshot()
 	if state.completed:
@@ -148,6 +151,13 @@ func _observe_physics(delta: float) -> void:
 		request_rescue()
 	elif may_assist:
 		_corner_limit_mps = _projected_corner_limit(observed)
+		if is_finite(_corner_limit_mps) and _corner_limit_mps > previous_limit:
+			# Limit recovery only from a cap seen on this continuous drive.
+			var half_lap := _route.get_length_m()*0.5
+			var advance := wrapf(_hint-previous_station,-half_lap,half_lap)
+			if advance >= 0.0:
+				var released := sqrt(previous_limit*previous_limit+2.0*CORNER_EXIT_ACCEL_MPS2*advance)
+				_corner_limit_mps = minf(_corner_limit_mps,released)
 	state_changed.emit(snapshot())
 
 func _projected_corner_limit(observed: Dictionary) -> float:

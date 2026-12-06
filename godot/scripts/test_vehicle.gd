@@ -4,6 +4,7 @@ extends CharacterBody3D
 ## Check vehicle with a McLaren MP4/5 visual, not an F1 dynamics model. Metres and seconds.
 const CORNER_BRAKE_DECEL_MPS2 := 18.0
 const CORNER_SPEED_RESPONSE := 4.0
+const REVERSE_THRESHOLD_MPS := 0.5
 
 @export var read_player_input: bool = true
 @export var maximum_forward_speed: float = 72.0
@@ -119,7 +120,7 @@ func _physics_process(delta: float) -> void:
 		# A wall can keep injecting a small forward creep below the HUD's
 		# 1 km/h resolution. Only a real forward speed should reset reverse
 		# intent, otherwise a pinned car can never engage reverse.
-		if _speed > 0.5:
+		if _speed > REVERSE_THRESHOLD_MPS:
 			_speed = move_toward(_speed, 0.0, brake_deceleration * -_throttle * step)
 			_reverse_wait = 0.0
 		else:
@@ -129,8 +130,9 @@ func _physics_process(delta: float) -> void:
 	else:
 		_reverse_wait = 0.0
 		_speed = move_toward(_speed, 0.0, 1.5 * step)
-	if _throttle >= 0.0 and speed_before > 0.0 and is_finite(_corner_limit_mps) and is_on_floor():
-		# Limit forward acceleration without feeding the manual brake/reverse input.
+	var entering_reverse := _throttle < 0.0 and speed_before <= REVERSE_THRESHOLD_MPS
+	if speed_before > 0.0 and not entering_reverse and is_finite(_corner_limit_mps) and is_on_floor():
+		# A stronger manual brake still wins; a light pedal must not cancel the aid.
 		var assisted_accel := clampf((_corner_limit_mps-speed_before)*CORNER_SPEED_RESPONSE,
 			-CORNER_BRAKE_DECEL_MPS2,acceleration)
 		_speed = minf(_speed,speed_before+assisted_accel*step)

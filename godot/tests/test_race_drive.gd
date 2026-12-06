@@ -69,9 +69,11 @@ func _arrange_sector(runtime: TimeAttackController, sample: Dictionary, speed_kp
 func _body_speed_kph(car: CharacterBody3D) -> float:
 	return Vector2(car.velocity.x,car.velocity.z).length()*3.6
 
-func _drive_corner(tree: SceneTree, t: RefCounted, runtime: TimeAttackController, s: float, exit_s: float) -> Array[Vector2]:
+func _drive_corner(tree: SceneTree, t: RefCounted, runtime: TimeAttackController, s: float, exit_s: float,
+		max_ticks: int = 900) -> Array[Vector2]:
 	var car := runtime.get_vehicle() as TestVehicle
 	var route: RaceRoute = runtime.get("_route")
+	var half_lap := route.get_length_m()*0.5
 	var router := tree.root.get_node("RaceInputRouter")
 	var previous := car.global_position
 	var resets := car.get_reset_count()
@@ -81,7 +83,7 @@ func _drive_corner(tree: SceneTree, t: RefCounted, runtime: TimeAttackController
 	var barrier_hit := false
 	var motion: Array[Vector2] = [Vector2(s,_body_speed_kph(car))]
 	Input.action_press("vehicle_accelerate")
-	for tick in range(900):
+	for tick in range(max_ticks):
 		var speed := _body_speed_kph(car)/3.6
 		var target: Vector3 = route.point_at(s+clampf(3.0+speed*0.35,3.0,12.0)).pose.origin
 		var local := car.global_transform.affine_inverse()*target
@@ -93,7 +95,7 @@ func _drive_corner(tree: SceneTree, t: RefCounted, runtime: TimeAttackController
 		var position := route.project(car.global_position,s,"main")
 		if position.is_empty() or position.lane != "main":
 			break
-		s = position.s_m
+		s += wrapf(float(position.s_m)-s,-half_lap,half_lap)
 		motion.append(Vector2(s,_body_speed_kph(car)))
 		maximum_outside = maxf(maximum_outside,float(position.outside_m))
 		for i in range(car.get_slide_collision_count()):
@@ -118,55 +120,115 @@ func _speed_at(motion: Array[Vector2], station: float) -> float:
 			return sample.y
 	return NAN
 
-func test_held_gas_brakes_in_real_corners(tree: SceneTree, t: RefCounted, packed: PackedScene) -> void:
-	for track_id: String in ["sochi-2021","monza-2026"]:
-		var runtime := await _mount_race(tree,t,packed,track_id)
-		if runtime == null:
-			continue
-		var route: RaceRoute = runtime.get("_route")
-		var manifest := _manifest(runtime)
-		var is_monza := track_id == "monza-2026"
-		var first_apex := _turn_s(manifest,1 if is_monza else 2)
-		var last_apex := _turn_s(manifest,2)
-		t.expect(is_finite(first_apex) and is_finite(last_apex),track_id+" fixture has actual corner annotations")
-		if not is_finite(first_apex) or not is_finite(last_apex):
-			runtime.free()
-			continue
-		var entry_s := first_apex-15.0
-		var exit_s := last_apex+(70.0 if is_monza else 85.0)
-		var approach_s := first_apex-160.0
-		_arrange_sector(runtime,route.point_at(approach_s),120.0)
-		var motion := await _drive_corner(tree,t,runtime,approach_s,exit_s)
-		var approach_peak := 0.0
-		var corner_minimum := INF
-		var between_apex_peak := 0.0
-		for sample in motion:
-			if sample.x < entry_s:
-				approach_peak = maxf(approach_peak,sample.y)
-			elif sample.x <= last_apex+25.0:
-				corner_minimum = minf(corner_minimum,sample.y)
-			if is_monza and sample.x >= first_apex+12.0 and sample.x <= last_apex-8.0:
-				between_apex_peak = maxf(between_apex_peak,sample.y)
-		var entry_speed := _speed_at(motion,entry_s)
-		var first_apex_speed := _speed_at(motion,first_apex)
-		var last_apex_speed := _speed_at(motion,last_apex)
-		var exit_speed := _speed_at(motion,exit_s)
-		print("CORNER ASSIST %s km/h: peak=%.1f entry=%.1f apex=%.1f/%.1f exit=%.1f between=%.1f" %
-			[track_id,approach_peak,entry_speed,first_apex_speed,last_apex_speed,exit_speed,between_apex_peak])
-		t.expect(approach_peak > 125.0,track_id+" approach reaches a fast entry")
-		t.expect(approach_peak-entry_speed > 20.0,track_id+" speed drops before the corner with gas held")
-		t.expect(exit_speed-corner_minimum > 15.0,track_id+" accelerates again with gas held through the exit")
-		if is_monza:
-			t.expect(is_finite(last_apex_speed) and between_apex_peak < maxf(first_apex_speed,last_apex_speed)+25.0,
-				"Monza does not lurch forward between the two chicane apices")
+func _verify_corner_sector(tree: SceneTree, t: RefCounted, packed: PackedScene, track_id: String,
+		first_turn: int, last_turn: int, exit_distance: float, max_ticks: int = 900) -> Array[Vector2]:
+	var runtime := await _mount_race(tree,t,packed,track_id)
+	if runtime == null:
+		return []
+	var route: RaceRoute = runtime.get("_route")
+	var manifest := _manifest(runtime)
+	var label := "%s T%d–T%d" % [track_id,first_turn,last_turn]
+	var first_apex := _turn_s(manifest,first_turn)
+	var last_apex := _turn_s(manifest,last_turn)
+	t.expect(is_finite(first_apex) and is_finite(last_apex),label+" fixture has actual corner annotations")
+	if not is_finite(first_apex) or not is_finite(last_apex):
 		runtime.free()
-		await tree.process_frame
+		return []
+	var entry_s := first_apex-15.0
+	var exit_s := last_apex+exit_distance
+	var approach_s := first_apex-160.0
+	_arrange_sector(runtime,route.point_at(approach_s),120.0)
+	var motion := await _drive_corner(tree,t,runtime,approach_s,exit_s,max_ticks)
+	var approach_peak := 0.0
+	var corner_minimum := INF
+	var between_apex_peak := 0.0
+	for sample in motion:
+		if sample.x < entry_s:
+			approach_peak = maxf(approach_peak,sample.y)
+		elif sample.x <= last_apex+25.0:
+			corner_minimum = minf(corner_minimum,sample.y)
+		if sample.x >= first_apex+12.0 and sample.x <= last_apex-8.0:
+			between_apex_peak = maxf(between_apex_peak,sample.y)
+	var entry_speed := _speed_at(motion,entry_s)
+	var first_apex_speed := _speed_at(motion,first_apex)
+	var last_apex_speed := _speed_at(motion,last_apex)
+	var exit_speed := _speed_at(motion,exit_s)
+	print("CORNER ASSIST %s km/h: peak=%.1f entry=%.1f apex=%.1f/%.1f exit=%.1f between=%.1f" %
+		[label,approach_peak,entry_speed,first_apex_speed,last_apex_speed,exit_speed,between_apex_peak])
+	t.expect(approach_peak > 125.0,label+" approach reaches a fast entry")
+	t.expect(approach_peak-entry_speed > 20.0,label+" speed drops before the corner with gas held")
+	t.expect(exit_speed-corner_minimum > 15.0,label+" accelerates again with gas held through the exit")
+	if last_turn == first_turn+1:
+		t.expect(is_finite(last_apex_speed) and between_apex_peak < maxf(first_apex_speed,last_apex_speed)+25.0,
+			label+" does not lurch forward between the two chicane apices")
+	runtime.free()
+	await tree.process_frame
+	return motion
+
+func test_held_gas_brakes_in_real_corners(tree: SceneTree, t: RefCounted, packed: PackedScene) -> void:
+	await _verify_corner_sector(tree,t,packed,"sochi-2021",2,2,85.0)
+	await _verify_corner_sector(tree,t,packed,"monza-2026",1,2,70.0)
+
+func test_roggia_holds_speed_between_apices(tree: SceneTree, t: RefCounted, packed: PackedScene) -> void:
+	await _verify_corner_sector(tree,t,packed,"monza-2026",4,5,85.0)
+
+func test_ascari_stays_steerable_with_gas_held(tree: SceneTree, t: RefCounted, packed: PackedScene) -> void:
+	var motion := await _verify_corner_sector(tree,t,packed,"monza-2026",8,10,85.0,1400)
+	var middle_speed := _speed_at(motion,3930.0)
+	print("ASCARI MIDDLE: %.1f km/h at 3930 m" % middle_speed)
+	t.expect(middle_speed > 0.0 and middle_speed < 110.0,"Ascari stays at a steerable speed through the middle bend")
 
 func _hold_gas(tree: SceneTree, ticks: int) -> void:
 	Input.action_press("vehicle_accelerate")
 	for tick in range(ticks):
 		await tree.physics_frame
 	Input.action_release("vehicle_accelerate")
+
+func _sochi_launch_speed(tree: SceneTree, t: RefCounted, packed: PackedScene, player_controls: bool) -> float:
+	var runtime := await _mount_race(tree,t,packed,"sochi-2021")
+	if runtime == null:
+		return NAN
+	var car := runtime.get_vehicle() as TestVehicle
+	runtime.player_input_enabled = player_controls
+	if player_controls:
+		Input.action_press("vehicle_accelerate")
+	else:
+		car.set_controls(1.0,0.0)
+	for tick in range(220):
+		await tree.physics_frame
+		if float(runtime.get("_hint")) >= 150.0:
+			break
+	Input.action_release("vehicle_accelerate")
+	var speed := _body_speed_kph(car)
+	t.expect(float(runtime.get("_hint")) >= 150.0 and car.get_rescue_count() == 0,
+		"Sochi launch reaches 150 m of the opening straight under physical motion")
+	runtime.free()
+	await tree.process_frame
+	return speed
+
+func test_sochi_launch_does_not_inherit_last_turn_exit(tree: SceneTree, t: RefCounted, packed: PackedScene) -> void:
+	var ordinary := await _sochi_launch_speed(tree,t,packed,false)
+	var assisted := await _sochi_launch_speed(tree,t,packed,true)
+	print("SOCHI OPENING STRAIGHT at 150 m: ordinary=%.1f player=%.1f km/h" % [ordinary,assisted])
+	t.expect(ordinary > 250.0 and absf(assisted-ordinary) < 2.0,
+		"a fresh Sochi attempt does not inherit exit braking from behind the spawn")
+
+func test_sochi_last_turn_releases_gradually_after_driving_it(tree: SceneTree, t: RefCounted, packed: PackedScene) -> void:
+	var runtime := await _mount_race(tree,t,packed,"sochi-2021")
+	if runtime == null:
+		return
+	var route: RaceRoute = runtime.get("_route")
+	var start := _turn_s(_manifest(runtime),18)-120.0
+	var line := route.get_length_m()
+	_arrange_sector(runtime,route.point_at(start),120.0)
+	var motion := await _drive_corner(tree,t,runtime,start,line+25.0)
+	var at_line := _speed_at(motion,line)
+	var beyond_line := _speed_at(motion,line+25.0)
+	print("SOCHI ACTUAL T18 EXIT: line=%.1f 25m later=%.1f km/h" % [at_line,beyond_line])
+	t.expect(at_line < 165.0 and beyond_line > at_line+5.0,
+		"driving T18 still gives a gradual release that continues across the line")
+	runtime.free()
+	await tree.process_frame
 
 func test_pit_does_not_inherit_main_limit(tree: SceneTree, t: RefCounted, packed: PackedScene) -> void:
 	var runtime := await _mount_race(tree,t,packed,"sochi-2021")
@@ -314,6 +376,10 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 	var driving_was_enabled: bool = router.is_driving_enabled()
 	router.set_driving_enabled(true)
 	await test_held_gas_brakes_in_real_corners(tree,t,packed)
+	await test_roggia_holds_speed_between_apices(tree,t,packed)
+	await test_ascari_stays_steerable_with_gas_held(tree,t,packed)
+	await test_sochi_launch_does_not_inherit_last_turn_exit(tree,t,packed)
+	await test_sochi_last_turn_releases_gradually_after_driving_it(tree,t,packed)
 	await test_pit_does_not_inherit_main_limit(tree,t,packed)
 	await test_wrong_way_ignores_corner_limit(tree,t,packed)
 	await test_corner_assist_lifecycle(tree,t,packed)

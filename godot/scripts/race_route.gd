@@ -4,9 +4,12 @@ extends RefCounted
 const SEARCH_M := 150.0
 const CORNER_SAMPLE_HALF_SPAN_M := 8.0
 const CORNER_APPROACH_DECEL_MPS2 := 12.0
-const CORNER_EXIT_ACCEL_MPS2 := 8.0
 const CORNER_LATERAL_ACCEL_MPS2 := 6.0
 const MIN_CORNER_SPEED_MPS := 5.0
+const SHARP_CURVATURE := 0.025
+const SHORT_CORNER_LINK_M := 32.0
+const MAX_CURVED_CORNER_LINK_M := 200.0
+const MIN_CORNER_LINK_TURN_RAD := PI/4.0
 var _length := 0.0
 var _control := 0.0
 var _main: Array[Dictionary] = []
@@ -133,10 +136,45 @@ func _main_position_xz_at(native_s_m: float) -> Vector2:
 	var point := start.lerp(end,blend)
 	return Vector2(point.x,point.z)
 
+func _curvature_speed_squared(curvature: float) -> float:
+	if curvature > 0.000001:
+		return maxf(MIN_CORNER_SPEED_MPS*MIN_CORNER_SPEED_MPS,CORNER_LATERAL_ACCEL_MPS2/curvature)
+	return INF
+
+func _limit_linked_corner_gaps(sharp_stations: Array[int], curvatures: PackedFloat64Array) -> void:
+	var sample_count := _main.size()
+	for i in range(sharp_stations.size()):
+		var before := sharp_stations[i]
+		var after := sharp_stations[(i+1)%sharp_stations.size()]
+		var steps := posmod(after-before,sample_count)
+		var distance := fposmod(float(_main[after].s)-float(_main[before].s),_length)
+		if steps <= 1 or distance > MAX_CURVED_CORNER_LINK_M:
+			continue
+		var gap_limit := INF
+		if distance <= SHORT_CORNER_LINK_M:
+			# The short gap between sharp shoulders still belongs to the chicane.
+			gap_limit = maxf(_corner_speed_squared[before],_corner_speed_squared[after])
+		else:
+			# A longer, still-turning connector needs its actual lateral speed
+			# limit. Standalone gentle curves keep the ordinary curvature fade.
+			var total_turn := 0.0
+			for offset in range(1,steps):
+				var sample := (before+offset)%sample_count
+				total_turn += curvatures[sample]*_main_segment_length(sample)
+			if total_turn < MIN_CORNER_LINK_TURN_RAD:
+				continue
+		for offset in range(1,steps):
+			var sample := (before+offset)%sample_count
+			var local_limit := _curvature_speed_squared(curvatures[sample])
+			_corner_speed_squared[sample] = minf(_corner_speed_squared[sample],minf(gap_limit,local_limit))
+
 func _build_corner_speed_profile() -> void:
 	var count := _main.size()
 	_corner_speed_squared.resize(count)
 	_corner_speed_squared.fill(INF)
+	var sharp_stations: Array[int] = []
+	var curvatures := PackedFloat64Array()
+	curvatures.resize(count)
 	for index in range(count):
 		var station: float = _main[index].s
 		var center: Vector3 = _main[index].p
@@ -148,22 +186,18 @@ func _build_corner_speed_profile() -> void:
 		if incoming_m < 0.1 or outgoing_m < 0.1:
 			continue
 		var curvature := absf(incoming.angle_to(outgoing))/(0.5*(incoming_m+outgoing_m))
-		var effective_curvature := curvature*smoothstep(0.012,0.025,curvature)
-		if effective_curvature > 0.000001:
-			_corner_speed_squared[index] = maxf(MIN_CORNER_SPEED_MPS*MIN_CORNER_SPEED_MPS,
-				CORNER_LATERAL_ACCEL_MPS2/effective_curvature)
-	# The second sweep in each direction carries the envelope across the seam.
-	# Backward braking prepares the entry; forward recovery softens the exit.
+		curvatures[index] = curvature
+		if curvature >= SHARP_CURVATURE:
+			sharp_stations.append(index)
+		var effective_curvature := curvature*smoothstep(0.012,SHARP_CURVATURE,curvature)
+		_corner_speed_squared[index] = _curvature_speed_squared(effective_curvature)
+	_limit_linked_corner_gaps(sharp_stations,curvatures)
+	# The second sweep carries the upcoming braking envelope across the seam.
 	for _sweep in range(2):
 		for index in range(count-1,-1,-1):
 			var next := (index+1)%count
 			var brake_budget := 2.0*CORNER_APPROACH_DECEL_MPS2*_main_segment_length(index)
 			_corner_speed_squared[index] = minf(_corner_speed_squared[index],_corner_speed_squared[next]+brake_budget)
-	for _sweep in range(2):
-		for index in range(count):
-			var next := (index+1)%count
-			var recovery_budget := 2.0*CORNER_EXIT_ACCEL_MPS2*_main_segment_length(index)
-			_corner_speed_squared[next] = minf(_corner_speed_squared[next],_corner_speed_squared[index]+recovery_budget)
 
 func corner_speed_limit_mps(s_m: float, lane: String) -> float:
 	if lane != "main" or _corner_speed_squared.is_empty() or not is_finite(s_m):

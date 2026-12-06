@@ -66,6 +66,18 @@ func test_corner_limit_preserves_manual_brake_and_reverse(tree: SceneTree, t: Re
 	await _ticks(tree,60)
 	t.expect(absf(_signed_speed(car)) < 0.05, "corner limit on its own does not engage reverse from rest")
 
+func test_fractional_brake_never_weakens_corner_braking(tree: SceneTree, t: RefCounted, car: CharacterBody3D, spawn: Transform3D) -> void:
+	var speeds: Array[float] = []
+	for strength: float in [0.0,0.05,0.25,1.0]:
+		car.call("prepare_rolling_start",spawn,20.0)
+		car.call("set_controls",-strength,0.0,8.0)
+		await _ticks(tree,18)
+		speeds.append(_signed_speed(car))
+	t.expect(speeds[1] <= speeds[0]+0.05 and speeds[2] <= speeds[0]+0.05,
+		"light manual brake must not slow the car less than lifting both pedals: "+str(speeds))
+	t.expect(speeds[2] <= speeds[1]+0.05 and speeds[3] < speeds[2]-0.5,
+		"greater manual braking stays monotone and can exceed the assistance: "+str(speeds))
+
 func _rim_normal(mesh_node: MeshInstance3D, center: Vector3) -> Vector3:
 	var arrays := mesh_node.mesh.surface_get_arrays(0)
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -250,6 +262,7 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 		await test_corner_limit_slows_held_gas(tree,t,car,spawn)
 		await test_corner_limit_skips_adequate_speed(tree,t,car,spawn)
 		await test_corner_limit_preserves_manual_brake_and_reverse(tree,t,car,spawn)
+		await test_fractional_brake_never_weakens_corner_braking(tree,t,car,spawn)
 
 	# Swept CharacterBody motion at genuine accumulated high speed, no teleports.
 	var wall := StaticBody3D.new()
