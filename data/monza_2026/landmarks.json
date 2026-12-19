@@ -38,7 +38,7 @@
           0.0
         ]
       ],
-      "height_m": 15,
+      "height_m": 10,
       "source_ids": [
         "monza-osm-environment-2026",
         "monza-reconstruction-2026"
@@ -627,7 +627,7 @@
           0.0
         ]
       ],
-      "height_m": 8,
+      "height_m": 16,
       "source_ids": [
         "monza-osm-environment-2026",
         "monza-reconstruction-2026"

@@ -52,6 +52,50 @@ class MonzaEnvironmentTests(unittest.TestCase):
     def build(self):
         return self.module.build_monza_environment(self.scene, self.track, self.landmarks, self.layout)
 
+    def building_mesh(self, landmark_id):
+        self.layout["tree_count"] = 0
+        objects = self.build()
+        return next(obj for obj in objects if obj.get("landmark_id") == landmark_id)
+
+    def test_pit_front_has_sloped_glass_and_paved_apron(self):
+        obj = self.building_mesh("monza_pit_building")
+        glass = [p for p in obj.data.polygons
+                 if obj.data.materials[p.material_index].get("logical_name") == "PitGlass"
+                 and p.normal.x < -.9]
+        self.assertTrue(glass)
+        self.assertTrue(all(-.4 < p.normal.z < -.08 for p in glass),
+                        "Above the garage doors the glazing must lean out towards pit")
+        tree = mesh_tree([obj])
+        for station in (258, 282, 350, 484):
+            section = min(sample_sections(self.track.pit, 1), key=lambda s: abs(s.s_m-station))
+            right = Vector(edge_points(section)[1])
+            for offset in (.1, 2.5, 5.0):
+                point = right - Vector(section.left)*offset
+                hit, normal, face, _ = tree.ray_cast(point + Vector((0,0,.4)), Vector((0,0,-1)), .6)
+                self.assertIsNotNone(hit, f"Unpaved gap at pit station {station}, offset {offset}")
+                self.assertGreater(normal.z, .9)
+                self.assertEqual(obj.data.materials[obj.data.polygons[face].material_index].get("logical_name"),
+                                 "BarrierConcrete")
+
+    def test_race_club_has_balconies_and_open_rooftop(self):
+        obj = self.building_mesh("monza_building_194458105")
+        tree = mesh_tree([obj])
+        # At northing 425 the front edge is x ≈ 113; the camera looks east from the pit.
+        for z in (4.0, 7.8, 11.6):
+            hit = tree.ray_cast(Vector((114,425,z+1.6)), Vector((0,0,-1)), 1.8)[0]
+            self.assertIsNotNone(hit, f"Missing open balcony floor at {z} m")
+            self.assertAlmostEqual(hit.z, z, delta=.06)
+        for z in (6.2, 9.9):
+            hit, _, face, _ = tree.ray_cast(Vector((100,425,z)), Vector((1,0,0)), 30)
+            self.assertIsNotNone(hit)
+            self.assertGreater(hit.x, 114.5, "Glazing must be behind the balcony")
+            self.assertEqual(obj.data.materials[obj.data.polygons[face].material_index].get("logical_name"), "PitGlass")
+        self.assertIsNone(tree.ray_cast(Vector((108,425,14)), Vector((1,0,0)), 10)[0],
+                          "The upper terrace must be open between columns")
+        hit, normal, _, _ = tree.ray_cast(Vector((114,425,14)), Vector((0,0,1)), 3)
+        self.assertIsNotNone(hit, "Terrace must be covered")
+        self.assertLess(normal.z, -.9)
+
     def test_first_environment_pass_refuses_shared_road_before_any_mutation(self):
         helpers = require_module("tools.blender.scene_helpers")
         other = bpy.data.scenes.new("UNRELATED_SOCHI_PREVIEW")

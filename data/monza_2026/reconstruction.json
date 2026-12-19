@@ -151,7 +151,7 @@
       "id": "monza_pit_building",
       "way_id": 34404652,
       "kind": "pit",
-      "height_m": 15
+      "height_m": 10
     },
     {
       "id": "monza_main_grandstand",
@@ -235,7 +235,7 @@
       "id": "monza_building_194458105",
       "way_id": 194458105,
       "kind": "pit",
-      "height_m": 8
+      "height_m": 16
     },
     {
       "id": "monza_building_219396377",

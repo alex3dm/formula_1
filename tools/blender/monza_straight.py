@@ -1,0 +1,168 @@
+"""Trackside shells for Monza's September 2026 start straight, in ENU metres."""
+import math
+
+from mathutils import Vector
+
+from tools.track.model import edge_points
+
+UP = Vector((0, 0, 1))
+
+
+def _edges(ring):
+    return zip(ring, ring[1:] + ring[:1])
+
+
+def _ccw(ring):
+    area = sum(a.x*b.y - b.x*a.y for a, b in _edges(ring))
+    return ring if area > 0 else list(reversed(ring))
+
+
+def _wall(batch, material, a, b, top_b, top_a):
+    # A canted facade and a soffit must retain their outward winding, even in metal.
+    batch.add(material, [a, b, top_b, top_a], [(0, 1, 2, 3)])
+
+
+def _slab(batch, ring, thickness, top, fascia=None, underside=None):
+    ring = _ccw(ring)
+    upper = [p + UP*thickness for p in ring]
+    face = tuple(range(len(ring)))
+    batch.add(underside or top, ring, [face[::-1]])
+    batch.add(top, upper, [face])
+    for (a, b), (c, d) in zip(_edges(ring), _edges(upper)):
+        _wall(batch, fascia or top, a, b, d, c)
+
+
+class _Front:
+    """Local metres: x along the building towards north, depth away from the road."""
+    def __init__(self, points, road):
+        a, b = max(_edges(points), key=lambda ab: (ab[1]-ab[0]).length_squared)
+        along = (b-a).normalized()
+        self.along = along if along.y > 0 else -along
+        self.back = Vector((-self.along.y, self.along.x, 0))
+        center = sum(points, Vector()) / len(points)
+        nearest = min(road, key=lambda s: (Vector(s.center)-center).length_squared)
+        if (Vector(nearest.center)-center).dot(self.back) > 0:
+            self.back.negate()
+        xs = [p.dot(self.along) for p in points]
+        ys = [p.dot(self.back) for p in points]
+        self.origin = self.along*min(xs) + self.back*min(ys) + UP*center.z
+        self.length = max(xs)-min(xs)
+        self.depth = max(ys)-min(ys)
+
+    def point(self, x, depth, z):
+        return self.origin + self.along*x + self.back*depth + UP*z
+
+
+def _projection(point, line):
+    """Fractional segment index and projected point, including both ends."""
+    best = None
+    for i, (a, b) in enumerate(zip(line, line[1:])):
+        delta = b-a
+        t = min(1, max(0, (point-a).dot(delta)/delta.length_squared))
+        q = a + delta*t
+        distance = (point-q).length_squared
+        if best is None or distance < best[0]:
+            best = distance, i+t, q
+    return best[1:]
+
+
+def _apron(batch, a, b, pit_edge):
+    start, first = _projection(a, pit_edge)
+    end, last = _projection(b, pit_edge)
+    if start > end:
+        start, end, first, last, a, b = end, start, last, first, b, a
+    rows = [(a, first)]
+    for i in range(math.floor(start)+1, math.ceil(end)):
+        rows.append((a.lerp(b, (i-start)/(end-start)), pit_edge[i]))
+    rows.append((b, last))
+    for (p, q), (r, s) in zip(rows, rows[1:]):
+        batch.add('BarrierConcrete', _ccw([p, q, s, r]), [(0, 1, 2, 3)])
+
+
+def _door_bays(batch, a, b, height):
+    count = max(1, round((b-a).length/5.45))
+    for i in range(count):
+        p, q = a.lerp(b, i/count), a.lerp(b, (i+1)/count)
+        jamb = p.lerp(q, .09)
+        _wall(batch, 'PitFacade', p, jamb, jamb+UP*height, p+UP*height)
+        _wall(batch, 'PitDoor', jamb, q, q+UP*height, jamb+UP*height)
+
+
+def pit_building(batch, item, pit):
+    ring = _ccw([Vector(p) for p in item.footprint_enu])
+    frame = _Front(ring, pit)
+    front_edges = [i for i, (a, b) in enumerate(_edges(ring))
+                   if (b-a).cross(UP).normalized().dot(-frame.back) > .9]
+    front_corners = {j for i in front_edges for j in (i, (i+1) % len(ring))}
+    shifted = [p-frame.back if i in front_corners else p for i, p in enumerate(ring)]
+    pit_edge = [Vector(edge_points(s)[1]) for s in pit]
+    for i, ((a, b), (upper_a, upper_b)) in enumerate(zip(_edges(ring), _edges(shifted))):
+        if i not in front_edges:
+            _wall(batch, 'PitFacade', a, b, b+UP*4.2, a+UP*4.2)
+            _wall(batch, 'PitFacade', a+UP*4.2, b+UP*4.2, upper_b+UP*9, upper_a+UP*9)
+            continue
+        _apron(batch, a, b, pit_edge)
+        _door_bays(batch, a, b, 3.8)
+        _wall(batch, 'RoofMetal', a+UP*3.8, b+UP*3.8, b+UP*4.2, a+UP*4.2)
+        panels = max(1, round((b-a).length/2.7))
+        for panel in range(panels):
+            p, q = a.lerp(b, panel/panels), a.lerp(b, (panel+1)/panels)
+            jamb = p.lerp(q, .045)
+            low, high = UP*4.2, UP*9 - frame.back
+            _wall(batch, 'RoofMetal', p+low, jamb+low, jamb+high, p+high)
+            for z0, z1, material in ((0,.45,'PitGlass'), (.45,.473,'RoofMetal'),
+                                     (.473,.77,'PitGlass'), (.77,.79,'RoofMetal'), (.79,1,'PitGlass')):
+                d0, d1 = low.lerp(high,z0), low.lerp(high,z1)
+                _wall(batch, material, jamb+d0, q+d0, q+d1, jamb+d1)
+    _slab(batch, [p+UP*9 for p in shifted], item.height_m-9, 'RoofMetal', 'PitFacade')
+
+
+def _club_outline(frame, near, z):
+    # South corner facing the straight is rounded; the paddock side stays square.
+    r = 6.0
+    outline = [(r,near), (frame.length,near), (frame.length,frame.depth), (0,frame.depth)]
+    for i in range(10):
+        angle = math.pi + i*math.pi/20
+        outline.append((r+r*math.cos(angle), near+r+r*math.sin(angle)))
+    return _ccw([frame.point(x,y,z) for x,y in outline])
+
+
+def _railing(batch, a, b, height=1.05):
+    for z in (.48, height):
+        batch.bar('FenceSteel', a+UP*z, b+UP*z, .07, .065)
+    count = max(1, math.ceil((b-a).length/2.8))
+    for i in range(count):
+        p = a.lerp(b, i/count)
+        batch.bar('FenceSteel', p, p+(b-a).normalized()*.075, .075, height)
+
+
+def _club_glazing(batch, ring, height):
+    for a, b in _edges(ring):
+        count = max(1, round((b-a).length/2.6))
+        for i in range(count):
+            p, q = a.lerp(b, i/count), a.lerp(b, (i+1)/count)
+            jamb = p.lerp(q,.05)
+            _wall(batch, 'PitFacade', p, jamb, jamb+UP*height, p+UP*height)
+            _wall(batch, 'PitGlass', jamb, q, q+UP*height, jamb+UP*height)
+
+
+def race_club(batch, item, pit):
+    points = [Vector(p) for p in item.footprint_enu]
+    frame = _Front(points, pit)
+    for a, b in _edges(_club_outline(frame, 1.3, 0)):
+        _door_bays(batch, a, b, 3.65)
+    for floor in (4.0, 7.8, 11.6):
+        _slab(batch, _club_outline(frame, 0, floor-.35), .35, 'PitFacade', 'RoofMetal')
+        for a, b in _edges(_club_outline(frame, 0, floor)):
+            _railing(batch, a, b)
+        if floor < 11:
+            _club_glazing(batch, _club_outline(frame, 2.45, floor), 3.45)
+    roof_base = item.height_m-.30
+    for i in range(10):
+        x = 1.5 + (frame.length-3)*i/9
+        for depth in (3.4 if i else 5.2, frame.depth-1):
+            p = frame.point(x,depth,11.6)
+            batch.bar('FenceSteel', p, p+frame.along*.18, .18, roof_base-11.6)
+        batch.bar('FenceSteel', frame.point(x,-.7,roof_base-.22),
+                  frame.point(x,frame.depth,roof_base-.22), .16, .22)
+    _slab(batch, _club_outline(frame, -.85, roof_base), .30, 'RoofMetal', underside='FenceSteel')

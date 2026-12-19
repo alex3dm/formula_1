@@ -15,9 +15,10 @@ from mathutils.kdtree import KDTree
 from tools.blender.environment import _frame, _inside
 from tools.blender.infrastructure import _wall_box
 from tools.blender.materials import MONZA_PALETTE
+from tools.blender import monza_straight
 from tools.blender.scene_helpers import collection, mesh_object, owned_material, replace_generated, scene_owner, tag
 from tools.prepare_monza import ordered_route
-from tools.track.model import sample_sections
+from tools.track.model import SURFACE_SPACING_M, sample_sections
 
 ROOT = Path(__file__).resolve().parents[2]
 ESTIMATES = ['monza-environment-estimates-2026']
@@ -81,14 +82,18 @@ class _Batch:
         return obj
 
 
-def _building(scene, item, roads):
+def _building(scene, item, roads, pit):
     batch = _Batch()
     points = [Vector(p) for p in item.footprint_enu]
     if sum(a.x*b.y-b.x*a.y for a,b in zip(points,points[1:]+points[:1]))<0:
         points.reverse()
     center,u,v = _frame(points)
     height = item.height_m
-    if item.kind == 'grandstand':
+    if item.id == 'monza_pit_building':
+        monza_straight.pit_building(batch, item, pit)
+    elif item.id == 'monza_building_194458105':
+        monza_straight.race_club(batch, item, pit)
+    elif item.kind == 'grandstand':
         xs = [(p-center).dot(u) for p in points]
         ys = [(p-center).dot(v) for p in points]
         lo,hi = min(xs),max(xs)
@@ -372,7 +377,8 @@ def build_monza_environment(scene, track, landmarks, layout: dict) -> list[bpy.t
         raise ValueError('Wrong layout epoch or insufficient estimated clearance')
     replace_generated(scene,'environment')
     roads = sample_sections(track.main,5)+sample_sections(track.pit,5)
-    objects = [_building(scene,item,roads) for item in landmarks]
+    pit = sample_sections(track.pit, SURFACE_SPACING_M)
+    objects = [_building(scene,item,roads,pit) for item in landmarks]
     objects.extend(_oval(scene,layout['oval_paths'],layout,roads))
     objects.extend(_forest(scene,track,landmarks,layout,roads))
     objects.extend(_dressing(scene,track,layout))
