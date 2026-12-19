@@ -1,5 +1,6 @@
 """Measure Monza's real meshes, repeated planting and exported resources."""
 import json
+import math
 from pathlib import Path
 import tempfile
 import unittest
@@ -24,6 +25,18 @@ def mesh_tree(objects):
         base = len(vertices)
         vertices.extend(obj.matrix_world @ v.co for v in obj.data.vertices)
         faces.extend(tuple(base+i for i in p.vertices) for p in obj.data.polygons)
+    return BVHTree.FromPolygons(vertices, faces)
+
+
+def road_volume(sections, low, high, *, closed=False):
+    vertices, faces = [], []
+    for a,b in zip(sections, sections[1:] + (sections[:1] if closed else [])):
+        la,ra = [Vector(p) for p in edge_points(a)]
+        lb,rb = [Vector(p) for p in edge_points(b)]
+        base = len(vertices)
+        vertices.extend(p+Vector((0,0,z)) for z in (low,high) for p in (la,ra,rb,lb))
+        faces.extend(tuple(base+i for i in f) for f in
+                     ((0,1,2,3),(4,7,6,5),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)))
     return BVHTree.FromPolygons(vertices, faces)
 
 
@@ -96,6 +109,37 @@ class MonzaEnvironmentTests(unittest.TestCase):
         self.assertIsNotNone(hit, "Terrace must be covered")
         self.assertLess(normal.z, -.9)
 
+    def test_podium_deck_clears_full_pit_width(self):
+        obj = self.building_mesh("monza_building_219396377")
+        tree = mesh_tree([obj])
+        axis = Vector((81.868,165.640,.01))  # pit s=282 m in source ENU
+        up = Vector((0,0,1))
+        hit, normal, _, _ = tree.ray_cast(axis, up, 12)
+        self.assertIsNotNone(hit, "Deck must still overhang the pit axis")
+        self.assertAlmostEqual(hit.z, 5.0, delta=.05, msg="First hit must be the underside")
+        self.assertLess(normal.z, -.9)
+        sections = [s for s in sample_sections(self.track.pit,.5) if 265 <= s.s_m <= 300]
+        self.assertEqual(tree.overlap(road_volume(sections,-.01,4.95)), [])
+        # Also catch geometry wholly contained inside a clearance cell.
+        low = [obj.matrix_world @ v.co for v in obj.data.vertices if v.co.z < 4.95]
+        self.assertTrue(low)
+        self.assertLess(min(p.z for p in low), .02, "Deck must have a ground support")
+        self.assertTrue(all(math.hypot(p.x-77.014,p.y-166.012) <= .51 for p in low))
+        # Measure to the actual pier from the nearest left pit edge at two heights.
+        left = Vector((-.99483,.10158,0))
+        for z in (.08,4.9):
+            origin = Vector((81.855,165.518,z)) + left*3
+            hit = tree.ray_cast(origin, left, 3)[0]
+            self.assertIsNotNone(hit)
+            self.assertAlmostEqual((hit-origin).length, 1.37, delta=.04)
+        main_edge = Vector((63.542,167.389,1.0)) - left*6
+        hit = tree.ray_cast(main_edge, -left, 9)[0]
+        self.assertIsNotNone(hit)
+        self.assertAlmostEqual((hit-main_edge).length, 7.04, delta=.05)
+        hit = tree.ray_cast(Vector((87,165,.01)), up, 8)[0]
+        self.assertIsNotNone(hit, "The access bridge must reach across pit towards the garages")
+        self.assertAlmostEqual(hit.z, 5, delta=.05)
+
     def test_first_environment_pass_refuses_shared_road_before_any_mutation(self):
         helpers = require_module("tools.blender.scene_helpers")
         other = bpy.data.scenes.new("UNRELATED_SOCHI_PREVIEW")
@@ -149,21 +193,9 @@ class MonzaEnvironmentTests(unittest.TestCase):
         hit = tree.ray_cast(Vector((721.460, 1085.960, .05)), Vector((0,0,1)), 20)[0]
         self.assertIsNotNone(hit, "The old oval must visibly cross OVER the modern road")
         self.assertGreaterEqual(hit.z, 4-.01, "Use underside/low bank edge, not deck centre")
-        vertices, faces = [], []
         for path in (self.track.main, self.track.pit):
-            sections = sample_sections(path, 5)
-            pairs = list(zip(sections, sections[1:]))
-            if path.closed:
-                pairs.append((sections[-1], sections[0]))
-            for a,b in pairs:
-                la,ra = [Vector(p) for p in edge_points(a)]
-                lb,rb = [Vector(p) for p in edge_points(b)]
-                base = len(vertices)
-                vertices.extend(p+Vector((0,0,z)) for z in (.05,3.99) for p in (la,ra,rb,lb))
-                faces.extend(tuple(base+i for i in f) for f in
-                             ((0,1,2,3),(4,7,6,5),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)))
-        corridor = BVHTree.FromPolygons(vertices, faces)
-        self.assertEqual(tree.overlap(corridor), [], "No tree, pier or oval wall in the driving volume")
+            corridor = road_volume(sample_sections(path,5),.05,3.99,closed=path.closed)
+            self.assertEqual(tree.overlap(corridor), [], "No tree, pier or oval wall in the driving volume")
 
     def test_monza_materials_are_exportable_and_attributed(self):
         self.assertTrue(callable(getattr(self.materials, "create_monza_materials", None)),

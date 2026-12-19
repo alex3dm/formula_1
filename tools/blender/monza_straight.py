@@ -166,3 +166,50 @@ def race_club(batch, item, pit):
         batch.bar('FenceSteel', frame.point(x,-.7,roof_base-.22),
                   frame.point(x,frame.depth,roof_base-.22), .16, .22)
     _slab(batch, _club_outline(frame, -.85, roof_base), .30, 'RoofMetal', underside='FenceSteel')
+
+
+def podium(batch, item, pit, garage):
+    center = Vector(item.position_enu)
+    pit_axis = [Vector(s.center) for s in pit]
+    station, _ = _projection(center, pit_axis)
+    a, b = pit_axis[int(station):int(station)+2]
+    left = UP.cross(b-a).normalized()
+    pier = center + left*.4
+    shaft = [pier + Vector((.5*math.cos(i*math.tau/24), .5*math.sin(i*math.tau/24), 0))
+             for i in range(24)]
+    _slab(batch, shaft, 5, 'FenceSteel')
+
+    deck = _ccw([Vector(p) + UP*5 for p in item.footprint_enu])
+    _slab(batch, deck, .5, 'PitFacade', 'KerbRed', 'FenceSteel')
+    toward_boxes = -left
+    openings = set()
+    if garage:
+        footprint = [Vector(p) for p in garage.footprint_enu]
+        _, landing = _projection(center, footprint + footprint[:1])
+        toward_boxes = (landing-center).normalized()
+        across = UP.cross(toward_boxes)
+        # Carry each edge of the doorway right up to the garage. Adjacent spans
+        # share their end points, so no floor overlays the round deck or the pit.
+        for i, (a, b) in enumerate(_edges(deck)):
+            mid = (a+b)/2-center
+            if mid.dot(toward_boxes) > 0 and abs(mid.dot(across)) < 1:
+                openings.add(i)
+        for i in sorted(openings):
+            a, b = deck[i], deck[(i+1) % len(deck)]
+            end_a = landing + across*(a-center).dot(across) + UP*5
+            end_b = landing + across*(b-center).dot(across) + UP*5
+            _slab(batch, [a,b,end_b,end_a], .5, 'PitFacade', 'FenceSteel')
+            if (i-1) % len(deck) not in openings:
+                _railing(batch, a+UP*.5, end_a+UP*.5)
+            if (i+1) % len(deck) not in openings:
+                _railing(batch, b+UP*.5, end_b+UP*.5)
+    for i, (a, b) in enumerate(_edges(deck)):
+        if i not in openings:
+            _railing(batch, a+UP*.5, b+UP*.5)
+    along = UP.cross(toward_boxes)
+    floor = center + UP*5.5
+    backdrop = floor + toward_boxes*1.65
+    batch.bar('BoardBlack', backdrop-along*2.85, backdrop+along*2.85, .14, item.height_m-5.5)
+    for i, height in ((-1,.32), (0,.52), (1,.22)):
+        step = floor + along*1.18*i
+        batch.bar('PitFacade', step-along*.57, step+along*.57, 1.05, height)
