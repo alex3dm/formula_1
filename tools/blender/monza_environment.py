@@ -95,6 +95,8 @@ def _building(scene, item, roads, pit, garage):
         monza_straight.race_club(batch, item, pit)
     elif item.id == 'monza_building_219396377':
         monza_straight.podium(batch, item, pit, garage)
+    elif item.id == 'monza_main_grandstand':
+        monza_straight.centrale(batch, item, roads)
     elif item.kind == 'grandstand':
         xs = [(p-center).dot(u) for p in points]
         ys = [(p-center).dot(v) for p in points]
@@ -378,10 +380,12 @@ def build_monza_environment(scene, track, landmarks, layout: dict) -> list[bpy.t
     if layout.get('historical_epoch') != '2026-11-29' or layout['bridge_clearance_m']<4:
         raise ValueError('Wrong layout epoch or insufficient estimated clearance')
     replace_generated(scene,'environment')
-    roads = sample_sections(track.main,5)+sample_sections(track.pit,5)
+    main = sample_sections(track.main,5)
+    roads = main+sample_sections(track.pit,5)
     pit = sample_sections(track.pit, SURFACE_SPACING_M)
     garage = next((item for item in landmarks if item.id == 'monza_pit_building'), None)
-    objects = [_building(scene,item,roads,pit,garage) for item in landmarks]
+    objects = [_building(scene,item,main if item.id == 'monza_main_grandstand' else roads,pit,garage)
+               for item in landmarks]
     objects.extend(_oval(scene,layout['oval_paths'],layout,roads))
     objects.extend(_forest(scene,track,landmarks,layout,roads))
     objects.extend(_dressing(scene,track,layout))

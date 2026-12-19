@@ -136,8 +136,8 @@ def _railing(batch, a, b, height=1.05):
         batch.bar('FenceSteel', p, p+(b-a).normalized()*.075, .075, height)
 
 
-def _club_glazing(batch, ring, height):
-    for a, b in _edges(ring):
+def _glazed_walls(batch, ring, height):
+    for a, b in _edges(_ccw(ring)):
         count = max(1, round((b-a).length/2.6))
         for i in range(count):
             p, q = a.lerp(b, i/count), a.lerp(b, (i+1)/count)
@@ -156,7 +156,7 @@ def race_club(batch, item, pit):
         for a, b in _edges(_club_outline(frame, 0, floor)):
             _railing(batch, a, b)
         if floor < 11:
-            _club_glazing(batch, _club_outline(frame, 2.45, floor), 3.45)
+            _glazed_walls(batch, _club_outline(frame, 2.45, floor), 3.45)
     roof_base = item.height_m-.30
     for i in range(10):
         x = 1.5 + (frame.length-3)*i/9
@@ -213,3 +213,71 @@ def podium(batch, item, pit, garage):
     for i, height in ((-1,.32), (0,.52), (1,.22)):
         step = floor + along*1.18*i
         batch.bar('PitFacade', step-along*.57, step+along*.57, 1.05, height)
+
+
+def _rectangle(frame, x0, x1, y0, y1, z):
+    return [frame.point(x,y,z) for x,y in ((x0,y0),(x1,y0),(x1,y1),(x0,y1))]
+
+
+def _chairs(batch, frame, start, end, depth, z):
+    count = max(1, round((end-start)/.53))
+    for i in range(count):
+        x0 = start + (end-start)*i/count + .035
+        x1 = start + (end-start)*(i+1)/count - .035
+        pan = _rectangle(frame, x0,x1,depth+.34,depth+1.00,z+.17)
+        batch.add('SeatPale', _ccw(pan), [(0,1,2,3)])
+        # Light moulded backs with clipped shoulders, visible from pit level.
+        back = [frame.point(x,depth+dy,z+h) for x,dy,h in
+                ((x0,.98,.15),(x1,.98,.15),(x1,1.04,.43),(x1-.06,1.05,.50),
+                 (x0+.06,1.05,.50),(x0,1.04,.43))]
+        batch.add('PitFacade', back, [tuple(range(6))])
+
+
+def centrale(batch, item, main):
+    frame = _Front([Vector(p) for p in item.footprint_enu], main)
+    length, middle = frame.length, frame.length/2
+    front_row, run, rise = 2.2, 1.10, .34
+    aisles = [(length*.25-.80, length*.25+.80), (middle-2.1, middle+2.1),
+              (length*.75-.80, length*.75+.80)]
+    blocks = list(zip([.45] + [b for _,b in aisles], [a for a,_ in aisles] + [length-.45]))
+    for row in range(12):
+        depth, z = front_row + row*run, 2.7 + row*rise
+        for a,b in blocks:
+            _slab(batch, _rectangle(frame,a,b,depth,depth+run,z-rise), rise, 'BarrierConcrete')
+            _chairs(batch, frame, a,b,depth,z)
+        for a,b in aisles:
+            for half in range(2):
+                y = depth + half*run/2
+                _slab(batch, _rectangle(frame,a,b,y,y+run/2,z-rise+half*rise/2),
+                      rise/2, 'RunoffGravel', 'PitFacade')
+
+    # Elevated front concourse and mirrored flights up to the middle entrance.
+    _slab(batch, _rectangle(frame,0,length,.65,front_row,2.14), .39, 'PitFacade')
+    for a,b in ((0,middle-2.4), (middle+2.4,length)):
+        _railing(batch, frame.point(a,.7,2.53), frame.point(b,.7,2.53))
+    for direction in (-1,1):
+        for step in range(13):
+            x = middle + direction*(2.3+(12-step)*.36)
+            _slab(batch, _rectangle(frame,x-.18,x+.18,-.9,.65,.195*step),
+                  .195, 'BarrierConcrete')
+    _slab(batch, _rectangle(frame,middle-2.48,middle+2.48,-.9,.65,2.14), .39, 'PitFacade')
+    for i in range(9):
+        x = .5 + (length-1)*i/8
+        p = frame.point(x,1.8,0)
+        batch.bar('PitFacade', p, p+frame.along*.40, .55, 2.14)
+    gallery = _rectangle(frame,0,length,15.4,frame.depth,0)
+    _slab(batch, gallery, 7.25, 'PitFacade')
+    _glazed_walls(batch, [p+UP*7.25 for p in gallery], 1.86)
+    _slab(batch, _rectangle(frame,0,length,.8,frame.depth,9.11), .39, 'RoofMetal', 'PitFacade')
+    for i in range(9):
+        x = .3 + (length-.6)*i/8
+        batch.bar('PitFacade', frame.point(x,.85,8.92), frame.point(x,15.45,8.92), .16, .19)
+
+    # The control booth extends through the straight front edge of the canopy.
+    profile = [(middle+3.5*math.cos(i*math.pi/12), .8-3.0*math.sin(i*math.pi/12))
+               for i in range(13)]
+    profile.extend(((middle-3.5,7.8),(middle+3.5,7.8)))
+    lower = [frame.point(x,y,9.00) for x,y in profile]
+    _slab(batch, lower, .61, 'PitFacade')
+    _glazed_walls(batch, [p+UP*.61 for p in lower], item.height_m-9.61-.20)
+    _slab(batch, [frame.point(x,y,item.height_m-.20) for x,y in profile], .20, 'RoofMetal')

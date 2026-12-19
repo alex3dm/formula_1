@@ -140,6 +140,45 @@ class MonzaEnvironmentTests(unittest.TestCase):
         self.assertIsNotNone(hit, "The access bridge must reach across pit towards the garages")
         self.assertAlmostEqual(hit.z, 5, delta=.05)
 
+    def test_centrale_has_seat_blocks_aisles_and_projecting_cabin(self):
+        obj = self.building_mesh("monza_main_grandstand")
+        # Local cross section derived from the surveyed-in-plan straight front edge.
+        front = Vector((62.1,410.1,0))
+        along = Vector((.120,.993,0)).normalized()
+        out = Vector((along.y,-along.x,0))
+        mesh = obj.data
+        tree = mesh_tree([obj])
+        runs = []
+        glass = []
+        for face in mesh.polygons:
+            material = mesh.materials[face.material_index].get("logical_name")
+            points = [mesh.vertices[v].co for v in face.vertices]
+            depth = [(front-p).dot(out) for p in points]
+            if material == "SeatPale" and min(depth) <= 7.5 <= max(depth):
+                xs = [(p-front).dot(along) for p in points]
+                runs.append((min(xs),max(xs)))
+            if material == "PitGlass" and face.center.z > 9.5 and face.normal.dot(out) > .2:
+                glass.append(face)
+        blocks = []
+        for start,end in sorted(runs):
+            if blocks and start-blocks[-1][1] < .4:
+                blocks[-1][1] = max(blocks[-1][1], end)
+            else:
+                blocks.append([start,end])
+        self.assertEqual(len(blocks), 4, "There must be three real breaks in the seating")
+        for a,b in zip(blocks,blocks[1:]):
+            self.assertGreater(b[0]-a[1], 1)
+            origin = front + along*((a[1]+b[0])/2) - out*7.5 + Vector((0,0,8))
+            hit,normal,face,_ = tree.ray_cast(origin, Vector((0,0,-1)), 8)
+            self.assertIsNotNone(hit, "Aisle must have a tread")
+            self.assertGreater(normal.z, .9)
+            self.assertNotEqual(mesh.materials[mesh.polygons[face].material_index].get("logical_name"), "SeatPale")
+        self.assertGreaterEqual(len({round(f.normal.dot(along),1) for f in glass}), 5, "Rounded glass nose")
+        side_roof = max(v.co.dot(out) for v in mesh.vertices
+                        if v.co.z > 9 and abs((v.co-front).dot(along)-33.6) > 10)
+        nose = max(mesh.vertices[v].co.dot(out) for f in glass for v in f.vertices)
+        self.assertGreater(nose-side_roof, 2.5, "Booth must project towards the circuit")
+
     def test_first_environment_pass_refuses_shared_road_before_any_mutation(self):
         helpers = require_module("tools.blender.scene_helpers")
         other = bpy.data.scenes.new("UNRELATED_SOCHI_PREVIEW")
@@ -216,7 +255,7 @@ class MonzaEnvironmentTests(unittest.TestCase):
                     self.assertIsNotNone(node.image)
                     self.assertTrue(Path(bpy.path.abspath(node.image.filepath)).is_file())
         # The pit must have visible doors/glazing and the stand actual seating.
-        for landmark_id, logical in (("monza_pit_building", "PitGlass"), ("monza_main_grandstand", "SeatRed")):
+        for landmark_id, logical in (("monza_pit_building", "PitGlass"), ("monza_main_grandstand", "SeatPale")):
             meshes = [o for o in objects if o.get("landmark_id") == landmark_id]
             self.assertTrue(any(m.get("logical_name") == logical for o in meshes for m in o.data.materials))
 
