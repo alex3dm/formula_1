@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Монца · окружение и здания Гран-при Италии 2026</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #202b28; background: #f5f5ef; }
+    * { box-sizing: border-box; }
+    body { margin: 0; line-height: 1.5; }
+    main { max-width: 1080px; margin: auto; padding: 28px clamp(16px, 4vw, 48px) 48px; }
+    a { color: #075d4a; text-underline-offset: .15em; }
+    a:focus-visible { outline: 3px solid #d27b20; outline-offset: 3px; }
+    h1, h2, h3 { line-height: 1.15; text-wrap: balance; }
+    h1 { font-size: clamp(2rem, 5vw, 3.5rem); margin: .15em 0; }
+    h2 { font-size: clamp(1.45rem, 3vw, 2rem); margin: .2em 0 .45em; }
+    h3 { margin: 0 0 .35em; font-size: 1.12rem; }
+    p { margin: .45em 0; }
+    header p { max-width: 77ch; }
+    section { border-top: 1px solid #b8c5bb; margin-top: 2rem; padding-top: 1rem; }
+    .kicker { font-size: .79rem; letter-spacing: .1em; text-transform: uppercase; color: #44564f; font-weight: 700; }
+    nav { display: flex; flex-wrap: wrap; gap: .45rem 1.3rem; padding: .8rem 0 0; font-weight: 650; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; margin: 1rem 0; }
+    figure { background: white; margin: 0; border: 1px solid #d7dfd8; }
+    figure > a { display: block; background: #1c2423; }
+    .comparison { grid-column: 1 / -1; }
+    .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 2px; }
+    .pair a { display: block; background: #1c2423; color: white; text-decoration: none; }
+    .pair span { display: block; padding: .3rem .8rem; font-size: .85rem; font-weight: 650; }
+    .pair a:hover span, .pair a:focus-visible span { text-decoration: underline; }
+    img { display: block; width: 100%; height: clamp(195px, 27vw, 300px); object-fit: contain; }
+    figcaption { padding: .8rem .95rem .95rem; }
+    .credit { font-size: .82rem; color: #43524b; margin-top: .55rem; }
+    .date { display: inline-block; font-size: .8rem; color: #46574f; font-weight: 700; margin-bottom: .35rem; }
+    table { border-collapse: collapse; width: 100%; margin-top: .8rem; }
+    th, td { padding: .55em .5em; border-bottom: 1px solid #d2dad3; text-align: left; vertical-align: top; }
+    th { background: #e6ece5; }
+    td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    li { margin: .45em 0; }
+    footer { border-top: 1px solid #b8c5bb; margin-top: 2rem; padding-top: 1rem; font-size: .88rem; }
+    @media (max-width: 520px) { th, td { padding: .45em .25em; font-size: .88rem; } }
+    @media print { main { padding: 0; } nav { display: none; } figure, tr { break-inside: avoid; } img { height: 5cm; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">Autodromo Nazionale Monza · 4–6 сентября 2026</p>
+    <h1>Монца: что видно с трассы</h1>
+    <p>Фотоатлас для детализации окружения. Начните со встречных видов стартовой прямой:
+      по ходу движения слева находится центральная трибуна, справа — пит-лейн и здания.
+      Затем пройдите круг по <a href="#lap">таймкодам онборда</a>. Щёлкните по фотографии или игровому кадру, чтобы открыть его крупнее.</p>
+    <nav aria-label="Разделы атласа">
+      <a href="#straight">Стартовая прямая</a><a href="#buildings">Здания и паддок</a><a href="#works">Когда менялась крыша боксов</a>
+      <a href="#park">Парк, трибуны и овал</a><a href="#lap">Круг из машины</a><a href="#sources">Схемы и привязка</a>
+    </nav>
+  </header>
+
+  <section id="straight">
+    <h2>По обе стороны стартовой прямой</h2>
+    <p>Четыре сравнения: <a href="#race-club">Race Club</a>, <a href="#centrale">центральная трибуна</a>,
+      <a href="#palazzina-box">гаражи</a> и <a href="#podio">подиум</a>. Игровые камеры стоят с той же стороны, что и фотографы;
+      точки съёмки и углы обзора подобраны для сравнения формы. <a href="game/cameras.json">Положения камер и версия модели</a>.</p>
+    <div class="grid">
+      <figure class="comparison" id="race-club">
+        <div class="pair">
+          <a href="photos/race-club-2026.jpg"><span>Фото · 6 сентября 2026, день гонки</span><img src="photos/race-club-2026.jpg" alt="Вид через стартовую решётку на многоярусный Race Club в день гонки"></a>
+          <a href="game/race-club.jpg"><span>Игра · с противоположной трибуны</span><img src="game/race-club.jpg" alt="Над воротами игрового Race Club видна одна полоса тёмных окон под плоской крышей"></a>
+        </div>
+        <figcaption><h3>С трибуны на Race Club</h3>
+          <p>На гоночном снимке зрители стоят перед остеклением, а верхняя терраса открыта под тонким выступающим навесом.
+            На <a href="https://www.assolombardaservizi.it/wp-content/uploads/2025/09/PRESENTAZIONE_MICE_2025_2026-1.pdf#page=12">планах гостевого корпуса, с. 12–15</a>,
+            можно проследить ярусы и скругление торца. В игре весь корпус высотой 8 м заканчивается над одним рядом окон; открытых балконов и террасы у него нет. 8 м — оценка в модели.</p>
+          <p class="credit"><a href="https://commons.wikimedia.org/wiki/File:Race_Club_Italian_Grand_Prix_2026_(2).jpg">Gzzz · исходник</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></p>
+        </figcaption>
+      </figure>
+      <figure class="comparison" id="centrale">
+        <div class="pair">
+          <a href="photos/centrale-2023.jpg"><span>Фото · 10 июля 2023, архив</span><img src="photos/centrale-2023.jpg" alt="Фронтальный вид на Tribuna Centrale с выступающей застеклённой кабиной"></a>
+          <a href="game/centrale.jpg"><span>Игра · от пит-лейна на трибуну</span><img src="game/centrale.jpg" alt="Сплошные ступенчатые ряды и ровный край навеса; стартовая ферма справа"></a>
+        </div>
+        <figcaption><h3>От пит-лейна на Tribuna Centrale</h3>
+          <p>На фото светлые секции разделены лестницами. Из середины навеса к трассе выступает округлая застеклённая кабина.
+            В игре крыша по всей длине прямая, ряды тянутся от края до края. Цвет пустых кресел и разметка на фото относятся к 2023 году.</p>
+          <p class="credit"><a href="https://commons.wikimedia.org/wiki/File:Monza_start_line.jpg">Gian Luca Sgaggero · исходник</a> · <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a></p>
+        </figcaption>
+      </figure>
+    </div>
+    <p>Назначение этажей Race Club и расположение обеих башен показаны в
+      <a href="https://www.monzanet.it/wp-content/uploads/2026/01/Brochure_Hospitality_GP_2026F1.pdf#page=14">буклете автодрома, с. 5, 13–16</a>.
+      Для фасада в день гонки используйте снимок от 6 сентября: часть иллюстраций в буклете снята раньше.</p>
+  </section>
+
+  <section id="buildings">
+    <h2>Боксы, подиум и паддок</h2>
+    <div class="grid">
+      <figure class="comparison" id="palazzina-box">
+        <div class="pair">
+          <a href="photos/box-facade-2007.jpg"><span>Фото · 2 октября 2007, архив конструкции</span><img src="photos/box-facade-2007.jpg" alt="Ряд закрытых гаражей: затворы, простенки и наклонное остекление над ними"></a>
+          <a href="game/pit-facade.jpg"><span>Игра · вдоль гаражных ворот</span><img src="game/pit-facade.jpg" alt="Две вертикальные оконные ленты над воротами и полоса травы перед гаражами"></a>
+        </div>
+        <figcaption><h3>Palazzina Box: профиль над гаражами</h3>
+          <p>Наклонную оконную ленту над воротами видно и в 2007-м, и на <a href="#pit-lane">снимке 2023 года вдоль пит-лейна</a>.
+            В игре стёкла стоят вертикально в одной плоскости с воротами. Ещё одно различие видно у земли: на фотографиях твёрдое покрытие доходит до створок, а в игре перед ними тянется трава.</p>
+          <p><a href="https://www.assolombardaservizi.it/wp-content/uploads/2025/09/PRESENTAZIONE_MICE_2025_2026-1.pdf#page=16">На с. 16 презентации автодрома</a>
+            указаны 58 боксов для комплекса. Назначение секций в 2026 году даёт схема FIA; номера ворот и тент на архивном фото относятся к своей дате.</p>
+          <p class="credit"><a href="https://commons.wikimedia.org/wiki/File:Circuito_de_Monza03.jpg">Sitomon · исходник</a> · <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></p>
+        </figcaption>
+      </figure>
+      <figure class="comparison" id="podio">
+        <div class="pair">
+          <a href="photos/podio-2007.jpg"><span>Фото · 2 октября 2007, архив конструкции</span><img src="photos/podio-2007.jpg" alt="Боковой вид на подиум над пит-стеной: край платформы, стойка и переход"></a>
+          <a href="game/podio.jpg"><span>Игра · со стороны боксов</span><img src="game/podio.jpg" alt="Цилиндрический корпус с окнами стоит на земле и пересекает край пит-лейна"></a>
+        </div>
+        <figcaption><h3>Подиум над пит-стеной</h3>
+          <p>На боковом снимке под краем площадки видны отдельная стойка и дорога за ней. В игре стены с окнами опускаются до земли по всему периметру.
+            <a href="https://www.openstreetmap.org/way/219396377">Контур подиума</a> помечен в сохранённом OSM как <code>bridge=yes</code>, <code>layer=1</code>.
+            В плане он пересекает игровую ось пит-лейна на отметках 278,8 и 285,0 м от начала пит-пути: около 6,2 м пути проходит под проекцией площадки. Высота просвета не измерена.</p>
+          <p>Обратный угол — <a href="https://www.formula1.com/en/latest/article/one-of-the-best-experiences-of-my-life-mark-sutton-on-photographing-antonellis-f1-title.2oqpziZe3WQ5B2xFvPWsnU">кадр Марка Саттона с подиума 6 сентября 2026</a>,
+            раздел <i>A sea of Tifosi</i>: положение платформы относительно зрителей и пит-стены.</p>
+          <p class="credit"><a href="https://commons.wikimedia.org/wiki/File:Circuito_de_Monza01.jpg">Sitomon · исходник</a> · <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></p>
+        </figcaption>
+      </figure>
+      <figure id="pit-lane">
+        <a href="photos/pit-lane-2023.jpg"><img src="photos/pit-lane-2023.jpg" alt="Перспектива пит-лейна, зеркальный фасад справа, пит-стена и трибуны слева"></a>
+        <figcaption><span class="date">10 июля 2023 · архив</span><h3>Вдоль пит-лейна</h3>
+          Косой ракурс показывает расстояние между тремя параллельными линиями: фасадом, пит-стеной и противоположной трибуной. Въезд и выезд редакции 2026 видны на пяти снимках <a href="https://www.fia.com/system/files/decision-document/2026_italian_grand_prix_-_competition_notes_-_circuit_map_pit_lane_drawing_emergency_exits_map_and_red_zone.pdf#page=3">схемы FIA, с. 3</a>.
+          <p class="credit"><a href="https://commons.wikimedia.org/wiki/File:Monza_pitlane.jpg">Gian Luca Sgaggero · исходник</a> · <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a></p>
+        </figcaption>
+      </figure>
+      <figure>
+        <a href="photos/timing-tower-2007.jpg"><img src="photos/timing-tower-2007.jpg" alt="Узкая башня с закруглёнными углами и остеклением в несколько ярусов"></a>
+        <figcaption><span class="date">2 октября 2007 · архив конструкции</span><h3>Силуэт отдельной башни</h3>
+          Полезный фронтальный ракурс: узкая опора, скруглённый торец, вертикальные переплёты и тонкая крышка. <a href="https://www.monzanet.it/wp-content/uploads/2026/01/Brochure_Hospitality_GP_2026F1.pdf#page=13">На с. 13–16 буклета 2026</a> различаются North Tower и South Tower. Архивный кадр сам по себе не определяет, какая из них изображена.
+          <p class="credit"><a href="https://commons.wikimedia.org/wiki/File:Circuito_de_Monza05.jpg">Sitomon · исходник</a> · <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></p>
+        </figcaption>
+      </figure>
+      <figure>
+        <a href="photos/paddock-2007.jpg"><img src="photos/paddock-2007.jpg" alt="Площадка за пит-комплексом; низкие служебные строения на фоне длинного корпуса"></a>
+        <figcaption><span class="date">2 октября 2007 · архив</span><h3>Комплекс с тыльной стороны</h3>
+          С уровня земли видна широкая асфальтовая площадка, длинный корпус и низкие служебные объёмы. Сопоставьте с <a href="https://www.assolombardaservizi.it/wp-content/uploads/2025/09/PRESENTAZIONE_MICE_2025_2026-1.pdf#page=24">видами сверху Paddock 1 и 2, с. 24–25</a>. Расстановка временных построек в 2007 году не описывает гоночный уикенд 2026.
+          <p class="credit"><a href="https://commons.wikimedia.org/wiki/File:Circuito_de_Monza09.jpg">Sitomon · исходник</a> · <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></p>
+        </figcaption>
+      </figure>
+    </div>
+    <h3 id="works">Терраса Race Club и новая крыша над боксами</h3>
+    <p><a href="#race-club">Фотография 6 сентября</a> показывает существовавший навес на гостевом корпусе Race Club.
+      У соседней Palazzina Box другая история:</p>
+    <ul>
+      <li><a href="https://comune.monza.it/it/news/567190/autodromo-nazionale-di-monza-il-comune-approva-i-lavori-di-ammodernamento-dellimpianto">13 апреля 2026 · муниципалитет Монцы</a>
+        опубликовал решение совета от 9 апреля по трём проектам: крыше, пресс-центру и дирекции гонки.</li>
+      <li><a href="https://www.ilgiorno.it/monza-brianza/cronaca/tribune-attico-sui-box-e-477b1e61">6 сентября 2026 · Il Giorno</a>:
+        в день гонки архитектор описывал закрытый этаж с крышей в форме бумеранга над боксами как проект к ГП 2027.</li>
+      <li><a href="https://www.ilcittadinomb.it/news/sport/autodromo-di-monza-lavori-h24-per-completare-il-secondo-lotto-tre-cantieri-aperti/">27 ноября 2026 · Il Cittadino</a>:
+        на крыше боксов уже разобрали стяжку под новый Paddock Club. Он должен заменить временный тент, который ставили на Гран-при.
+        На тот момент шли работы на трёх площадках, испытания планировались на июль 2027.</li>
+    </ul>
+  </section>
+
+  <section id="park">
+    <h2>Парк, трибуны в поворотах и старый овал</h2>
+    <div class="grid">
+      <figure>
+        <a href="photos/park-skysat-2018.jpg"><img src="photos/park-skysat-2018.jpg" alt="Спутниковый вид на лесные массивы, открытые поляны, паддок и петли автодрома"></a>
+        <figcaption><span class="date">22 апреля 2018 · SkySat</span><h3>Где лес прерывается</h3>
+          Вид сверху показывает границы массива, широкие поляны и открытую площадку паддока. Он помогает расставлять группы деревьев; положение отдельных крон и цвет листвы в сентябре по весеннему снимку не определить.
+          <p class="credit"><a href="https://commons.wikimedia.org/wiki/File:Autodromo_Nazionale_Monza,_April_22,_2018_SkySat_(cropped).jpg">Planet Labs, Inc. · исходник, версия cropped</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></p>
+        </figcaption>
+      </figure>
+      <figure>
+        <a href="photos/rettifilo-2019.jpg"><img src="photos/rettifilo-2019.jpg" alt="Первая шикана с высокой зрительской точки: открытые ряды, перила и линия деревьев"></a>
+        <figcaption><span class="date">8 июня 2019 · архив</span><h3>Rettifilo · T1–2</h3>
+          Панорама поперёк шиканы: протяжённая открытая трибуна у кромки леса, ступени и перила на переднем плане. Форму поребрика T1 уточняет онборд 2026.
+          <p class="credit"><a href="https://commons.wikimedia.org/wiki/File:Autodromo_Nazionale_di_Monza,_first_chicane_-_Flickr_-_crash71100.jpg">crash71100 · исходник</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a></p>
+        </figcaption>
+      </figure>
+      <figure>
+        <a href="photos/roggia-2008.jpg"><img src="photos/roggia-2008.jpg" alt="Roggia: вид сверху на травяную обочину, многосекционный отбойник и высокую сетку"></a>
+        <figcaption><span class="date">27 апреля 2008 · архив</span><h3>Roggia · T4–5</h3>
+          Здесь удобно читать поперечный профиль обочины: трава, металлический отбойник, стойки сетки и деревья за ней. Покрытие зоны вылета T5 в 2026 изменилось; его видно на 0:33–0:34 онборда.
+          <p class="credit"><a href="https://commons.wikimedia.org/wiki/File:Variante_della_Roggia-2_(2450199130).jpg">Alessandro Prada · исходник</a> · <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></p>
+        </figcaption>
+      </figure>
+      <figure>
+        <a href="photos/serraglio-bridge-2011.jpg"><img src="photos/serraglio-bridge-2011.jpg" alt="Проезд современной трассы под северным виражом: прямоугольный проём в насыпи, лес по обе стороны"></a>
+        <figcaption><span class="date">9 сентября 2011 · архив</span><h3>Serraglio · под северным овалом</h3>
+          Боковой вид показывает то, чего почти не видно пилоту: над коротким прямоугольным проёмом поднимается наклонная бетонная лента с ограждением. Сравните с въездом на 0:54 и тенью внутри на 0:55.
+          <p class="credit"><a href="https://commons.wikimedia.org/wiki/File:Sopraelevata_Monza_2_lato_nord.jpg">Luca Barni · исходник</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></p>
+        </figcaption>
+      </figure>
+      <figure>
+        <a href="photos/oval-banking-2023.jpg"><img src="photos/oval-banking-2023.jpg" alt="Вид вдоль исторического виража: швы наклонного бетона, внешний рельс и деревья"></a>
+        <figcaption><span class="date">10 июля 2023 · архив</span><h3>Поверхность исторического виража</h3>
+          Низкая точка вдоль старого полотна: поперечные швы, неоднородный светлый бетон, отбойник наверху и трава у нижнего края. Для точного угла наклона этой перспективы недостаточно.
+          <p class="credit"><a href="https://commons.wikimedia.org/wiki/File:Monza_old_ring.jpg">Gian Luca Sgaggero · исходник</a> · <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a></p>
+        </figcaption>
+      </figure>
+      <figure>
+        <a href="photos/ascari-2011.jpg"><img src="photos/ascari-2011.jpg" alt="Вход в Ascari с приподнятой точки: зона вылета, маршальский пост и лес за ограждением"></a>
+        <figcaption><span class="date">9 сентября 2011 · архив</span><h3>Ascari · T8–10 со стороны</h3>
+          Приподнятый ракурс разделяет три плана: служебная зона и пост у сетки, открытое пространство шиканы, дальняя стена деревьев. Современное положение зрителей и поребрика T8 сверяется по 0:59–1:02 онборда.
+          <p class="credit"><a href="https://commons.wikimedia.org/wiki/File:Ingresso_variante_ascari_Monza.jpg">Luca Barni · исходник</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></p>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="lap">
+    <h2>Один круг из машины · 5 сентября 2026</h2>
+    <p><a href="https://www.formula1.com/en/video/onboard-pierre-gaslys-2026-pirelli-pole-position-award-lap-at-the-italian-grand-prix.1875512176880711836"><strong>Открыть онборд Пьера Гасли на Formula 1</strong></a>
+      · <a href="https://www.youtube.com/watch?v=EITo7M9RKMA">официальная публикация на YouTube</a>.
+      Таймкоды ниже отсчитаны от начала ролика в плеере Formula 1, а не от пересечения контрольной линии.</p>
+    <p><strong>Сравнение из кокпита:</strong> <a href="game/start-cockpit.png">старт из машины в игре</a> и прямая на 0:05 и 1:25 онборда.
+      Смотрите на силуэты по краям дороги: камеры стоят в разных местах и на разных машинах.
+      На <a href="https://press.pirelli.com/italian-triumph-for-kimi-in-the-pirelli-grand-prix-at-monza/">финишном снимке Pirelli от 6 сентября</a>
+      сверху хорошо видны разметка решётки и полоса асфальта между белой линией трассы и пит-стеной.</p>
+    <table>
+      <thead><tr><th scope="col">Видео</th><th scope="col">Участок</th><th scope="col">Что видно с высоты машины</th></tr></thead>
+      <tbody>
+        <tr><td>0:05</td><td>Стартовая прямая</td><td>Трибуны слева и фасады справа образуют коридор; поперечная ферма выделяется на светлом небе.</td></tr>
+        <tr><td>0:12–0:17</td><td>Rettifilo · T1–2</td><td>На торможении вдоль дороги тянется высокая сетка; в самой шикане раскрываются трибуны по обе стороны.</td></tr>
+        <tr><td>0:22–0:28</td><td>Biassono · T3</td><td>Длинная правая дуга: вдоль внутренней кромки видны трава, низкий барьер и просветы между деревьями.</td></tr>
+        <tr><td>0:31–0:34</td><td>Roggia · T4–5</td><td>Ряд зрителей за сеткой на подходе, асфальт и цветные полосы в зоне шиканы. Старое расположение гравия у T5 здесь вводит в заблуждение.</td></tr>
+        <tr><td>0:40 / 0:46</td><td>Lesmo 1 и 2 · T6–7</td><td>У первого правого поворота зрители и сетка близко к внутренней кромке; у второго перед машиной открываются газон и более дальняя линия деревьев.</td></tr>
+        <tr><td>0:52–0:56</td><td>Serraglio, мост овала</td><td>0:52 — зрители справа; 0:54 — портал впереди; 0:55 — резкая тень; 0:56 — свет и продолжение прямой за мостом.</td></tr>
+        <tr><td>0:59–1:05</td><td>Ascari · T8–10</td><td>В первой смене направления в поле зрения входят трибуны. На выходе они сменяются длинной прямой с параллельными ограждениями.</td></tr>
+        <tr><td>1:14–1:20</td><td>Alboreto · T11</td><td>На входе слева открывается широкая полоса за пределами асфальта; на выходе справа появляются зрительские ряды, впереди — пит-комплекс.</td></tr>
+        <tr><td>1:25</td><td>Снова вдоль боксов</td><td>Хорошая проверка силуэтов обеих сторон прямой на скорости. Детали фасадов лучше различимы на встречных фотографиях выше.</td></tr>
+      </tbody>
+    </table>
+    <p>Ракурсы со стороны зрителей: <a href="https://oversteer48.com/monza-grandstand-10bis-lesmo-2-interno/">изнутри Lesmo 2, трибуна 10 BIS</a> и
+      <a href="https://oversteer48.com/monza-grandstand-24-vedano/">от трибуны Vedano 24 на выход из Alboreto и въезд в пит-лейн</a>.
+      Это путеводители с фото и видео разных лет; сезон гоночной конфигурации задаёт онборд.</p>
+  </section>
+
+  <section id="sources">
+    <h2>Схемы и привязка к модели</h2>
+    <ul>
+      <li><a href="https://www.fia.com/system/files/decision-document/2026_italian_grand_prix_-_competition_notes_-_circuit_map_pit_lane_drawing_emergency_exits_map_and_red_zone.pdf#page=2">FIA, документ 6, 3 сентября 2026</a>:
+        с. 2 — 11 поворотов, стартовая и контрольная линии; с. 3 — пит-лейн с фотографиями и схема гаражных секций.</li>
+      <li><a href="https://www.assolombardaservizi.it/wp-content/uploads/2025/09/PRESENTAZIONE_MICE_2025_2026-1.pdf#page=3">Autodromo Nazionale Monza, презентация M.I.C.E. 2025–2026</a>:
+        с. 3–15 — фасад, планы этажей и терраса гостевого корпуса; 16–18 — боксы; 24–25 — паддок; 26–27 — исторический овал. Даты съёмки отдельных иллюстраций не указаны.</li>
+      <li><a href="https://www.monzanet.it/wp-content/uploads/2026/01/Brochure_Hospitality_GP_2026F1.pdf#page=16">Monza Grand Prix Hospitality, ГП 2026</a>:
+        с. 5 — Race Club; 10–11 — комплекс на прямой Ascari–Alboreto; 13–16 — башни и карта объектов. На фотографии с. 10 читается дата ГП <strong>2025</strong>.</li>
+      <li><a href="https://www.monzanet.it/en/circuit/">Описание поворотов и трибун автодромом</a> связывает названия с местностью.
+        <a href="https://www.formula1.com/en/latest/article/facts-stats-and-trivia-ahead-of-the-2026-italian-grand-prix.3R2slU8oSHdeOc5lidJDGy">Обзор F1 перед гонкой 2026</a> подтверждает перестройку поребриков T1/T4/T8 и замену части гравия асфальтом у T5.</li>
+    </ul>
+    <p><strong>Контуры зданий.</strong> В сохранённом <code>data/monza_2026/landmarks.json</code> уже есть
+      <a href="https://www.openstreetmap.org/way/34404652">Palazzina Box</a>,
+      <a href="https://www.openstreetmap.org/way/194458105">Hospitality Building</a>,
+      <a href="https://www.openstreetmap.org/way/219396377">Podio</a>,
+      <a href="https://www.openstreetmap.org/way/193647796">Tribuna Centrale</a> и
+      <a href="https://www.openstreetmap.org/way/194458108">Centro Medico</a>.
+      Ссылки открывают карту; в проекте сохранён срез от 29 ноября 2026. Он даёт положение в плане. У подиума это проекция верхней площадки.
+      Точные высоты, вынос подиума и шаг опор этими материалами не измерены.</p>
+    <p><strong>Centro Medico.</strong> Подтверждены положение и назначение; в подборке пока нет датированного наружного ракурса 2026 года.
+      Новая дирекция гонки рядом с ним относится к <a href="#works">следующему этапу стройки</a>.</p>
+  </section>
+  <footer>
+    <p>Фотоатлас от 12 декабря 2026; сравнения с игрой и хронология стройки добавлены 17 декабря.
+      Фотографии Wikimedia Commons уменьшены без дополнительного кадрирования; автор и лицензия указаны под снимком.
+      Игровые виды используют данные © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
+      В кадре из кокпита — адаптированная модель <a href="https://sketchfab.com/3d-models/mclaren-mp45-formula-1-3059d4532ecd48ca8da41e1cac971f22">McLaren MP4/5, dark_igorek</a>,
+      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Видео Formula 1 и документы FIA и автодрома — источники для визуальной сверки.</p>
+  </footer>
+</main>
+</body>
+</html>

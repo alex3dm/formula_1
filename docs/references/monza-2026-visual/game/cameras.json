@@ -1,0 +1,16 @@
+{
+  "track_id": "monza-2026",
+  "track_glb_sha256": "1cf30ba78373368216aef068326251c7ab06721d44de0af6c495d27499c3e132",
+  "scene": "res://scenes/main.tscn",
+  "godot_version": "4.7.2",
+  "renderer": "mobile",
+  "viewport_px": [1920, 1080],
+  "coordinates": "Godot world, metres: east, up, minus north. Camera looks from eye to target with +Y up.",
+  "hidden_nodes": ["HudLayer", "TestVehicle"],
+  "views": [
+    {"file": "race-club.jpg", "landmark_id": "monza_building_194458105", "eye": [59, 6, -380], "target": [114, 5, -414], "vertical_fov_deg": 43},
+    {"file": "centrale.jpg", "landmark_id": "monza_main_grandstand", "eye": [108, 3, -421], "target": [58, 5.8, -444.5], "vertical_fov_deg": 45},
+    {"file": "pit-facade.jpg", "landmark_id": "monza_pit_building", "eye": [85.5, 7, -175], "target": [97, 5, -207], "vertical_fov_deg": 49},
+    {"file": "podio.jpg", "landmark_id": "monza_building_219396377", "eye": [87, 7, -147], "target": [77.4, 4, -166], "vertical_fov_deg": 43}
+  ]
+}
