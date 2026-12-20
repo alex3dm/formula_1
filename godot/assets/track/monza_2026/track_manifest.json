@@ -10,7 +10,7 @@
     "monza-osm-main-2026": "17147d9f30fae4e94f0db4a65e89cc20373f8787c2c779b444fdc71be5190444",
     "monza-osm-pit-2026": "e68419ed84c356e0be7c1740fe3796ba06eef921c627413d4ff6f2dec98f2a60",
     "monza-osm-environment-2026": "61665c312fa694d1b5c514aaf4ccacb9236e3b52debc684b63a35647b4de607c",
-    "monza-reconstruction-2026": "d6badc1c64c2b0be83909d86933156a5eec6b0d9aa5e33fdf7414e4e013cbfd4",
+    "monza-reconstruction-2026": "0c01978ce83e37deb3ad7b427d9d69f745182ae6887150e4108d48732a702121",
     "monza-infrastructure-2026": "244b69fa2ae006e6d9813de1090ca72effefe33c75907af5add35b3a21f3c3ea",
     "monza-environment-estimates-2026": "e4f35d46dbd54f9c411e8f62d0c59f267bff0146a256d2b21e2564006654e2ec"
   },
@@ -81939,7 +81939,7 @@
       ],
       "extents": [
         49.49198240009804,
-        15,
+        10,
         231.47926586805326
       ]
     },
@@ -82121,7 +82121,7 @@
       ],
       "extents": [
         37.637876803022294,
-        8,
+        16,
         92.62687968130797
       ]
     },

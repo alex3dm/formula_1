@@ -44,8 +44,10 @@ hospitality и медицинского здания сохранены в от�
 официального онборда по всему кругу. У снимков указаны дата и источник.
 Для [Race Club и Centrale](monza-2026-visual/index.html#straight),
 [гаражей](monza-2026-visual/index.html#palazzina-box) и [подиума](monza-2026-visual/index.html#podio)
-рядом с фотографиями приведены кадры принятой игровой модели. Сохранены
-[четыре положения камер, углы обзора и хэш GLB](monza-2026-visual/game/cameras.json).
+рядом с фотографиями приведены кадры до и после детализации. Для четырёх видов сохранены
+[исходные позиции камер, углы обзора и хэш старого GLB](monza-2026-visual/game/cameras.json);
+[новый протокол](monza-2026-visual/game/after/capture_manifest.json) связывает эти ракурсы и
+кадр из кокпита с фактическими GLB, манифестом и машиной.
 [Хронология строительства](monza-2026-visual/index.html#works) отделяет видимую
 в день гонки террасу Race Club от будущей постоянной крыши Paddock Club над боксами.
 
@@ -107,3 +109,14 @@ python3 -m tools.fetch_sources --audit-only --circuit monza-2026 --catalog data/
 при импорте. Конечный проверенный список GLB/PNG —
 `data/monza_2026/runtime_assets.json`; он не разрешает произвольные новые
 ресурсы при упаковке.
+
+Четыре сравнения можно переснять после импорта, из корня проекта, в новый
+каталог. Для обычных кадров из машины выполнить ту же команду без
+`--cameras` и его аргумента, указав другой выходной каталог:
+
+```sh
+"$GODOT" --path godot --script res://tools/capture_views.gd -- --track monza-2026 --cameras "$PWD/docs/references/monza-2026-visual/game/cameras.json" --output-dir "$PWD/.verification/monza-fixed-views"
+```
+
+`python3 -m unittest tests.render.test_capture_views` проверяет на реальном рендере
+повторную съёмку, размеры в протоколе и сохранность постороннего изображения.

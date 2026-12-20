@@ -1,0 +1,99 @@
+{
+  "cameras_sha256": "7fedb58177d6e4512d325bc6745cd2e4c05cbafc5215617dd4770e22133e4c76",
+  "car_sha256": "2737cac8ae0c62b28aa5b3872169d5939ee6727c2a8644ccffe332b50bc7084f",
+  "device": "Apple M3 (Apple9)",
+  "generator_owner": "monza_2026",
+  "glb_sha256": "f372a31e3223d0a5dea8cc7ecffb18fd5707fabc9cf301f46471f9b99f312adf",
+  "godot_version": "4.7.2-stable (official)",
+  "manifest_sha256": "a768e1be3d1c9db5c9a9d6bbf99e6c727840bde3c09122854c29fbd2ebc9ea3a",
+  "renderer": "mobile",
+  "track_id": "monza-2026",
+  "scene": "res://scenes/main.tscn",
+  "fixed_camera_definition": "../cameras.json",
+  "captures": [
+    {
+      "eye": [
+        59.0,
+        6.0,
+        -380.0
+      ],
+      "file": "race-club.jpg",
+      "height": 1080,
+      "landmark_id": "monza_building_194458105",
+      "target": [
+        114.0,
+        5.0,
+        -414.0
+      ],
+      "vertical_fov_deg": 43.0,
+      "width": 1920,
+      "mode": "fixed; HUD and car hidden",
+      "sha256": "f39cdfc631c51c489ab2e5bbbd9d553f1e71d08372129534d0b36468a1e430be"
+    },
+    {
+      "eye": [
+        108.0,
+        3.0,
+        -421.0
+      ],
+      "file": "centrale.jpg",
+      "height": 1080,
+      "landmark_id": "monza_main_grandstand",
+      "target": [
+        58.0,
+        5.8,
+        -444.5
+      ],
+      "vertical_fov_deg": 45.0,
+      "width": 1920,
+      "mode": "fixed; HUD and car hidden",
+      "sha256": "d72048ec91783d9d04c27f5d50b608dacda25f414881aaacbcf184afc86378a5"
+    },
+    {
+      "eye": [
+        85.5,
+        7.0,
+        -175.0
+      ],
+      "file": "pit-facade.jpg",
+      "height": 1080,
+      "landmark_id": "monza_pit_building",
+      "target": [
+        97.0,
+        5.0,
+        -207.0
+      ],
+      "vertical_fov_deg": 49.0,
+      "width": 1920,
+      "mode": "fixed; HUD and car hidden",
+      "sha256": "21c5fcf49d4b693ad303ed35380f54ca003a2a54fcaf064d51593fb8f7a8b091"
+    },
+    {
+      "eye": [
+        87.0,
+        7.0,
+        -147.0
+      ],
+      "file": "podio.jpg",
+      "height": 1080,
+      "landmark_id": "monza_building_219396377",
+      "target": [
+        77.4,
+        4.0,
+        -166.0
+      ],
+      "vertical_fov_deg": 43.0,
+      "width": 1920,
+      "mode": "fixed; HUD and car hidden",
+      "sha256": "d3b368171ef1fd1ca445fd47b31b345d365e5014935f6a61432ea8aa1e3b3e03"
+    },
+    {
+      "file": "start-cockpit.png",
+      "height": 1080,
+      "mode": "Из машины",
+      "speed_kph": 18.8575189590454,
+      "width": 1920,
+      "sha256": "5fbe276dc9b54645e0b94a2455aedcc3b41c1e4bee9d1762cb1ce5b9e0bf8b59"
+    }
+  ]
+}

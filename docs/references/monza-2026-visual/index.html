@@ -24,11 +24,12 @@
     figure { background: white; margin: 0; border: 1px solid #d7dfd8; }
     figure > a { display: block; background: #1c2423; }
     .comparison { grid-column: 1 / -1; }
-    .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 2px; }
-    .pair a { display: block; background: #1c2423; color: white; text-decoration: none; }
-    .pair span { display: block; padding: .3rem .8rem; font-size: .85rem; font-weight: 650; }
-    .pair a:hover span, .pair a:focus-visible span { text-decoration: underline; }
+    .views { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; }
+    .views a { display: flex; flex-direction: column; background: #1c2423; color: white; text-decoration: none; }
+    .views span { display: block; padding: .3rem .8rem; font-size: .85rem; font-weight: 650; }
+    .views a:hover span, .views a:focus-visible span { text-decoration: underline; }
     img { display: block; width: 100%; height: clamp(195px, 27vw, 300px); object-fit: contain; }
+    .views img { height: auto; aspect-ratio: 16 / 10; margin-top: auto; }
     figcaption { padding: .8rem .95rem .95rem; }
     .credit { font-size: .82rem; color: #43524b; margin-top: .55rem; }
     .date { display: inline-block; font-size: .8rem; color: #46574f; font-weight: 700; margin-bottom: .35rem; }
@@ -39,6 +40,7 @@
     li { margin: .45em 0; }
     footer { border-top: 1px solid #b8c5bb; margin-top: 2rem; padding-top: 1rem; font-size: .88rem; }
     @media (max-width: 520px) { th, td { padding: .45em .25em; font-size: .88rem; } }
+    @media (max-width: 760px) { .views { grid-auto-flow: row; } }
     @media print { main { padding: 0; } nav { display: none; } figure, tr { break-inside: avoid; } img { height: 5cm; } }
   </style>
 </head>
@@ -51,7 +53,7 @@
       по ходу движения слева находится центральная трибуна, справа — пит-лейн и здания.
       Затем пройдите круг по <a href="#lap">таймкодам онборда</a>. Щёлкните по фотографии или игровому кадру, чтобы открыть его крупнее.</p>
     <nav aria-label="Разделы атласа">
-      <a href="#straight">Стартовая прямая</a><a href="#buildings">Здания и паддок</a><a href="#works">Когда менялась крыша боксов</a>
+      <a href="#straight">Стартовая прямая</a><a href="#cockpit">До и после из кокпита</a><a href="#buildings">Здания и паддок</a><a href="#works">Когда менялась крыша боксов</a>
       <a href="#park">Парк, трибуны и овал</a><a href="#lap">Круг из машины</a><a href="#sources">Схемы и привязка</a>
     </nav>
   </header>
@@ -60,28 +62,32 @@
     <h2>По обе стороны стартовой прямой</h2>
     <p>Четыре сравнения: <a href="#race-club">Race Club</a>, <a href="#centrale">центральная трибуна</a>,
       <a href="#palazzina-box">гаражи</a> и <a href="#podio">подиум</a>. Игровые камеры стоят с той же стороны, что и фотографы;
-      точки съёмки и углы обзора подобраны для сравнения формы. <a href="game/cameras.json">Положения камер и версия модели</a>.</p>
+      для кадров «до» и «после» совпадают положения камер и углы обзора. <a href="game/cameras.json">Камеры и исходная модель</a> ·
+      <a href="game/after/capture_manifest.json">Версия новой модели и пять игровых кадров</a>.</p>
     <div class="grid">
       <figure class="comparison" id="race-club">
-        <div class="pair">
+        <div class="views">
           <a href="photos/race-club-2026.jpg"><span>Фото · 6 сентября 2026, день гонки</span><img src="photos/race-club-2026.jpg" alt="Вид через стартовую решётку на многоярусный Race Club в день гонки"></a>
-          <a href="game/race-club.jpg"><span>Игра · с противоположной трибуны</span><img src="game/race-club.jpg" alt="Над воротами игрового Race Club видна одна полоса тёмных окон под плоской крышей"></a>
+          <a href="game/race-club.jpg"><span>Игра до · с трибуны</span><img src="game/race-club.jpg" alt="Над воротами исходного Race Club видна одна полоса тёмных окон"></a>
+          <a href="game/after/race-club.jpg"><span>Игра после · та же камера</span><img src="game/after/race-club.jpg" alt="Два этажа с балконами, скруглённый южный угол и открытая терраса под тонким навесом"></a>
         </div>
         <figcaption><h3>С трибуны на Race Club</h3>
           <p>На гоночном снимке зрители стоят перед остеклением, а верхняя терраса открыта под тонким выступающим навесом.
             На <a href="https://www.assolombardaservizi.it/wp-content/uploads/2025/09/PRESENTAZIONE_MICE_2025_2026-1.pdf#page=12">планах гостевого корпуса, с. 12–15</a>,
-            можно проследить ярусы и скругление торца. В игре весь корпус высотой 8 м заканчивается над одним рядом окон; открытых балконов и террасы у него нет. 8 м — оценка в модели.</p>
+             видны ярусы и скругление торца. Исходный корпус высотой 8 м заменён двумя панорамными этажами над нижним ярусом и открытой террасой.
+             В игре навес доходит до 16 м; это оценка по пропорциям, не обмер.</p>
           <p class="credit"><a href="https://commons.wikimedia.org/wiki/File:Race_Club_Italian_Grand_Prix_2026_(2).jpg">Gzzz · исходник</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></p>
         </figcaption>
       </figure>
       <figure class="comparison" id="centrale">
-        <div class="pair">
+        <div class="views">
           <a href="photos/centrale-2023.jpg"><span>Фото · 10 июля 2023, архив</span><img src="photos/centrale-2023.jpg" alt="Фронтальный вид на Tribuna Centrale с выступающей застеклённой кабиной"></a>
-          <a href="game/centrale.jpg"><span>Игра · от пит-лейна на трибуну</span><img src="game/centrale.jpg" alt="Сплошные ступенчатые ряды и ровный край навеса; стартовая ферма справа"></a>
+          <a href="game/centrale.jpg"><span>Игра до · от пит-лейна</span><img src="game/centrale.jpg" alt="Сплошные ступенчатые ряды и ровный край навеса; стартовая ферма справа"></a>
+          <a href="game/after/centrale.jpg"><span>Игра после · та же камера</span><img src="game/after/centrale.jpg" alt="Округлая кабина выступает из середины крыши над четырьмя блоками кресел и центральным входом"></a>
         </div>
         <figcaption><h3>От пит-лейна на Tribuna Centrale</h3>
           <p>На фото светлые секции разделены лестницами. Из середины навеса к трассе выступает округлая застеклённая кабина.
-            В игре крыша по всей длине прямая, ряды тянутся от края до края. Цвет пустых кресел и разметка на фото относятся к 2023 году.</p>
+            Теперь кабина различима и в игре, а в рядах видны три лестничных прохода. Цвет пустых кресел и разметка на фото относятся к 2023 году.</p>
           <p class="credit"><a href="https://commons.wikimedia.org/wiki/File:Monza_start_line.jpg">Gian Luca Sgaggero · исходник</a> · <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a></p>
         </figcaption>
       </figure>
@@ -95,27 +101,29 @@
     <h2>Боксы, подиум и паддок</h2>
     <div class="grid">
       <figure class="comparison" id="palazzina-box">
-        <div class="pair">
+        <div class="views">
           <a href="photos/box-facade-2007.jpg"><span>Фото · 2 октября 2007, архив конструкции</span><img src="photos/box-facade-2007.jpg" alt="Ряд закрытых гаражей: затворы, простенки и наклонное остекление над ними"></a>
-          <a href="game/pit-facade.jpg"><span>Игра · вдоль гаражных ворот</span><img src="game/pit-facade.jpg" alt="Две вертикальные оконные ленты над воротами и полоса травы перед гаражами"></a>
+          <a href="game/pit-facade.jpg"><span>Игра до · вдоль ворот</span><img src="game/pit-facade.jpg" alt="Две вертикальные оконные ленты над воротами и полоса травы перед гаражами"></a>
+          <a href="game/after/pit-facade.jpg"><span>Игра после · та же камера</span><img src="game/after/pit-facade.jpg" alt="Наклонные переплёты стекла над воротами и непрерывная бетонная площадка до кромки пит-лейна"></a>
         </div>
         <figcaption><h3>Palazzina Box: профиль над гаражами</h3>
           <p>Наклонную оконную ленту над воротами видно и в 2007-м, и на <a href="#pit-lane">снимке 2023 года вдоль пит-лейна</a>.
-            В игре стёкла стоят вертикально в одной плоскости с воротами. Ещё одно различие видно у земли: на фотографиях твёрдое покрытие доходит до створок, а в игре перед ними тянется трава.</p>
+            В новой модели верх остекления вынесен к пит-лейну. Вместо травы у ворот — бетонная рабочая площадка шириной около 5–6,5 м до кромки игрового пит-лейна.</p>
           <p><a href="https://www.assolombardaservizi.it/wp-content/uploads/2025/09/PRESENTAZIONE_MICE_2025_2026-1.pdf#page=16">На с. 16 презентации автодрома</a>
             указаны 58 боксов для комплекса. Назначение секций в 2026 году даёт схема FIA; номера ворот и тент на архивном фото относятся к своей дате.</p>
           <p class="credit"><a href="https://commons.wikimedia.org/wiki/File:Circuito_de_Monza03.jpg">Sitomon · исходник</a> · <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></p>
         </figcaption>
       </figure>
       <figure class="comparison" id="podio">
-        <div class="pair">
+        <div class="views">
           <a href="photos/podio-2007.jpg"><span>Фото · 2 октября 2007, архив конструкции</span><img src="photos/podio-2007.jpg" alt="Боковой вид на подиум над пит-стеной: край платформы, стойка и переход"></a>
-          <a href="game/podio.jpg"><span>Игра · со стороны боксов</span><img src="game/podio.jpg" alt="Цилиндрический корпус с окнами стоит на земле и пересекает край пит-лейна"></a>
+          <a href="game/podio.jpg"><span>Игра до · со стороны боксов</span><img src="game/podio.jpg" alt="Цилиндрический корпус с окнами стоит на земле и пересекает край пит-лейна"></a>
+          <a href="game/after/podio.jpg"><span>Игра после · та же камера</span><img src="game/after/podio.jpg" alt="Под красным торцом площадки видны отдельная стойка и просвет над дорогой; справа — переход к боксам"></a>
         </div>
         <figcaption><h3>Подиум над пит-стеной</h3>
-          <p>На боковом снимке под краем площадки видны отдельная стойка и дорога за ней. В игре стены с окнами опускаются до земли по всему периметру.
+          <p>На боковом снимке под краем площадки видны отдельная стойка и дорога за ней. В игре теперь тоже можно увидеть главную прямую сквозь просвет под площадкой.
             <a href="https://www.openstreetmap.org/way/219396377">Контур подиума</a> помечен в сохранённом OSM как <code>bridge=yes</code>, <code>layer=1</code>.
-            В плане он пересекает игровую ось пит-лейна на отметках 278,8 и 285,0 м от начала пит-пути: около 6,2 м пути проходит под проекцией площадки. Высота просвета не измерена.</p>
+             В плане около 6,2 м оси пит-лейна проходит под площадкой (от 278,8 до 285,0 м). В модели низ плиты находится на 5 м, а от стойки до кромки pit остаётся 1,37 м. Высота настоящего подиума не измерена.</p>
           <p>Обратный угол — <a href="https://www.formula1.com/en/latest/article/one-of-the-best-experiences-of-my-life-mark-sutton-on-photographing-antonellis-f1-title.2oqpziZe3WQ5B2xFvPWsnU">кадр Марка Саттона с подиума 6 сентября 2026</a>,
             раздел <i>A sea of Tifosi</i>: положение платформы относительно зрителей и пит-стены.</p>
           <p class="credit"><a href="https://commons.wikimedia.org/wiki/File:Circuito_de_Monza01.jpg">Sitomon · исходник</a> · <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></p>
@@ -210,8 +218,15 @@
     <p><a href="https://www.formula1.com/en/video/onboard-pierre-gaslys-2026-pirelli-pole-position-award-lap-at-the-italian-grand-prix.1875512176880711836"><strong>Открыть онборд Пьера Гасли на Formula 1</strong></a>
       · <a href="https://www.youtube.com/watch?v=EITo7M9RKMA">официальная публикация на YouTube</a>.
       Таймкоды ниже отсчитаны от начала ролика в плеере Formula 1, а не от пересечения контрольной линии.</p>
-    <p><strong>Сравнение из кокпита:</strong> <a href="game/start-cockpit.png">старт из машины в игре</a> и прямая на 0:05 и 1:25 онборда.
-      Смотрите на силуэты по краям дороги: камеры стоят в разных местах и на разных машинах.
+    <figure id="cockpit">
+      <div class="views">
+        <a href="game/start-cockpit.png"><span>Кокпит · до</span><img src="game/start-cockpit.png" alt="Низкий прямоугольный Race Club справа от стартовой прямой"></a>
+        <a href="game/after/start-cockpit.png"><span>Кокпит · после</span><img src="game/after/start-cockpit.png" alt="По правому краю в поле зрения пилота выступают балконы и навес Race Club"></a>
+      </div>
+      <figcaption><h3>Старт из McLaren MP4/5</h3>С одного и того же старта справа видны открытые ярусы Race Club, слева — край Centrale.
+        На 0:05 и 1:25 онборда Гасли сопоставляйте силуэты: положение камеры и машины отличаются.</figcaption>
+    </figure>
+    <p>
       На <a href="https://press.pirelli.com/italian-triumph-for-kimi-in-the-pirelli-grand-prix-at-monza/">финишном снимке Pirelli от 6 сентября</a>
       сверху хорошо видны разметка решётки и полоса асфальта между белой линией трассы и пит-стеной.</p>
     <table>
@@ -257,7 +272,7 @@
       Новая дирекция гонки рядом с ним относится к <a href="#works">следующему этапу стройки</a>.</p>
   </section>
   <footer>
-    <p>Фотоатлас от 12 декабря 2026; сравнения с игрой и хронология стройки добавлены 17 декабря.
+    <p>Фотоатлас от 12 декабря 2026; исходные игровые виды — 17 декабря, кадры после детализации — 19 декабря.
       Фотографии Wikimedia Commons уменьшены без дополнительного кадрирования; автор и лицензия указаны под снимком.
       Игровые виды используют данные © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
       В кадре из кокпита — адаптированная модель <a href="https://sketchfab.com/3d-models/mclaren-mp45-formula-1-3059d4532ecd48ca8da41e1cac971f22">McLaren MP4/5, dark_igorek</a>,
