@@ -118,5 +118,11 @@ python3 -m tools.fetch_sources --audit-only --circuit monza-2026 --catalog data/
 "$GODOT" --path godot --script res://tools/capture_views.gd -- --track monza-2026 --cameras "$PWD/docs/references/monza-2026-visual/game/cameras.json" --output-dir "$PWD/.verification/monza-fixed-views"
 ```
 
+В новом `capture_manifest.json` поле `complete` отмечает завершённую съёмку.
+После прерывания можно повторить её в том же каталоге. Если старый незавершённый
+отчёт содержит только запланированные имена и не подтверждает, какие файлы успели
+записаться, для пересъёмки нужен новый каталог.
+
 `python3 -m unittest tests.render.test_capture_views` проверяет на реальном рендере
-повторную съёмку, размеры в протоколе и сохранность постороннего изображения.
+повторную съёмку, размеры в протоколе, сохранность посторонних PNG/JPEG и положение
+машины на трёх видах пит-лейна Монцы и Сочи.

@@ -3,6 +3,8 @@ extends SceneTree
 ## Real-render QA utility. Repositioning between named zones is screenshot
 ## setup only, never proof of a completed physical lap.
 const Tracks = preload("res://scripts/race_tracks.gd")
+const FileIO = preload("res://scripts/race_file_io.gd")
+const MANIFEST_NAME := "capture_manifest.json"
 
 func _initialize() -> void:
 	call_deferred("_capture")
@@ -60,30 +62,34 @@ func _capture_fixed(main: Node3D, views: Array, report: Dictionary, output: Stri
 		for i in range(4):
 			await process_frame
 		await RenderingServer.frame_post_draw
-		var image := root.get_texture().get_image()
-		if not camera.is_current() or image == null or image.get_size() != Vector2i(1920,1080):
-			push_error("Missing or incorrectly sized fixed camera view: "+shot.file)
+		if not camera.is_current():
+			push_error("Fixed camera is not current: " + shot.file)
 			return false
-		if image.save_jpg(output.path_join(shot.file), .92) != OK:
-			push_error("Failed to save rendered screenshot: "+shot.file)
+		if not _save_capture(root.get_texture().get_image(), shot.duplicate(), report, output):
 			return false
-		var capture := shot.duplicate()
-		capture.merge({"width":image.get_width(), "height":image.get_height()}, true)
-		report.captures.append(capture)
 	return true
 
-func _can_write_views(output: String, views: Array, previous: Dictionary) -> bool:
-	var owned_files := {}
-	var entries: Variant = previous.get("pending_views", previous.get("captures", []))
-	if entries is Array:
-		for entry in entries:
-			if entry is Dictionary and entry.get("file") is String:
-				owned_files[entry.file] = true
-	for shot in views:
-		var path := output.path_join(shot.file)
-		if DirAccess.dir_exists_absolute(path) or (FileAccess.file_exists(path) and not owned_files.has(shot.file)):
-			push_error("Refusing to overwrite an unrelated capture target: " + path)
-			return false
+func _owned_files(output: String, previous: Dictionary) -> Array:
+	var recorded: Array = []
+	if previous.get("owned_files") is Array:
+		recorded = previous.owned_files
+	else:
+		# Legacy reports attest completed captures. A pending view need never have been written.
+		var entries: Variant = previous.get("captures", [])
+		if entries is Array:
+			for entry in entries:
+				if entry is Dictionary and entry.get("file") is String:
+					recorded.append(entry.file)
+	var existing := []
+	for name in recorded:
+		if name is String and name.is_valid_filename() and FileAccess.file_exists(output.path_join(name)):
+			existing.append(name)
+	return existing
+
+func _can_write_file(path: String, owned_files: Array) -> bool:
+	if DirAccess.dir_exists_absolute(path) or (FileAccess.file_exists(path) and not owned_files.has(path.get_file())):
+		push_error("Refusing to overwrite an unrelated capture target: " + path)
+		return false
 	return true
 
 func _write_manifest(path: String, report: Dictionary) -> bool:
@@ -92,6 +98,24 @@ func _write_manifest(path: String, report: Dictionary) -> bool:
 		push_error("Cannot write capture manifest: " + path)
 		return false
 	return true
+
+func _save_capture(image: Image, capture: Dictionary, report: Dictionary, output: String) -> bool:
+	var path := output.path_join(capture.file)
+	if image == null or image.get_size() != Vector2i(1920, 1080):
+		push_error("Capture is not the required internal 1920x1080: " + path)
+		return false
+	if not _can_write_file(path, report.owned_files):
+		return false
+	var status := image.save_png(path) if path.get_extension() == "png" else image.save_jpg(path, .92)
+	if status != OK:
+		push_error("Failed to save rendered screenshot: " + path)
+		return false
+	capture.width = image.get_width()
+	capture.height = image.get_height()
+	report.captures.append(capture)
+	if not report.owned_files.has(capture.file):
+		report.owned_files.append(capture.file)
+	return _write_manifest(output.path_join(MANIFEST_NAME), report)
 
 func _capture() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -123,7 +147,12 @@ func _capture() -> void:
 			quit(1)
 			return
 	var output: String = args[index + 1]
-	var marker := output.path_join("capture_manifest.json")
+	var marker := output.path_join(MANIFEST_NAME)
+	var writer := FileIO.new().acquire_writer(marker)
+	if not writer.ok:
+		push_error("Cannot acquire exclusive access to screenshot output: " + output)
+		quit(1)
+		return
 	var previous: Variant = {}
 	if FileAccess.file_exists(marker):
 		previous = JSON.parse_string(FileAccess.get_file_as_string(marker))
@@ -137,9 +166,6 @@ func _capture() -> void:
 				push_error("Existing images without an ownership marker will not be overwritten")
 				quit(1)
 				return
-	if not _can_write_views(output, fixed_views, previous):
-		quit(1)
-		return
 	if DirAccess.make_dir_recursive_absolute(output) != OK:
 		push_error("Cannot create screenshot directory")
 		quit(1)
@@ -150,12 +176,11 @@ func _capture() -> void:
 		"manifest_sha256":FileAccess.get_sha256(track.manifest_path),
 		"car_sha256":FileAccess.get_sha256("res://assets/cars/mclaren_mp45.glb"),
 		"renderer":RenderingServer.get_current_rendering_method(),"device":RenderingServer.get_video_adapter_name(),
-		"setup": "zone repositioning for views only, not lap QA", "captures": []}
+		"setup": "zone repositioning for views only, not lap QA", "captures": [], "complete": false,
+		"owned_files": _owned_files(output, previous)}
 	if not fixed_views.is_empty():
 		report.setup = "fixed trackside cameras; game HUD and vehicle hidden"
 		report.cameras_sha256 = FileAccess.get_sha256(args[camera_index+1])
-		# A retry may replace files from an interrupted run, even before a final report exists.
-		report.pending_views = fixed_views
 	var packed := load("res://scenes/main.tscn") as PackedScene
 	var main := packed.instantiate() as Node3D
 	var configured: Dictionary = main.get_node("TrackRoot").configure_track(track_id)
@@ -174,25 +199,33 @@ func _capture() -> void:
 		main.free()
 		quit(1)
 		return
-	for i in range(60):
-		await process_frame
+	var views := _zone_views(manifest, track_id) if fixed_views.is_empty() else fixed_views
+	for shot in views:
+		if not _can_write_file(output.path_join(shot.file), report.owned_files):
+			main.free()
+			quit(1)
+			return
 	var ok := _write_manifest(marker, report)
 	if ok:
+		for i in range(60):
+			await process_frame
 		if fixed_views.is_empty():
-			ok = await _capture_zones(car, rig, manifest, track_id, report, output)
+			# The test-drive scene only uses the main road for automatic recovery.
+			main.set("track_return_enabled", false)
+			ok = await _capture_zones(car, rig, views, report, output)
 		else:
-			ok = await _capture_fixed(main, fixed_views, report, output)
+			ok = await _capture_fixed(main, views, report, output)
 	if ok:
-		report.erase("pending_views")
+		report.complete = true
 		ok = _write_manifest(marker, report)
 	if ok:
 		print("CAPTURES: PASSED (",report.captures.size()," actual rendered images, ",track_id,")")
 	main.queue_free()
 	await process_frame
+	writer.lease.stop()
 	quit(0 if ok else 1)
 
-func _capture_zones(car: CharacterBody3D, rig: Node, manifest: Dictionary, track_id: String,
-		report: Dictionary, output: String) -> bool:
+func _zone_views(manifest: Dictionary, track_id: String) -> Array:
 	var zones := {
 		"start": {"position": manifest["spawn_position"], "forward": manifest["spawn_forward"]},
 		"turn3": _nearest(manifest["route_samples"], 1630.0),
@@ -206,29 +239,45 @@ func _capture_zones(car: CharacterBody3D, rig: Node, manifest: Dictionary, track
 		for turn in manifest.turns:
 			zones["turn%02d" % int(turn.id)] = _nearest(manifest.route_samples,maxf(0,float(turn.s_m)-18))
 	var names := ["top", "chase", "cockpit"]
+	var views := []
 	for zone in zones:
-		var point: Dictionary = zones[zone]
-		var pose := Transform3D(Basis.looking_at(_vector(point["forward"]), Vector3.UP), _vector(point["position"]) + Vector3.UP * 0.2)
-		car.call("reset_to", pose)
-		for i in range(25):
-			await physics_frame
-		car.call("set_controls", 0.35, 0.0)
-		for i in range(30):
-			await physics_frame
-		for mode in range(3):
-			rig.call("set_mode", mode)
-			for i in range(3):
+		for mode in range(names.size()):
+			views.append({"file": "%s-%s.png" % [zone, names[mode]], "zone": zone,
+				"point": zones[zone], "mode": mode})
+	return views
+
+func _inside_pit_zone(position: Vector3, section: Dictionary) -> bool:
+	var offset := position - _vector(section.position)
+	var lateral := offset.dot(_vector(section.left))
+	# All three shots are taken within the first few metres on this straight pit section.
+	return absf(offset.dot(_vector(section.forward))) <= 10.0 and \
+		lateral >= -float(section.right_width_m) and lateral <= float(section.left_width_m)
+
+func _capture_zones(car: CharacterBody3D, rig: Node, views: Array, report: Dictionary, output: String) -> bool:
+	var current_zone := ""
+	for shot: Dictionary in views:
+		if shot.zone != current_zone:
+			current_zone = shot.zone
+			var point: Dictionary = shot.point
+			var pose := Transform3D(Basis.looking_at(_vector(point.forward), Vector3.UP), _vector(point.position) + Vector3.UP * 0.2)
+			car.call("reset_to", pose)
+			for i in range(25):
 				await physics_frame
-			await RenderingServer.frame_post_draw
-			var image := root.get_texture().get_image()
-			if image == null or image.get_size() != Vector2i(1920, 1080):
-				push_error("Capture is not the required internal 1920x1080")
-				return false
-			var name: String = str(zone) + "-" + names[mode] + ".png"
-			if image.save_png(output.path_join(name)) != OK:
-				push_error("Failed to save rendered screenshot")
-				return false
-			report["captures"].append({"file": name, "mode": rig.call("get_mode_label"),
-				"speed_kph": car.call("get_speed_kph"), "width": image.get_width(), "height": image.get_height()})
-			print("CAPTURE: ", name, " speed=", car.call("get_speed_kph"))
+			car.call("set_controls", 0.35, 0.0)
+			for i in range(30):
+				await physics_frame
+		rig.call("set_mode", shot.mode)
+		for i in range(3):
+			await physics_frame
+		await RenderingServer.frame_post_draw
+		var position := car.global_position
+		if current_zone == "pit" and not _inside_pit_zone(position, shot.point):
+			push_error("Vehicle outside pit capture zone for %s: %s" % [shot.file, position])
+			return false
+		var capture := {"file": shot.file, "mode": rig.call("get_mode_label"),
+			"vehicle_position_m": [position.x, position.y, position.z],
+			"speed_kph": car.call("get_speed_kph")}
+		if not _save_capture(root.get_texture().get_image(), capture, report, output):
+			return false
+		print("CAPTURE: ", shot.file, " speed=", capture.speed_kph)
 	return true
