@@ -84,61 +84,66 @@ class MonzaEnvironmentTests(unittest.TestCase):
             right = Vector(edge_points(section)[1])
             for offset in (.1, 2.5, 5.0):
                 point = right - Vector(section.left)*offset
-                hit, normal, face, _ = tree.ray_cast(point + Vector((0,0,.4)), Vector((0,0,-1)), .6)
+                hit, normal, face, _ = tree.ray_cast(point + Vector((0,0,1.3)), Vector((0,0,-1)), 2.6)
                 self.assertIsNotNone(hit, f"Unpaved gap at pit station {station}, offset {offset}")
                 self.assertGreater(normal.z, .9)
+                if offset == .1:
+                    self.assertAlmostEqual(hit.z, point.z, delta=.04, msg="Apron meets the pit edge")
                 self.assertEqual(obj.data.materials[obj.data.polygons[face].material_index].get("logical_name"),
                                  "BarrierConcrete")
 
     def test_race_club_has_balconies_and_open_rooftop(self):
         obj = self.building_mesh("monza_building_194458105")
         tree = mesh_tree([obj])
+        base = next(item.position_enu[2] for item in self.landmarks if item.id == "monza_building_194458105")
         # At northing 425 the front edge is x ≈ 113; the camera looks east from the pit.
         for z in (4.0, 7.8, 11.6):
-            hit = tree.ray_cast(Vector((114,425,z+1.6)), Vector((0,0,-1)), 1.8)[0]
+            hit = tree.ray_cast(Vector((114,425,base+z+1.6)), Vector((0,0,-1)), 1.8)[0]
             self.assertIsNotNone(hit, f"Missing open balcony floor at {z} m")
-            self.assertAlmostEqual(hit.z, z, delta=.06)
+            self.assertAlmostEqual(hit.z-base, z, delta=.06)
         for z in (6.2, 9.9):
-            hit, _, face, _ = tree.ray_cast(Vector((100,425,z)), Vector((1,0,0)), 30)
+            hit, _, face, _ = tree.ray_cast(Vector((100,425,base+z)), Vector((1,0,0)), 30)
             self.assertIsNotNone(hit)
             self.assertGreater(hit.x, 114.5, "Glazing must be behind the balcony")
             self.assertEqual(obj.data.materials[obj.data.polygons[face].material_index].get("logical_name"), "PitGlass")
-        self.assertIsNone(tree.ray_cast(Vector((108,425,14)), Vector((1,0,0)), 10)[0],
+        self.assertIsNone(tree.ray_cast(Vector((108,425,base+14)), Vector((1,0,0)), 10)[0],
                           "The upper terrace must be open between columns")
-        hit, normal, _, _ = tree.ray_cast(Vector((114,425,14)), Vector((0,0,1)), 3)
+        hit, normal, _, _ = tree.ray_cast(Vector((114,425,base+14)), Vector((0,0,1)), 3)
         self.assertIsNotNone(hit, "Terrace must be covered")
         self.assertLess(normal.z, -.9)
 
     def test_podium_deck_clears_full_pit_width(self):
         obj = self.building_mesh("monza_building_219396377")
         tree = mesh_tree([obj])
-        axis = Vector((81.868,165.640,.01))  # pit s=282 m in source ENU
+        axis = Vector(min(sample_sections(self.track.pit,.5),key=lambda s:abs(s.s_m-282)).center)
+        base = next(item.position_enu[2] for item in self.landmarks if item.id == "monza_building_219396377")
         up = Vector((0,0,1))
-        hit, normal, _, _ = tree.ray_cast(axis, up, 12)
+        hit, normal, _, _ = tree.ray_cast(axis + .01*up, up, 12)
         self.assertIsNotNone(hit, "Deck must still overhang the pit axis")
-        self.assertAlmostEqual(hit.z, 5.0, delta=.05, msg="First hit must be the underside")
+        deck_z = hit.z
+        self.assertGreaterEqual(deck_z - axis.z, 4.99, "First hit must be the underside")
         self.assertLess(normal.z, -.9)
         sections = [s for s in sample_sections(self.track.pit,.5) if 265 <= s.s_m <= 300]
         self.assertEqual(tree.overlap(road_volume(sections,-.01,4.95)), [])
         # Also catch geometry wholly contained inside a clearance cell.
-        low = [obj.matrix_world @ v.co for v in obj.data.vertices if v.co.z < 4.95]
+        low = [obj.matrix_world @ v.co for v in obj.data.vertices if v.co.z < deck_z - .05]
         self.assertTrue(low)
-        self.assertLess(min(p.z for p in low), .02, "Deck must have a ground support")
+        self.assertLess(min(p.z for p in low), base + .02, "Deck must have a ground support")
         self.assertTrue(all(math.hypot(p.x-77.014,p.y-166.012) <= .51 for p in low))
         # Measure to the actual pier from the nearest left pit edge at two heights.
         left = Vector((-.99483,.10158,0))
-        for z in (.08,4.9):
+        for z in (base + .08, deck_z - .10):
             origin = Vector((81.855,165.518,z)) + left*3
             hit = tree.ray_cast(origin, left, 3)[0]
             self.assertIsNotNone(hit)
             self.assertAlmostEqual((hit-origin).length, 1.37, delta=.04)
-        main_edge = Vector((63.542,167.389,1.0)) - left*6
+        main_edge = Vector((63.542,167.389,base+1.0)) - left*6
         hit = tree.ray_cast(main_edge, -left, 9)[0]
         self.assertIsNotNone(hit)
         self.assertAlmostEqual((hit-main_edge).length, 7.04, delta=.05)
-        hit = tree.ray_cast(Vector((87,165,.01)), up, 8)[0]
+        hit = tree.ray_cast(Vector((87,165,base+.01)), up, 8)[0]
         self.assertIsNotNone(hit, "The access bridge must reach across pit towards the garages")
-        self.assertAlmostEqual(hit.z, 5, delta=.05)
+        self.assertAlmostEqual(hit.z, deck_z, delta=.05)
 
     def test_centrale_has_seat_blocks_aisles_and_projecting_cabin(self):
         obj = self.building_mesh("monza_main_grandstand")
@@ -229,12 +234,75 @@ class MonzaEnvironmentTests(unittest.TestCase):
         self.scene.view_layers[0].update()
         tree = mesh_tree(obstacles)
         # Independently intersected accepted OSM bridge with the modern road.
-        hit = tree.ray_cast(Vector((721.460, 1085.960, .05)), Vector((0,0,1)), 20)[0]
+        crossing = min(sample_sections(self.track.main,1),
+                       key=lambda s: math.dist(s.center[:2], (721.460,1085.960)))
+        hit = tree.ray_cast(Vector((721.460, 1085.960, crossing.center[2]+.05)),
+                            Vector((0,0,1)), 20)[0]
         self.assertIsNotNone(hit, "The old oval must visibly cross OVER the modern road")
-        self.assertGreaterEqual(hit.z, 4-.01, "Use underside/low bank edge, not deck centre")
+        self.assertGreaterEqual(hit.z-crossing.center[2], 4-.01, "Use underside/low bank edge, not deck centre")
         for path in (self.track.main, self.track.pit):
             corridor = road_volume(sample_sections(path,5),.05,3.99,closed=path.closed)
             self.assertEqual(tree.overlap(corridor), [], "No tree, pier or oval wall in the driving volume")
+
+    def test_monza_terrain_keeps_surfaces_clear(self):
+        self.layout["tree_count"] = 0
+        objects = self.build()
+        tiles = [o for o in objects if o.get("terrain_tile") and not o.name.endswith("-colonly")]
+        shoulders = [o for o in objects if o.get("surface") == "offtrack_ground"]
+        self.assertTrue(tiles and shoulders, "The sloped park and physical shoulders must be built")
+        ground = mesh_tree(tiles)
+        support = mesh_tree(shoulders)
+        up = Vector((0, 0, 1))
+        for path, stations in ((self.track.main, (80, 1800, 2440, 2730, 3456, 4890, 5440)),
+                               (self.track.pit, (10, 52, 282, 400, 710))):
+            sections = sample_sections(path, 1)
+            for distance in stations:
+                section = min(sections, key=lambda row: abs(row.s_m - distance))
+                center, left = Vector(section.center), Vector(section.left)
+                for sign, width in ((1, section.left_width_m), (-1, section.right_width_m)):
+                    road = center + left * (sign * width * .9)
+                    hit = ground.ray_cast(road + up * 15, -up, 30)[0]
+                    self.assertIsNotNone(hit)
+                    self.assertLessEqual(hit.z, road.z + .015, f"Ground above road at {distance}, {sign}")
+                    shoulder = center + left * (sign * (width + 6))
+                    self.assertIsNotNone(support.ray_cast(shoulder + up * 15, -up, 30)[0],
+                                         f"No support near open road at {distance}, {sign}")
+
+    def test_overhead_clearance_follows_sloped_road(self):
+        self.layout["tree_count"] = 0
+        objects = self.build()
+        cases = (
+            ("monza_underpass", self.track.main, 3456, 15, 4),
+            ("monza_building_219396377", self.track.pit, 282, 13, 5),
+        )
+        up = Vector((0, 0, 1))
+        for landmark, path, station, radius, required in cases:
+            mesh = mesh_tree([o for o in objects if o.get("landmark_id") == landmark])
+            rows = [s for s in sample_sections(path, .5) if abs(s.s_m - station) <= radius]
+            for side in (-.98, -.5, 0, .5, .98):
+                hits = []
+                for s in rows:
+                    width = s.left_width_m if side > 0 else s.right_width_m
+                    road = Vector(s.center) + Vector(s.left) * (width * side)
+                    hit = mesh.ray_cast(road + up * .01, up, 11)[0]
+                    if hit is not None:
+                        hits.append(hit.z - road.z)
+                self.assertTrue(hits, f"Missing overhanging {landmark} at offset {side}")
+                self.assertGreaterEqual(min(hits), required - .01, f"{landmark}, offset {side}")
+
+    def test_oval_segments_close_the_bridge_joints(self):
+        self.layout["tree_count"] = 0
+        objects = self.build()
+
+        def world_points(way_id):
+            obj = next(o for o in objects if o.get("osm_way_id") == way_id)
+            return {tuple(round(value, 4) for value in (obj.matrix_world @ vertex.co))
+                    for vertex in obj.data.vertices}
+
+        bridge = world_points(34404729)
+        for adjacent in (725687994, 34404730):
+            self.assertGreaterEqual(len(bridge & world_points(adjacent)), 4,
+                                    f"Visible break in the deck at the join with {adjacent}")
 
     def test_monza_materials_are_exportable_and_attributed(self):
         self.assertTrue(callable(getattr(self.materials, "create_monza_materials", None)),

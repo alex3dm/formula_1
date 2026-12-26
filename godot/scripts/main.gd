@@ -17,7 +17,7 @@ var _track_samples: Array[Dictionary] = []
 var _last_track_index := 0
 
 func _ready() -> void:
-	var loader := get_node("TrackRoot") as Node3D
+	var loader := get_node("TrackRoot") as TrackLoader
 	var manifest: Dictionary = loader.call("get_manifest")
 	if manifest.is_empty():
 		return
@@ -28,14 +28,15 @@ func _ready() -> void:
 	var forward := Vector3(forward_[0], forward_[1], forward_[2]).normalized()
 	_car = get_node("TestVehicle") as CharacterBody3D
 	_build_track_samples(manifest)
-	_setup_offtrack_ground(manifest)
+	if not loader.has_offtrack_support():
+		_setup_offtrack_ground(manifest)
 	_car.call("reset_to", Transform3D(Basis.looking_at(forward, Vector3.UP), position))
 	_setup_daylight()
 	get_node("CameraRig").call("bind", _car)
 	_last_track_index = _nearest_track_index(_car.global_position, true)
 
 func _setup_offtrack_ground(manifest: Dictionary) -> void:
-	# The imported ParkGround is a visual surface only. Give the whole park
+	# Legacy tracks have a visual ParkGround only. Give the whole park
 	# block a real floor at the racing-surface level: leaving the road must not
 	# lower the car by 0.18 m. It is game-side, so a later GLB re-export cannot
 	# remove it.

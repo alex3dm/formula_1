@@ -54,13 +54,14 @@ class _Front:
 
 
 def _projection(point, line):
-    """Fractional segment index and projected point, including both ends."""
+    """Project in plan while retaining the height on the selected segment."""
     best = None
     for i, (a, b) in enumerate(zip(line, line[1:])):
         delta = b-a
-        t = min(1, max(0, (point-a).dot(delta)/delta.length_squared))
+        along = Vector((delta.x, delta.y))
+        t = min(1, max(0, (point-a).xy.dot(along)/along.length_squared))
         q = a + delta*t
-        distance = (point-q).length_squared
+        distance = (point-q).xy.length_squared
         if best is None or distance < best[0]:
             best = distance, i+t, q
     return best[1:]
@@ -175,18 +176,20 @@ def podium(batch, item, pit, garage):
     a, b = pit_axis[int(station):int(station)+2]
     left = UP.cross(b-a).normalized()
     pier = center + left*.4
-    shaft = [pier + Vector((.5*math.cos(i*math.tau/24), .5*math.sin(i*math.tau/24), 0))
+    deck_z = max(s.center[2] for s in pit if (Vector(s.center)-center).xy.length < 20) + 5.025
+    shaft = [pier + Vector((.5*math.cos(i*math.tau/24), .5*math.sin(i*math.tau/24), -.20))
              for i in range(24)]
-    _slab(batch, shaft, 5, 'FenceSteel')
+    _slab(batch, shaft, deck_z - shaft[0].z, 'FenceSteel')
 
-    deck = _ccw([Vector(p) + UP*5 for p in item.footprint_enu])
+    deck = _ccw([Vector((p[0], p[1], deck_z)) for p in item.footprint_enu])
     _slab(batch, deck, .5, 'PitFacade', 'KerbRed', 'FenceSteel')
     toward_boxes = -left
     openings = set()
     if garage:
         footprint = [Vector(p) for p in garage.footprint_enu]
         _, landing = _projection(center, footprint + footprint[:1])
-        toward_boxes = (landing-center).normalized()
+        toward_boxes = Vector(((landing-center).x, (landing-center).y, 0)).normalized()
+        landing.z = deck_z
         across = UP.cross(toward_boxes)
         # Carry each edge of the doorway right up to the garage. Adjacent spans
         # share their end points, so no floor overlays the round deck or the pit.
@@ -196,8 +199,8 @@ def podium(batch, item, pit, garage):
                 openings.add(i)
         for i in sorted(openings):
             a, b = deck[i], deck[(i+1) % len(deck)]
-            end_a = landing + across*(a-center).dot(across) + UP*5
-            end_b = landing + across*(b-center).dot(across) + UP*5
+            end_a = landing + across*(a-center).dot(across)
+            end_b = landing + across*(b-center).dot(across)
             _slab(batch, [a,b,end_b,end_a], .5, 'PitFacade', 'FenceSteel')
             if (i-1) % len(deck) not in openings:
                 _railing(batch, a+UP*.5, end_a+UP*.5)
@@ -207,7 +210,7 @@ def podium(batch, item, pit, garage):
         if i not in openings:
             _railing(batch, a+UP*.5, b+UP*.5)
     along = UP.cross(toward_boxes)
-    floor = center + UP*5.5
+    floor = Vector((center.x, center.y, deck_z + .5))
     backdrop = floor + toward_boxes*1.65
     batch.bar('BoardBlack', backdrop-along*2.85, backdrop+along*2.85, .14, item.height_m-5.5)
     for i, height in ((-1,.32), (0,.52), (1,.22)):

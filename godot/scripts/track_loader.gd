@@ -31,6 +31,15 @@ func get_track_id() -> String:
 func get_load_error() -> String:
 	return _load_error
 
+func has_offtrack_support() -> bool:
+	if not is_instance_valid(_track):
+		return false
+	for collider in _track.find_children("*", "StaticBody3D", true, false):
+		var extras: Variant = collider.get_meta("extras", {})
+		if extras is Dictionary and extras.get("surface") == "offtrack_ground":
+			return true
+	return false
+
 func _fail(message: String) -> void:
 	_load_error = "[%s] %s" % [_track_id,message]
 

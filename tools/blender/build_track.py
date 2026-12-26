@@ -94,8 +94,10 @@ def main():
         if track.circuit_id == "monza-2026":
             from tools.blender.monza_environment import build_monza_environment, load_layout
             from tools.blender.materials import create_monza_materials
+            from tools.blender.infrastructure import load_infrastructure
+            infrastructure = load_infrastructure(args.infrastructure or ROOT/spec.infrastructure_path, track)
             materials = create_monza_materials(scene,ROOT/'blender/textures/monza_2026')
-            objects = build_monza_environment(scene,track,landmarks,load_layout(ROOT))
+            objects = build_monza_environment(scene,track,landmarks,load_layout(ROOT),infrastructure)
         else:
             from tools.blender.environment import build_environment, build_track_dressing, build_park_planting, build_park_details
             from tools.blender.materials import create_game_materials

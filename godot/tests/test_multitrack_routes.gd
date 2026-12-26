@@ -42,7 +42,7 @@ func _audit(tree: SceneTree, car: TestVehicle, manifest: Dictionary) -> MotionAu
 	tree.root.add_child(audit)
 	return audit
 
-func _deck_height(loader: Node) -> float:
+func _deck_height(loader: Node, road: Vector3) -> float:
 	var height := INF
 	for node in loader.find_children("*","MeshInstance3D",true,false):
 		var mesh := node as MeshInstance3D
@@ -55,11 +55,39 @@ func _deck_height(loader: Node) -> float:
 			if indices.is_empty():
 				indices = PackedInt32Array(range(vertices.size()))
 			for index in range(0,indices.size(),3):
-				var hit: Variant = Geometry3D.segment_intersects_triangle(UNDERPASS+Vector3.UP*0.25,UNDERPASS+Vector3.UP*8.0,
+				var hit: Variant = Geometry3D.segment_intersects_triangle(road+Vector3.UP*0.15,road+Vector3.UP*9.0,
 					mesh.to_global(vertices[indices[index]]),mesh.to_global(vertices[indices[index+1]]),mesh.to_global(vertices[indices[index+2]]))
 				if hit != null:
 					height = minf(height,(hit as Vector3).y)
 	return height
+
+func _check_underpass_clearance(loader: TrackLoader, manifest: Dictionary, t: RefCounted) -> void:
+	var sample: Dictionary = manifest.route_samples[0]
+	var distance := INF
+	for row in manifest.route_samples:
+		var point := Helpers.vector(row.position)
+		var current := Vector2(point.x-UNDERPASS.x,point.z-UNDERPASS.z).length_squared()
+		if current < distance:
+			distance = current
+			sample = row
+	var center := Helpers.vector(sample.position)
+	var left := Helpers.vector(sample.left)
+	var space := loader.get_world_3d().direct_space_state
+	var minimum_clearance := INF
+	for lateral in [-0.98, -0.5, 0.0, 0.5, 0.98]:
+		var width := float(sample.left_width_m if lateral > 0 else sample.right_width_m)
+		var point: Vector3 = center + left * (width * lateral)
+		var road := space.intersect_ray(PhysicsRayQueryParameters3D.create(point+Vector3.UP,point-Vector3.UP,1))
+		t.expect(not road.is_empty(),"imported road exists under the oval at offset %.2f" % lateral)
+		if road.is_empty():
+			continue
+		var underside := _deck_height(loader,road.position)
+		t.expect(is_finite(underside),"imported oval spans the road at offset %.2f" % lateral)
+		if is_finite(underside):
+			var clearance := underside-float(road.position.y)
+			minimum_clearance = minf(minimum_clearance,clearance)
+			t.expect(clearance >= 3.99,"actual deck clearance at offset %.2f: %.3f m" % [lateral,clearance])
+	print("QA OVAL CLEARANCE: ",minimum_clearance)
 
 func _check(report: Dictionary, audit: MotionAudit, car: TestVehicle, resets: int, rescues: int, t: RefCounted, label: String) -> void:
 	t.expect(report.completed and report.failures.is_empty(),label+" physically completes: "+str(report.failures))
@@ -109,10 +137,7 @@ func test_pit_control_line_and_underpass_route(tree: SceneTree, t: RefCounted) -
 	car.read_player_input = false
 	loader.add_child(car)
 	await _place(tree,car,{"position":manifest.spawn_position,"forward":manifest.spawn_forward})
-	var overhead := _deck_height(loader)
-	t.expect(is_finite(overhead),"real imported historic deck triangles span the modern route")
-	if is_finite(overhead):
-		t.expect(overhead >= 3.99,"actual lower deck, not JSON center, clears four metres")
+	_check_underpass_clearance(loader, manifest, t)
 	var driver := Driver.new()
 	var audit := _audit(tree,car,manifest)
 	var resets := car.get_reset_count()
@@ -171,6 +196,47 @@ func test_monza_authorized_recovery_keeps_session(tree: SceneTree, t: RefCounted
 	runtime.free()
 	await tree.process_frame
 
+func test_monza_offtrack_support_and_return(tree: SceneTree, t: RefCounted) -> void:
+	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	var loader := main.get_node("TrackRoot") as TrackLoader
+	t.expect(loader.configure_track("monza-2026").ok,"free-drive fixture configures Monza")
+	tree.root.add_child(main)
+	await tree.physics_frame
+	var available := loader.has_method("has_offtrack_support")
+	t.expect(available and bool(loader.call("has_offtrack_support")),"new Monza imports physical shoulders")
+	t.expect(main.get_node_or_null("OffTrackGround") == null,"Monza disables the flat floor with physical shoulders")
+	if available:
+		var manifest := loader.get_manifest()
+		var sample: Dictionary = manifest.route_samples[0]
+		for row in manifest.route_samples:
+			# Use the open inside of Alboreto, beyond the straight's guardrail.
+			if absf(float(row.s_m)-5200) < absf(float(sample.s_m)-5200):
+				sample = row
+		var center := Helpers.vector(sample.position)
+		var outward := -Helpers.vector(sample.left)
+		var car := main.get_node("TestVehicle") as TestVehicle
+		car.read_player_input = false
+		await _place(tree,car,sample)
+		t.expect(center.y < -1 and absf(car.global_position.y-center.y) < .22 and car.is_on_floor(),
+			"free-drive car rests on the negative-elevation road rather than the old plane")
+		var shoulder := center + outward * (float(sample.right_width_m) + 6.0)
+		var pose := Transform3D(Basis.looking_at(outward), shoulder + Vector3.UP * 1.0)
+		var rescues := car.get_rescue_count()
+		car.reset_to(pose)
+		for frame in range(90):
+			await tree.physics_frame
+		t.expect(car.get_rescue_count() == rescues and car.is_on_floor() and absf(car.global_position.y-center.y) < 1.4,
+			"the car can rest on sloped ground within the return distance")
+		car.set_controls(0.5, 0.0)
+		for frame in range(220):
+			await tree.physics_frame
+			if car.get_rescue_count() > rescues:
+				break
+		t.expect(car.get_rescue_count() == rescues + 1,"driving across the margin causes one return")
+	main.free()
+	await tree.process_frame
+
 func run(tree: SceneTree, t: RefCounted) -> void:
 	await test_pit_control_line_and_underpass_route(tree,t)
 	await test_monza_authorized_recovery_keeps_session(tree,t)
+	await test_monza_offtrack_support_and_return(tree,t)

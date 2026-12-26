@@ -13,12 +13,14 @@ from mathutils import Vector
 from mathutils.kdtree import KDTree
 
 from tools.blender.environment import _frame, _inside
-from tools.blender.infrastructure import _wall_box
+from tools.blender.infrastructure import _wall_box, load_infrastructure
 from tools.blender.materials import MONZA_PALETTE
 from tools.blender import monza_straight
+from tools.blender.monza_terrain import build_monza_ground
 from tools.blender.scene_helpers import collection, mesh_object, owned_material, replace_generated, scene_owner, tag
 from tools.prepare_monza import ordered_route
 from tools.track.model import SURFACE_SPACING_M, sample_sections
+from tools.track.monza_heightmap import HEIGHTMAP_PATH, load_heightmap
 
 ROOT = Path(__file__).resolve().parents[2]
 ESTIMATES = ['monza-environment-estimates-2026']
@@ -28,6 +30,7 @@ TREES_PER_GROVE = 24
 def load_layout(root: Path = ROOT) -> dict:
     root = Path(root)
     layout = json.loads((root/'data/monza_2026/environment.json').read_text())
+    layout['heightmap'] = load_heightmap(root / HEIGHTMAP_PATH)
     config = json.loads((root/'data/monza_2026/reconstruction.json').read_text())
     raw = json.loads((root/'data/raw/monza_2026/osm-environment.json').read_text())
     ways = {e['id']:e for e in raw['elements'] if e['type']=='way'}
@@ -165,9 +168,11 @@ def _segment_distance(x, y, points, *, closed=False):
     return nearest
 
 
-def _oval(scene, paths, layout, roads):
+def _oval(scene, paths, layout, roads, ground):
     objects = []
     index = _road_index(roads)
+    incoming = {path['points_enu'][-1]: Vector(path['points_enu'][-2]) for path in paths}
+    outgoing = {path['points_enu'][0]: Vector(path['points_enu'][1]) for path in paths}
     width = layout['oval_width_m']
     bank = math.tan(math.radians(layout['oval_bank_deg']))
     # The low underside is at the clearance, including the banked outer edge.
@@ -182,11 +187,23 @@ def _oval(scene, paths, layout, roads):
         points.append(raw[-1])
         rows = []
         for i,p in enumerate(points):
-            tangent = (points[min(i+1,len(points)-1)]-points[max(0,i-1)]).normalized()
+            if i == 0 or i == len(points) - 1:
+                # Adjacent OSM ways share a point and must also share the exact
+                # cross-section, including the orientation of the sloped deck.
+                before = incoming.get(path['points_enu'][0], p) if i == 0 else raw[-2]
+                after = outgoing.get(path['points_enu'][-1], p) if i == len(points) - 1 else raw[1]
+                tangent = ((p-before).normalized() + (after-p).normalized()).normalized()
+            else:
+                tangent = (points[i+1]-points[i-1]).normalized()
             left = Vector((-tangent.y,tangent.x,0))
             # Straight ruins return to ground away from the three old bridges.
             raised = path['banked'] or path['bridge']
-            low = bottom+.35 if raised else .04
+            base = ground.height_m(p.x, p.y)
+            if raised:
+                _, near, distance = index.find((p.x, p.y, 0))
+                if distance < 20:
+                    base = max(base, roads[near].center[2] + .14)
+            low = base + (bottom+.35 if raised else .04)
             cross = bank if path['banked'] else 0
             rows.append((p-left*width/2+Vector((0,0,low)),
                          p+left*width/2+Vector((0,0,low+width*cross))))
@@ -206,9 +223,20 @@ def _oval(scene, paths, layout, roads):
                     # No footings/columns anywhere in either modern road.
                     if distance>18:
                         for side in (inner,outer):
-                            base = Vector((side.x,side.y,0))
-                            supports.bar('BarrierConcrete',base,base+Vector((.3,0,0)),.4,side.z-.35)
+                            base = Vector((side.x, side.y, ground.height_m(side.x, side.y) - .04))
+                            if side.z - .35 > base.z:
+                                supports.bar('BarrierConcrete',base,base+Vector((.3,0,0)),.4,side.z-.35-base.z)
         lid = 'monza_underpass' if path['way_id']==34404729 else 'monza_old_oval_'+path['region']
+        if lid == 'monza_underpass':
+            crossing = ground.crossing
+            center = Vector(crossing.center)
+            forward, left = Vector(crossing.tangent), Vector(crossing.left)
+            for sign, half_road_width in ((1, crossing.left_width_m), (-1, crossing.right_width_m)):
+                outer = center + left * sign * (half_road_width + 2.7)
+                a, b = [outer + forward * station for station in (-7.0, 7.0)]
+                a.z = ground.height_m(a.x, a.y) - .10
+                b.z = ground.height_m(b.x, b.y) - .10
+                supports.bar('OvalConcrete', a, b, .48, center.z + 4.12 - min(a.z, b.z))
         obj = batch.finish(scene,'Oval_'+str(path['way_id']),landmark=lid,
                            sources=['monza-osm-environment-2026',*ESTIMATES])
         if obj:
@@ -250,7 +278,7 @@ def _grove_mesh(scene, variant, heights):
     return mesh
 
 
-def _forest(scene, track, landmarks, layout, roads):
+def _forest(scene, track, landmarks, layout, roads, ground):
     target = math.ceil(layout['tree_count']/TREES_PER_GROVE)
     if not target:
         return []
@@ -280,7 +308,7 @@ def _forest(scene, track, landmarks, layout, roads):
             continue
         obj = bpy.data.objects.new(f'Forest_{len(objects):03d}',templates[len(objects)%4])
         collection(scene,'ENVIRONMENT_FAR').objects.link(obj)
-        obj.location = (x,y,0)
+        obj.location = (x, y, ground.height_m(x, y))
         obj.rotation_euler.z = rng.uniform(0,math.tau)
         tag(obj,'environment',scene_owner(scene))
         obj['forest_chunk'] = True
@@ -298,13 +326,8 @@ def _forest(scene, track, landmarks, layout, roads):
 def _dressing(scene, track, layout):
     objects = []
     main = sample_sections(track.main,1)
-    pit = sample_sections(track.pit,1)
-    xmin,ymin,xmax,ymax = layout['forest_bounds_enu']
-    batch = _Batch()
-    batch.quad('ParkGrass',Vector((xmin-160,ymin-160,-.18)),Vector((xmax+160,ymin-160,-.18)),
-               Vector((xmax+160,ymax+160,-.18)),Vector((xmin-160,ymax+160,-.18)))
-    objects.append(batch.finish(scene,'MonzaParkGround','ENVIRONMENT_FAR'))
-    for path,sections in (('Main',main),('Pit',pit)):
+    for path,sections in (('Main',sample_sections(track.main, SURFACE_SPACING_M)),
+                          ('Pit',sample_sections(track.pit, SURFACE_SPACING_M))):
         count = len(sections) if path=='Main' else len(sections)-1
         for start in range(0,count,256):
             batch = _Batch()
@@ -374,20 +397,23 @@ def _dressing(scene, track, layout):
     return [o for o in objects if o]
 
 
-def build_monza_environment(scene, track, landmarks, layout: dict) -> list[bpy.types.Object]:
+def build_monza_environment(scene, track, landmarks, layout: dict, infrastructure=None) -> list[bpy.types.Object]:
     if scene_owner(scene) != 'monza_2026' or track.circuit_id != 'monza-2026':
         raise ValueError('Monza environment requires its own scene and accepted track')
     if layout.get('historical_epoch') != '2026-11-29' or layout['bridge_clearance_m']<4:
         raise ValueError('Wrong layout epoch or insufficient estimated clearance')
+    if infrastructure is None:
+        infrastructure = load_infrastructure(ROOT / 'data/monza_2026/infrastructure.json', track)
     replace_generated(scene,'environment')
     main = sample_sections(track.main,5)
     roads = main+sample_sections(track.pit,5)
     pit = sample_sections(track.pit, SURFACE_SPACING_M)
     garage = next((item for item in landmarks if item.id == 'monza_pit_building'), None)
-    objects = [_building(scene,item,main if item.id == 'monza_main_grandstand' else roads,pit,garage)
-               for item in landmarks]
-    objects.extend(_oval(scene,layout['oval_paths'],layout,roads))
-    objects.extend(_forest(scene,track,landmarks,layout,roads))
+    ground, objects = build_monza_ground(scene, track, landmarks, layout, infrastructure)
+    objects.extend(_building(scene,item,main if item.id == 'monza_main_grandstand' else roads,pit,garage)
+                   for item in landmarks)
+    objects.extend(_oval(scene,layout['oval_paths'],layout,roads,ground))
+    objects.extend(_forest(scene,track,landmarks,layout,roads,ground))
     objects.extend(_dressing(scene,track,layout))
     scene.view_layers[0].update()
     return [o for o in objects if o]

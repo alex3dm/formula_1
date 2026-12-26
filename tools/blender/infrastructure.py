@@ -184,6 +184,31 @@ def _guardrail(a,b,width,height,post):
     return vertices,faces
 
 
+def span_sections(sections, span, track):
+    selected = [s for s in sections if span.start_m <= s.s_m <= span.end_m]
+    if span.path == 'main' and track.main.closed and span.end_m == track.main.length_m:
+        selected.append(sections[0])
+    return selected
+
+
+def surface_rows(span, sections):
+    """The actual kerb/runoff/decal vertices, also used to grade adjoining land."""
+    sign = 1 if span.side == 'left' else -1
+    result = []
+    for section in sections:
+        width = section.left_width_m if sign == 1 else section.right_width_m
+        outward = Vector(section.left) * sign
+        edge = Vector(section.center) + outward * (width + span.offset_m)
+        if span.kind == 'kerb':
+            ramp = max(0, min(1, (section.s_m-span.start_m)/4, (span.end_m-section.s_m)/4))
+            result.append((edge, edge + outward * span.width_m * .5 + Vector(section.up)*span.height_m*ramp,
+                           edge + outward * span.width_m))
+        else:
+            lift = Vector(section.up) * span.height_m
+            result.append((edge + lift, edge + outward * span.width_m + lift))
+    return result
+
+
 def build_infrastructure(scene: bpy.types.Scene, track: TrackData, config: InfrastructureData) -> list[bpy.types.Object]:
     main=sample_sections(track.main,SURFACE_SPACING_M)
     pit=sample_sections(track.pit,SURFACE_SPACING_M)
@@ -210,28 +235,11 @@ def build_infrastructure(scene: bpy.types.Scene, track: TrackData, config: Infra
         sections=main if span.path=='main' else pit
         if span.kind=='barrier':
             sections=barrier_sections[span.path]
-        selected=[s for s in sections if span.start_m<=s.s_m<=span.end_m]
-        if span.end_m==track.main.length_m and span.path=='main' and track.main.closed:
-            selected.append(main[0])
+        selected=span_sections(sections, span, track)
         if len(selected)<2:
             continue
-        sign=1 if span.side=='left' else -1
-        rows=[]
-        for s in selected:
-            width=s.left_width_m if sign==1 else s.right_width_m
-            edge=Vector(s.center)+Vector(s.left)*sign*(width+span.offset_m)
-            outward=Vector(s.left)*sign
-            if span.kind=='kerb':
-                ramp=max(0,min(1,(s.s_m-span.start_m)/4,(span.end_m-s.s_m)/4))
-                rows.append((edge,edge+outward*span.width_m*0.5+Vector(s.up)*span.height_m*ramp,
-                             edge+outward*span.width_m))
-            elif span.kind in ('runoff','paint'):
-                # Decal offset only; no collision generated for paint.
-                lift=Vector(s.up)*span.height_m
-                rows.append((edge+lift,edge+outward*span.width_m+lift))
-            else:
-                rows.append(edge+outward*span.width_m/2)
         if span.kind!='barrier':
+            rows=surface_rows(span, selected)
             name=('Kerb_' if span.kind=='kerb' else 'Runoff_' if span.kind=='runoff' else 'Paint_')+span.id
             group='KERBS_RUNOFF' if span.kind!='paint' else 'TRACK_VISUAL'
             material=mats['red'] if span.kind=='kerb' else mats['runoff'] if span.kind=='runoff' else mats['white']
@@ -241,6 +249,10 @@ def build_infrastructure(scene: bpy.types.Scene, track: TrackData, config: Infra
             objects.extend(_surface(scene,group,name,rows,material,collision=span.kind!='paint',
                                     stripes=mats['white'] if span.kind=='kerb' else None))
         else:
+            sign=1 if span.side=='left' else -1
+            rows=[Vector(s.center)+Vector(s.left)*sign*
+                  ((s.left_width_m if sign==1 else s.right_width_m)+span.offset_m+span.width_m/2)
+                  for s in selected]
             vertices,faces=[],[]
             visual_vertices,visual_faces=[],[]
             fence_vertices,fence_faces=[],[]
