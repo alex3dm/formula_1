@@ -2,6 +2,7 @@
   "schema_version": 1,
   "circuit_id": "monza-2026",
   "historical_epoch": "2026-11-29",
+  "stationing": "planar_m",
   "evidence": "Original estimated intervals, qualitative FIA/F1 2026 references. Flat rebuilt kerbs T1/T4/T8, T5 asphalt runoff and pit separation wall; local dimensions not surveyed.",
   "elements": [
     {

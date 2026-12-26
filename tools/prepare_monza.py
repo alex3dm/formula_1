@@ -10,6 +10,8 @@ from tools.track.circuits import circuit_spec
 from tools.track.curves import refine_centerline
 from tools.track.geo import to_enu
 from tools.track.model import load_track
+from tools.track.monza_heightmap import HEIGHTMAP_PATH, load_heightmap
+from tools.track.monza_profile import HEIGHT_SOURCE_ID, build_route_profiles, elevation_near
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = circuit_spec("monza-2026")
@@ -53,7 +55,7 @@ def ordered_route(raw: dict, way_sequence: list[dict], origin: tuple, *, closed:
                     SPEC.lat_bounds[0] <= lat <= SPEC.lat_bounds[1]):
                 raise ValueError("Coordinates outside Monza; check longitude/latitude")
             east, north, _ = to_enu(lon, lat, 0, origin)
-            point = (east, north, 0.0)  # Explicit unmeasured flat road policy.
+            point = (east, north, 0.0)  # Keep OSM alignment separate from the fitted elevations.
             if result and math.dist(result[-1], point) < 1e-7:
                 raise ValueError("Consecutive duplicate route positions")
             result.append(point)
@@ -84,67 +86,77 @@ def prepare(root: Path = ROOT) -> dict:
     if config.get("circuit_id") != SPEC.circuit_id or config.get("historical_epoch") != SPEC.epoch:
         raise ValueError("Wrong reconstruction identity")
     origin = tuple(config["origin_wgs84"])
+    heightmap = load_heightmap(root / HEIGHTMAP_PATH)
+    if heightmap.origin_wgs84 != origin:
+        raise ValueError("Monza elevation grid and OSM origin do not agree")
     raw_main = read("data/raw/monza_2026/osm-main.json")
     raw_pit = read("data/raw/monza_2026/osm-pit.json")
     original_main = ordered_route(raw_main, config["main_sequence"], origin, closed=True)
     original_pit = ordered_route(raw_pit, config["pit_sequence"], origin, closed=False)
     main, _ = rotate_closed(original_main, config["control_segment_index"],
                             config["control_segment_fraction"])
-    main, _ = refine_centerline(main, closed=True, spacing_m=1, envelope_m=.5)
-    pit, _ = refine_centerline(original_pit, closed=False, spacing_m=1, envelope_m=.5)
+    flat_main, _ = refine_centerline(main, closed=True, spacing_m=1, envelope_m=.5)
+    flat_pit, _ = refine_centerline(original_pit, closed=False, spacing_m=1, envelope_m=.5)
+    main, pit = build_route_profiles(flat_main, flat_pit, heightmap)
     distances = {}
-    distance = 0.0
+    distance = planar_distance = 0.0
     stations = []
     for i, point in enumerate(main):
-        distances.setdefault(point, distance)
-        width = _profile(config["width_profile"], "width_m", distance)
+        distances.setdefault(point[:2], (i, distance))
+        width = _profile(config["width_profile"], "width_m", planar_distance)
         stations.append(dict(position_enu=list(point), left_width_m=width/2, right_width_m=width/2,
-                             bank_deg=0, source_ids=["monza-osm-main-2026", "monza-reconstruction-2026"],
+                             bank_deg=0, source_ids=["monza-osm-main-2026", "monza-reconstruction-2026", HEIGHT_SOURCE_ID],
                              confidence="estimated"))
         if i + 1 < len(main):
             distance += math.dist(point, main[i+1])
+            planar_distance += math.dist(flat_main[i], flat_main[i+1])
     stations[-1] = dict(stations[0])
     pit_stations = [
         dict(position_enu=list(point), left_width_m=config["pit_width_m"]/2,
              right_width_m=config["pit_width_m"]/2, bank_deg=0,
-             source_ids=["monza-osm-pit-2026", "monza-reconstruction-2026"], confidence="estimated")
+             source_ids=["monza-osm-pit-2026", "monza-reconstruction-2026", HEIGHT_SOURCE_ID], confidence="estimated")
         for point in pit]
     nodes = {e["id"]: e for e in raw_main["elements"] if e["type"] == "node"}
 
     def retained_point(node_id):
         node = nodes[node_id]
-        return (*to_enu(node["lon"], node["lat"], 0, origin)[:2], 0.0)
+        return to_enu(node["lon"], node["lat"], 0, origin)[:2]
 
-    start = retained_point(config["start_light_node_id"])
-    start_s = distances[start]
-    original_index = main.index(start)
+    original_index, start_s = distances[retained_point(config["start_light_node_id"])]
+    start = main[original_index]
     forward = tuple(b-a for a,b in zip(main[original_index-1], main[original_index+1]))
     norm = math.sqrt(sum(v*v for v in forward))
     document = dict(
         schema_version=1, circuit_id=SPEC.circuit_id, historical_epoch=SPEC.epoch, units="m",
         official_length_m=SPEC.official_length_m, origin_wgs84=list(origin), direction=SPEC.direction,
         main=dict(closed=True, stations=stations), pit=dict(closed=False, stations=pit_stations),
-        turns=[dict(id=i+1, s_m=distances[retained_point(nid)],
-                    source_ids=["monza-osm-main-2026", "monza-reconstruction-2026"])
+        turns=[dict(id=i+1, s_m=distances[retained_point(nid)][1],
+                    source_ids=["monza-osm-main-2026", "monza-reconstruction-2026", HEIGHT_SOURCE_ID])
                for i,nid in enumerate(config["turn_node_ids"])],
         spawn=dict(position_enu=list(start), forward_enu=[v/norm for v in forward],
                    start_line_s_m=start_s, control_line_s_m=0.0,
-                   source_ids=["monza-reconstruction-2026"], confidence="estimated"))
-    _write(directory / "track.json", document)
-    load_track(directory / "track.json")
+                   source_ids=["monza-reconstruction-2026", HEIGHT_SOURCE_ID], confidence="estimated"))
 
     raw_environment = read("data/raw/monza_2026/osm-environment.json")
     landmarks = []
     for definition in config["landmark_definitions"]:
         wid = definition["way_id"]
         footprint = ordered_route(raw_environment, [{"way_id":wid,"reverse":False}], origin, closed=True)[:-1]
-        center = [(min(p[i] for p in footprint)+max(p[i] for p in footprint))/2 for i in (0,1)] + [0]
+        x, y = ((min(p[i] for p in footprint) + max(p[i] for p in footprint)) / 2 for i in (0, 1))
+        if definition["id"] in {"monza_pit_building", "monza_building_194458105", "monza_building_219396377"}:
+            base = elevation_near(pit, x, y)
+        elif definition["id"] == "monza_main_grandstand":
+            base = elevation_near(main, x, y)
+        else:
+            base = heightmap.sample(x, y)
         landmarks.append(dict(
-            id=definition["id"], kind=definition["kind"], position_enu=center,
-            footprint_enu=[list(p) for p in footprint], height_m=definition["height_m"],
-            source_ids=["monza-osm-environment-2026", "monza-reconstruction-2026"],
+            id=definition["id"], kind=definition["kind"], position_enu=[x, y, base],
+            footprint_enu=[[p[0], p[1], base] for p in footprint], height_m=definition["height_m"],
+            source_ids=["monza-osm-environment-2026", "monza-reconstruction-2026", HEIGHT_SOURCE_ID],
             confidence="estimated", reference_urls=[f"https://www.openstreetmap.org/way/{wid}/history"],
             evidence="Retained OSM footprint; shell, height and visual detail estimated, not surveyed."))
+    _write(directory / "track.json", document)
+    load_track(directory / "track.json")
     _write(directory / "landmarks.json", dict(schema_version=1, circuit_id=SPEC.circuit_id,
                                              historical_epoch=SPEC.epoch, landmarks=landmarks))
     return document

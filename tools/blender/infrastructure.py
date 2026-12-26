@@ -8,6 +8,7 @@ import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from tools.track.model import TrackData, RoadSection, sample_sections, edge_points, SURFACE_SPACING_M
+from tools.track.monza_profile import remap_planar_distances
 from tools.blender.scene_helpers import OWNER, mesh_object, replace_generated, scene_owner, owned_material
 
 
@@ -39,6 +40,11 @@ def load_infrastructure(path: Path, track: TrackData) -> InfrastructureData:
         data = json.loads(Path(path).read_text())
         if data["schema_version"] != 1:
             raise ValueError("Unsupported infrastructure schema")
+        stationing = data.get("stationing", "route_m")
+        if stationing not in ("route_m", "planar_m"):
+            raise ValueError("Unknown infrastructure stationing")
+        roads = {"main": track.main, "pit": track.pit}
+        lengths = {name: road.length_m for name, road in roads.items()}
         spans = []
         ids = set()
         for item in data["elements"]:
@@ -55,8 +61,7 @@ def load_infrastructure(path: Path, track: TrackData) -> InfrastructureData:
             values = (span.start_m, span.end_m, span.width_m, span.height_m, span.offset_m, span.fence_height_m)
             if not all(isinstance(v, (int,float)) and math.isfinite(v) for v in values):
                 raise ValueError("Infrastructure dimensions must be finite")
-            road = track.main if span.path == "main" else track.pit
-            if not 0 <= span.start_m < span.end_m <= road.length_m or span.width_m <= 0 or min(span.height_m,span.offset_m,span.fence_height_m) < 0:
+            if not 0 <= span.start_m < span.end_m or span.width_m <= 0 or min(span.height_m,span.offset_m,span.fence_height_m) < 0:
                 raise ValueError(f"Invalid interval/dimensions: {span.id}")
             if not span.source_ids or span.confidence not in ("estimated", "verified"):
                 raise ValueError(f"Missing infrastructure provenance: {span.id}")
@@ -65,6 +70,15 @@ def load_infrastructure(path: Path, track: TrackData) -> InfrastructureData:
             if span.surface not in ('legacy','asphalt','gravel','grass'):
                 raise ValueError(f'Unknown runoff surface: {span.id}')
             spans.append(span)
+        for path, road in roads.items():
+            path_spans = [span for span in spans if span.path == path]
+            if stationing == "planar_m":
+                distances = [value for span in path_spans for value in (span.start_m, span.end_m)]
+                routed = remap_planar_distances(road, distances)
+                for i, span in enumerate(path_spans):
+                    span.start_m, span.end_m = routed[i * 2:i * 2 + 2]
+            if any(span.end_m > lengths[path] for span in path_spans):
+                raise ValueError(f"Infrastructure interval outside {path}")
         return InfrastructureData(spans)
     except (KeyError,TypeError) as exc:
         raise ValueError(f"Invalid infrastructure structure: {exc}") from exc

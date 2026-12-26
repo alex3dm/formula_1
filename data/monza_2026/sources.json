@@ -48,7 +48,7 @@
       "usage": "geometry",
       "historical_epoch": "2026-11-29",
       "local_path": "data/monza_2026/reconstruction.json",
-      "sha256": "0c01978ce83e37deb3ad7b427d9d69f745182ae6887150e4108d48732a702121",
+      "sha256": "59f1c77022ed2c1beb910a60aad402199d8869ffaeaafdc236c6dae0e04a3bdc",
       "review_status": "approved",
       "evidence": "Explicit dated OSM way/node versions and/or authored estimated additions. Query, IDs, uncertainty and unchanged coordinate scale retained; no reference image pixels copied.",
       "distribution_obligations": "Credit OpenStreetMap contributors; retain raw/derived database and construction method under ODbL-1.0."
@@ -61,7 +61,7 @@
       "usage": "geometry",
       "historical_epoch": "2026-11-29",
       "local_path": "data/monza_2026/infrastructure.json",
-      "sha256": "244b69fa2ae006e6d9813de1090ca72effefe33c75907af5add35b3a21f3c3ea",
+      "sha256": "bbcc861b84fa8c43bfa306ee91ca80b50839adb52ce8841eddc40d0c10a49213",
       "review_status": "approved",
       "evidence": "Explicit dated OSM way/node versions and/or authored estimated additions. Query, IDs, uncertainty and unchanged coordinate scale retained; no reference image pixels copied.",
       "distribution_obligations": "Credit OpenStreetMap contributors; retain raw/derived database and construction method under ODbL-1.0."

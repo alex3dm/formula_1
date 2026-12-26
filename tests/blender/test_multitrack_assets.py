@@ -177,7 +177,7 @@ class MultitrackAssetTests(unittest.TestCase):
         for point in sample_sections(track.pit, 5):
             hit = tree.ray_cast(Vector(point.center) + Vector((0,0,5)), Vector((0,0,-1)), 10)[0]
             self.assertIsNotNone(hit)
-            self.assertAlmostEqual(hit.z, 0, delta=.01, msg="Pit lane blocked or discontinuous")
+            self.assertAlmostEqual(hit.z, point.center[2], delta=.03, msg="Pit lane blocked or discontinuous")
         pit_faces = [o for o in objects if o.name.startswith("Pit_") and o.name.endswith("-colonly")]
         for obj in pit_faces:
             for face in obj.data.polygons:

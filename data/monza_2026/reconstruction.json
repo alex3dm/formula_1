@@ -145,7 +145,7 @@
   ],
   "width_evidence": "Official operator publishes 10-12m; local profile is an authored estimate, not edge survey.",
   "pit_width_m": 6,
-  "height_policy": "Flat Z=0, explicitly estimated. No measured longitudinal elevations claimed.",
+  "height_policy": "CC BY 4.0 HR-DTM-5m v1.3, smoothed on the retained XY through both pit joins. The old oval's bank is excluded at the crossing; the ground model is not a surveyed paving profile. Crossfall remains an estimate.",
   "landmark_definitions": [
     {
       "id": "monza_pit_building",
