@@ -80,6 +80,19 @@
       "distribution_obligations": "Credit OpenStreetMap contributors; retain raw/derived database and construction method under ODbL-1.0."
     },
     {
+      "id": "monza-hr-dtm-5m-2026",
+      "url": "https://doi.org/10.5281/zenodo.24009736",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "usage": "geometry",
+      "historical_epoch": "2026-11-29",
+      "local_path": "data/raw/monza_2026/terrain-grid.json.gz",
+      "sha256": "af4e9875fda713be2b28e3f531a66fad49b1f9460993863f185a985837acbae7",
+      "review_status": "approved",
+      "evidence": "Panza, Muto, Rossi, Alvioli, Iovine and Marchesini, HR-DTM-5m v1.3, published 2026-11-06. Windowed crop of HRDM5m_20261030_cog.tif, resampled from EPSG:6875 to local ENU at 5 m; 183.1856 m source datum at the control line. The source mask marks all 293 retained main-route nodes as NOPRS (2008–2015). Regional ground data, not a 2026 pavement survey.",
+      "distribution_obligations": "Credit the authors and Zenodo DOI under CC BY 4.0; identify the crop, reprojection, relative datum and any geometric edits."
+    },
+    {
       "id": "project-original-textures",
       "url": "tools/blender/materials.py",
       "license": "Project-original; no public license grant implied",
