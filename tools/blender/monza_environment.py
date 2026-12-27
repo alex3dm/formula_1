@@ -6,25 +6,23 @@ they never become a second race route or a ground-level collision wall.
 import json
 import math
 from pathlib import Path
-import random
 
 import bpy
 from mathutils import Vector
 from mathutils.kdtree import KDTree
 
-from tools.blender.environment import _frame, _inside
-from tools.blender.infrastructure import _wall_box, load_infrastructure
-from tools.blender.materials import MONZA_PALETTE
+from tools.blender.environment import _frame
+from tools.blender.infrastructure import load_infrastructure
 from tools.blender import monza_straight
+from tools.blender.monza_mesh import Batch as _Batch, ESTIMATES
 from tools.blender.monza_terrain import build_monza_ground
-from tools.blender.scene_helpers import collection, mesh_object, owned_material, replace_generated, scene_owner, tag
+from tools.blender.monza_vegetation import plant_monza
+from tools.blender.scene_helpers import replace_generated, scene_owner
 from tools.prepare_monza import ordered_route
 from tools.track.model import SURFACE_SPACING_M, sample_sections
 from tools.track.monza_heightmap import HEIGHTMAP_PATH, load_heightmap
 
 ROOT = Path(__file__).resolve().parents[2]
-ESTIMATES = ['monza-environment-estimates-2026']
-TREES_PER_GROVE = 24
 
 
 def load_layout(root: Path = ROOT) -> dict:
@@ -43,46 +41,6 @@ def load_layout(root: Path = ROOT) -> dict:
             banked=way.get('tags',{}).get('surface')=='concrete',
             bridge=way.get('tags',{}).get('bridge')=='yes'))
     return layout
-
-
-class _Batch:
-    def __init__(self):
-        self.vertices, self.faces, self.materials = [], [], []
-        self.indices = []
-
-    def add(self, material, vertices, faces):
-        if material not in self.materials:
-            self.materials.append(material)
-        index = self.materials.index(material)
-        base = len(self.vertices)
-        self.vertices.extend(tuple(p) for p in vertices)
-        self.faces.extend(tuple(base+i for i in f) for f in faces)
-        self.indices.extend([index]*len(faces))
-
-    def quad(self, material, a,b,c,d):
-        face = (0,1,2,3)
-        if material in ('RoadWhite','ParkGrass','SeatRed','SeatPale','RoofMetal') and (b-a).cross(c-a).z<0:
-            face = tuple(reversed(face))
-        self.add(material,[a,b,c,d],[face])
-
-    def bar(self, material, a,b,width,height):
-        if (b-a).length > 1e-7:
-            self.add(material,*_wall_box(a,b,width,height))
-
-    def finish(self, scene, name, group='ENVIRONMENT_NEAR', landmark=None, sources=None):
-        if not self.faces:
-            return None
-        obj = mesh_object(scene,group,name,self.vertices,self.faces,'environment')
-        for logical in self.materials:
-            color,roughness,metallic,_ = MONZA_PALETTE[logical]
-            obj.data.materials.append(owned_material(scene,logical,color,roughness,metallic))
-        for face,index in zip(obj.data.polygons,self.indices):
-            face.material_index = index
-        obj['source_ids'] = sources or ESTIMATES
-        obj['placement_confidence'] = 'estimated'
-        if landmark:
-            obj['landmark_id'] = landmark
-        return obj
 
 
 def _building(scene, item, roads, pit, garage):
@@ -155,17 +113,6 @@ def _road_index(roads):
         tree.insert((s.center[0],s.center[1],0),i)
     tree.balance()
     return tree
-
-
-def _segment_distance(x, y, points, *, closed=False):
-    pairs = zip(points,points[1:]+points[:1] if closed else points[1:])
-    nearest = math.inf
-    for a,b in pairs:
-        dx,dy = b[0]-a[0],b[1]-a[1]
-        length = dx*dx+dy*dy
-        t = max(0,min(1,((x-a[0])*dx+(y-a[1])*dy)/length)) if length else 0
-        nearest = min(nearest,math.hypot(x-a[0]-t*dx,y-a[1]-t*dy))
-    return nearest
 
 
 def _oval(scene, paths, layout, roads, ground):
@@ -245,81 +192,6 @@ def _oval(scene, paths, layout, roads, ground):
         obj = supports.finish(scene,'OvalPiers_'+str(path['way_id']),landmark=lid)
         if obj:
             objects.append(obj)
-    return objects
-
-
-def _grove_mesh(scene, variant, heights):
-    rng = random.Random(2026+variant)
-    batch = _Batch()
-    # Dense but bounded, reusable broadleaf patches, not isolated decorative
-    # circles of trees in an otherwise empty lawn.
-    for i in range(TREES_PER_GROVE):
-        base = Vector(((i%6-2.5)*6.5+rng.uniform(-1.3,1.3),
-                       (i//6-1.5)*6.5+rng.uniform(-1.3,1.3),0))
-        h = rng.uniform(*heights)
-        trunk = h*.47
-        batch.bar('ForestBark',base,base+Vector((.08,0,0)),.45,trunk)
-        material = 'ForestLeaf' if (i+variant)%3 else 'ForestLeafLight'
-        ring_count = 8
-        rows = []
-        for level,(radius,z) in enumerate(((1.6,.35),(3.5,.48),(3.9,.66),(2.8,.86),(.35,1))):
-            rows.append([base+Vector((radius*math.cos(j*math.tau/ring_count)*(1+.12*math.sin(j*3+i)),
-                                     radius*math.sin(j*math.tau/ring_count),h*z))
-                         for j in range(ring_count)])
-        for a,b in zip(rows,rows[1:]):
-            for j in range(ring_count):
-                k = (j+1)%ring_count
-                batch.quad(material,a[j],a[k],b[k],b[j])
-        batch.add(material,rows[0],[tuple(reversed(range(ring_count)))])
-        batch.add(material,rows[-1],[tuple(range(ring_count))])
-    obj = batch.finish(scene,f'ForestTemplate_{variant}','ENVIRONMENT_FAR')
-    mesh = obj.data
-    bpy.data.objects.remove(obj,do_unlink=True)
-    return mesh
-
-
-def _forest(scene, track, landmarks, layout, roads, ground):
-    target = math.ceil(layout['tree_count']/TREES_PER_GROVE)
-    if not target:
-        return []
-    rng = random.Random(layout['planting_seed'])
-    index = _road_index(roads)
-    bounds = layout['forest_bounds_enu']
-    templates = [_grove_mesh(scene,i,layout['tree_height_m']) for i in range(4)]
-    objects, centers = [], []
-    # Include all saved oval centerline samples, not a fictitious second ring.
-    for attempt in range(target*100):
-        if attempt%4:
-            section = rng.choice(roads)
-            p = Vector(section.center)+Vector(section.left)*rng.choice((-1,1))*rng.uniform(44,110)
-            x,y = p.x,p.y
-        else:
-            x,y = rng.uniform(bounds[0],bounds[2]),rng.uniform(bounds[1],bounds[3])
-        if not (bounds[0]<x<bounds[2] and bounds[1]<y<bounds[3]):
-            continue
-        _,_,distance = index.find((x,y,0))
-        if distance<43 or any(math.hypot(x-a,y-b)<38 for a,b in centers):
-            continue
-        if any(_segment_distance(x,y,path['points_enu'])<35 for path in layout['oval_paths']):
-            continue
-        if any(_inside((x,y),item.footprint_enu) or
-               _segment_distance(x,y,item.footprint_enu,closed=True)<30
-               for item in landmarks):
-            continue
-        obj = bpy.data.objects.new(f'Forest_{len(objects):03d}',templates[len(objects)%4])
-        collection(scene,'ENVIRONMENT_FAR').objects.link(obj)
-        obj.location = (x, y, ground.height_m(x, y))
-        obj.rotation_euler.z = rng.uniform(0,math.tau)
-        tag(obj,'environment',scene_owner(scene))
-        obj['forest_chunk'] = True
-        obj['source_ids'] = ESTIMATES
-        obj['placement_confidence'] = 'estimated'
-        objects.append(obj)
-        centers.append((x,y))
-        if len(objects)>=target:
-            break
-    if len(objects)<target:
-        raise ValueError('Cannot plant requested Monza forest without intruding on exclusion areas')
     return objects
 
 
@@ -413,7 +285,7 @@ def build_monza_environment(scene, track, landmarks, layout: dict, infrastructur
     objects.extend(_building(scene,item,main if item.id == 'monza_main_grandstand' else roads,pit,garage)
                    for item in landmarks)
     objects.extend(_oval(scene,layout['oval_paths'],layout,roads,ground))
-    objects.extend(_forest(scene,track,landmarks,layout,roads,ground))
+    objects.extend(plant_monza(scene,track,layout,ground))
     objects.extend(_dressing(scene,track,layout))
     scene.view_layers[0].update()
     return [o for o in objects if o]

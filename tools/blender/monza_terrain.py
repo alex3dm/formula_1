@@ -6,6 +6,8 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 from tools.blender.infrastructure import span_sections, surface_rows
+from tools.blender.materials import MONZA_PALETTE
+from tools.blender.monza_straight import pit_apron_rows
 from tools.blender.scene_helpers import mesh_object, owned_material
 from tools.track.model import SURFACE_SPACING_M, edge_points, sample_sections
 from tools.track.monza_profile import HEIGHT_SOURCE_ID, UNDERPASS_XY
@@ -34,7 +36,7 @@ def _planar_tree(vertices, faces):
     return BVHTree.FromPolygons([(x, y, 0) for x, y, _ in vertices], faces)
 
 
-def _paving(track, sections, infrastructure):
+def _paving(track, sections, infrastructure, landmarks):
     vertices, faces = [], []
     _strip([edge_points(s) for s in sections["main"]], vertices, faces, closed=True)
     _strip([edge_points(s) for s in sections["pit"]], vertices, faces)
@@ -42,6 +44,10 @@ def _paving(track, sections, infrastructure):
         if span.kind != "barrier":
             rows = span_sections(sections[span.path], span, track)
             _strip(surface_rows(span, rows), vertices, faces)
+    garage = next((item for item in landmarks if item.id == "monza_pit_building"), None)
+    if garage is not None:
+        for rows in pit_apron_rows(garage, sections["pit"]):
+            _strip(rows, vertices, faces)
     return vertices, faces
 
 
@@ -96,7 +102,7 @@ class MonzaGround:
         self.rows = int((self.grid.rows - 1) * self.grid.step_m / TILE_M)
         sections = {name: sample_sections(path, SURFACE_SPACING_M)
                     for name, path in (("main", track.main), ("pit", track.pit))}
-        vertices, faces = _paving(track, sections, infrastructure)
+        vertices, faces = _paving(track, sections, infrastructure, landmarks)
         self.paving = _planar_tree(vertices, faces)
         self.triangles = [tuple(vertices[i] for i in f) for f in faces]
         self.pads, self.pad_heights = _pads(landmarks, plant=False)
@@ -190,7 +196,8 @@ class MonzaGround:
 
 def build_monza_ground(scene, track, landmarks, layout: dict, infrastructure):
     ground = MonzaGround(track, landmarks, layout, infrastructure)
-    material = owned_material(scene, "ParkGrass", (.11, .17, .055), 1)
+    color, roughness, metallic, _ = MONZA_PALETTE["ParkGrass"]
+    material = owned_material(scene, "ParkGrass", color, roughness, metallic)
     groups = {}
     for row in range(ground.rows):
         for col in range(ground.columns):
@@ -213,7 +220,8 @@ def build_monza_ground(scene, track, landmarks, layout: dict, infrastructure):
     objects = []
     for (col, row), (vertices, faces, support_vertices, support_faces) in groups.items():
         name = f"MonzaGround_{col:02d}_{row:02d}"
-        obj = mesh_object(scene, "ENVIRONMENT_FAR", name, vertices, faces, "environment")
+        uv = [(x/9, y/9) for x, y, _ in vertices]
+        obj = mesh_object(scene, "ENVIRONMENT_FAR", name, vertices, faces, "environment", uv)
         obj.data.materials.append(material)
         obj["terrain_tile"], obj["source_ids"] = True, [HEIGHT_SOURCE_ID, "monza-environment-estimates-2026"]
         objects.append(obj)

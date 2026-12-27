@@ -67,7 +67,7 @@ def _projection(point, line):
     return best[1:]
 
 
-def _apron(batch, a, b, pit_edge):
+def _apron_rows(a, b, pit_edge):
     start, first = _projection(a, pit_edge)
     end, last = _projection(b, pit_edge)
     if start > end:
@@ -76,8 +76,7 @@ def _apron(batch, a, b, pit_edge):
     for i in range(math.floor(start)+1, math.ceil(end)):
         rows.append((a.lerp(b, (i-start)/(end-start)), pit_edge[i]))
     rows.append((b, last))
-    for (p, q), (r, s) in zip(rows, rows[1:]):
-        batch.add('BarrierConcrete', _ccw([p, q, s, r]), [(0, 1, 2, 3)])
+    return rows
 
 
 def _door_bays(batch, a, b, height):
@@ -89,11 +88,24 @@ def _door_bays(batch, a, b, height):
         _wall(batch, 'PitDoor', jamb, q, q+UP*height, jamb+UP*height)
 
 
-def pit_building(batch, item, pit):
+def _pit_front(item, pit):
     ring = _ccw([Vector(p) for p in item.footprint_enu])
     frame = _Front(ring, pit)
     front_edges = [i for i, (a, b) in enumerate(_edges(ring))
                    if (b-a).cross(UP).normalized().dot(-frame.back) > .9]
+    return ring, frame, front_edges
+
+
+def pit_apron_rows(item, pit):
+    """Return the concrete apron strips from the same boundary as the garage shell."""
+    ring, _, front_edges = _pit_front(item, pit)
+    pit_edge = [Vector(edge_points(s)[1]) for s in pit]
+    edges = list(_edges(ring))
+    return [_apron_rows(*edges[i], pit_edge) for i in front_edges]
+
+
+def pit_building(batch, item, pit):
+    ring, frame, front_edges = _pit_front(item, pit)
     front_corners = {j for i in front_edges for j in (i, (i+1) % len(ring))}
     shifted = [p-frame.back if i in front_corners else p for i, p in enumerate(ring)]
     pit_edge = [Vector(edge_points(s)[1]) for s in pit]
@@ -102,7 +114,9 @@ def pit_building(batch, item, pit):
             _wall(batch, 'PitFacade', a, b, b+UP*4.2, a+UP*4.2)
             _wall(batch, 'PitFacade', a+UP*4.2, b+UP*4.2, upper_b+UP*9, upper_a+UP*9)
             continue
-        _apron(batch, a, b, pit_edge)
+        rows = _apron_rows(a, b, pit_edge)
+        for (p, q), (r, s) in zip(rows, rows[1:]):
+            batch.add('BarrierConcrete', _ccw([p, q, s, r]), [(0, 1, 2, 3)])
         _door_bays(batch, a, b, 3.8)
         _wall(batch, 'RoofMetal', a+UP*3.8, b+UP*3.8, b+UP*4.2, a+UP*4.2)
         panels = max(1, round((b-a).length/2.7))

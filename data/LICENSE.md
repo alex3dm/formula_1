@@ -20,7 +20,13 @@ images, FIA PDF artwork or video frames are part of the game assets.
 This notice does not grant rights to third-party trademarks, buildings,
 photographs or videos, or choose a blanket license for the user's game/code.
 
-The Monza 2026 extracts in `raw/monza_2026/`, derived data and authored
+The Monza 2026 OSM extracts (`raw/monza_2026/osm-*.json`), derived OSM data and authored
 geographic annotations in `monza_2026/` are included under the same ODbL
 terms. See `monza_2026/sources.json`, `queries/monza_2026.overpass` and
 `docs/references/monza-2026-sources.md` for versions, hashes and method.
+
+The separately licensed elevation grid `raw/monza_2026/terrain-grid.json.gz`
+is derived from HR-DTM-5m v1.3, © Panza, Muto, Rossi, Alvioli, Iovine and
+Marchesini, https://doi.org/10.5281/zenodo.24009736, under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It was cropped,
+resampled to the local grid and expressed relative to the control line.

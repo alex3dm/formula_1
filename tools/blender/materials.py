@@ -72,7 +72,22 @@ def _image(path, color, pattern, *, normal=False, prefix='Sochi_'):
                 amount = .35*grain+.1*broad
             elif pattern=='paint':
                 amount = .08*grain
-            pixels.extend((*[max(0,min(1,c*(1+amount))) for c in color], alpha))
+            tint = (0, 0, 0)
+            if pattern == 'monza_meadow':
+                u, v = x / size, y / size
+                patches = (math.sin(math.tau*(2*u+v)) + math.cos(math.tau*(u-3*v)) +
+                           .7*math.sin(math.tau*(5*u+4*v))) / 2.7
+                blades = math.sin(math.tau*(83*u-47*v)) * math.sin(math.tau*(39*u+71*v))
+                amount = .24*patches + .31*grain + .07*blades
+                tint = (.026*patches, -.013*patches, -.007*patches)
+            elif pattern == 'monza_leaf':
+                dapples = math.sin(math.tau*x*17/size)*math.sin(math.tau*y*23/size)
+                amount = .26*grain + .14*dapples + .09*broad
+            elif pattern == 'monza_bark':
+                ridges = math.sin(math.tau*(x*37 + y*3)/size)
+                grooves = math.sin(math.tau*(x*83 - y*5)/size)
+                amount = .22*ridges + .12*grooves + .20*grain
+            pixels.extend((*[max(0,min(1,c*(1+amount)+shift)) for c,shift in zip(color,tint)], alpha))
     image = bpy.data.images.new(prefix+path.stem, width=size, height=size, alpha=True, is_data=normal)
     image.pixels.foreach_set(pixels)
     formats = [i.identifier for i in image.bl_rna.properties['file_format'].enum_items]
@@ -149,10 +164,10 @@ MONZA_PALETTE = {
     'RoofMetal': ((.65,.67,.64),.48,.4,'roof'),
     'SeatRed': ((.47,.028,.023),.8,0,'paint'),
     'SeatPale': ((.67,.66,.57),.88,0,'paint'),
-    'ParkGrass': ((.11,.17,.055),1,0,'grass'),
-    'ForestLeaf': ((.055,.12,.027),.98,0,'grass'),
-    'ForestLeafLight': ((.10,.18,.04),.98,0,'grass'),
-    'ForestBark': ((.16,.115,.067),1,0,'concrete'),
+    'ParkGrass': ((.17,.255,.075),1,0,'monza_meadow'),
+    'ForestLeaf': ((.071,.149,.036),.98,0,'monza_leaf'),
+    'ForestLeafLight': ((.135,.221,.065),.98,0,'monza_leaf'),
+    'ForestBark': ((.174,.132,.093),1,0,'monza_bark'),
     'OvalConcrete': ((.42,.43,.38),.98,0,'concrete'),
     'BoardBlack': ((.012,.017,.014),.92,0,'paint'),
 }
@@ -170,8 +185,9 @@ def create_monza_materials(scene, texture_dir: Path) -> dict[str,bpy.types.Mater
         image = _image(texture_dir/('monza_'+name.lower()+'_color.png'),color,pattern,prefix='Monza_')
         node = _texture(mat,image,'color')
         mat.node_tree.links.new(node.outputs['Color'],shader.inputs['Base Color'])
-        if pattern in ('asphalt','concrete'):
-            image = _image(texture_dir/('monza_'+pattern+'_normal.png'),color,pattern,normal=True,prefix='Monza_')
+        normal_pattern = 'concrete' if pattern == 'monza_bark' else pattern
+        if normal_pattern in ('asphalt','concrete'):
+            image = _image(texture_dir/('monza_'+normal_pattern+'_normal.png'),color,normal_pattern,normal=True,prefix='Monza_')
             node = _texture(mat,image,'normal')
             mapping = next((n for n in mat.node_tree.nodes if n.type=='NORMAL_MAP'),None)
             if mapping is None:

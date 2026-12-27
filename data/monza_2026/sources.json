@@ -74,7 +74,7 @@
       "usage": "geometry",
       "historical_epoch": "2026-11-29",
       "local_path": "data/monza_2026/environment.json",
-      "sha256": "e4f35d46dbd54f9c411e8f62d0c59f267bff0146a256d2b21e2564006654e2ec",
+      "sha256": "049b576e7e5442f42194d4402970b6006d42550542dce5b0a2d4aad921c648b0",
       "review_status": "approved",
       "evidence": "Explicit dated OSM way/node versions and/or authored estimated additions. Query, IDs, uncertainty and unchanged coordinate scale retained; no reference image pixels copied.",
       "distribution_obligations": "Credit OpenStreetMap contributors; retain raw/derived database and construction method under ODbL-1.0."
