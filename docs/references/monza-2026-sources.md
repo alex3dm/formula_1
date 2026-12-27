@@ -46,8 +46,12 @@ hospitality и медицинского здания сохранены в от�
 [гаражей](monza-2026-visual/index.html#palazzina-box) и [подиума](monza-2026-visual/index.html#podio)
 рядом с фотографиями приведены кадры до и после детализации. Для четырёх видов сохранены
 [исходные позиции камер, углы обзора и хэш старого GLB](monza-2026-visual/game/cameras.json);
-[новый протокол](monza-2026-visual/game/after/capture_manifest.json) связывает эти ракурсы и
+[протокол от 19.12](monza-2026-visual/game/after/capture_manifest.json) связывает эти ракурсы и
 кадр из кокпита с фактическими GLB, манифестом и машиной.
+[Рельеф и лесопарк](monza-2026-visual/index.html#terrain) показаны в семи новых
+парах. Для них отдельно сохранены координаты и хэши ресурсов
+[до](monza-2026-visual/game/terrain/before/capture_manifest.json) и
+[после](monza-2026-visual/game/terrain/after/capture_manifest.json).
 [Хронология строительства](monza-2026-visual/index.html#works) отделяет видимую
 в день гонки террасу Race Club от будущей постоянной крыши Paddock Club над боксами.
 
@@ -84,6 +88,13 @@ FIA/F1 сохраняют права на схемы, фотографии и в
 не меняет дату этой съёмки. Сравнение с исходными пикселями у стартового
 светофора, Lesmo 2, Ascari и Alboreto подтвердило положение вырезки.
 
+Метровые неровности и точный поперечный уклон дороги из этой сетки не
+выводятся. Главный и пит-профиль сглажены; у овала исключена насыпь,
+а отметки пит-лейна согласованы с главной дорогой в местах слияния.
+[Обзор F1 с перепадом 12,8 м](https://www.formula1.com/en/latest/article/highs-and-lows-which-f1-track-has-the-most-elevation-changes-.7I9JEcBw3R2AqXbnJ6hyvc)
+используется для сравнения масштаба перепада. Игровые высоты получены из
+сеточного источника, без подгонки к числу из обзора.
+
 Внешний источник нужен только для повторной вырезки. В отдельном окружении
 с Rasterio 1.5.2 и pyproj 3.8.0, из корня репозитория:
 
@@ -109,8 +120,10 @@ python3 -m tools.fetch_sources --audit-only --circuit monza-2026 --catalog data/
 Окружение читает принятые OSM-footprint и пути овала через
 `tools.blender.monza_environment.load_layout`; сеть при построении не нужна.
 Оболочки и высоты — оригинальные оценки: оконные/гаражные ленты пит-комплекса,
-открытые ступенчатые трибуны с навесами, небольшие повторяемые группы деревьев,
-банкинг и опоры старого овала. Из материалов Сочи не переносятся олимпийские
+открытые ступенчатые трибуны с навесами, банкинг и опоры старого овала.
+Кромки леса у Lesmo и Serraglio сверены по онборду, отдельные деревья и
+участки травы размещены по готовому грунту с учётом границ покрытий.
+Из материалов Сочи не переносятся олимпийские
 сооружения, пальмы или синие зоны вылета. Все PNG создаются локальным
 растровым генератором, а не извлекаются из референсов.
 
@@ -138,12 +151,14 @@ python3 -m tools.fetch_sources --audit-only --circuit monza-2026 --catalog data/
 `data/monza_2026/runtime_assets.json`; он не разрешает произвольные новые
 ресурсы при упаковке.
 
-Четыре сравнения можно переснять после импорта, из корня проекта, в новый
-каталог. Для обычных кадров из машины выполнить ту же команду без
-`--cameras` и его аргумента, указав другой выходной каталог:
+Семь сравнений рельефа можно переснять после импорта, из корня проекта,
+в новый каталог. Для кадров «до» взять checkout `ec0c8ff` и
+[камеры той съёмки](monza-2026-visual/game/terrain/before/cameras.json)
+из текущего атласа по абсолютному пути. Для кадров из машины опустить
+`--cameras` и его аргумент, указав другой выходной каталог:
 
 ```sh
-"$GODOT" --path godot --script res://tools/capture_views.gd -- --track monza-2026 --cameras "$PWD/docs/references/monza-2026-visual/game/cameras.json" --output-dir "$PWD/.verification/monza-fixed-views"
+"$GODOT" --path godot --script res://tools/capture_views.gd -- --track monza-2026 --cameras "$PWD/docs/references/monza-2026-visual/game/terrain/after/cameras.json" --output-dir "$PWD/.verification/monza-terrain-fixed-views"
 ```
 
 В новом `capture_manifest.json` поле `complete` отмечает завершённую съёмку.

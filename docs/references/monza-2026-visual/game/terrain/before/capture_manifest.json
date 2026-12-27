@@ -1,0 +1,136 @@
+{
+	"cameras_sha256": "ab7926b359c1034641846b9049810819c2996035ddc41470b793a9855f394d6b",
+	"captures": [
+		{
+			"eye": [
+				1236.34732861096,
+				1.62,
+				-1816.58317905863
+			],
+			"file": "lesmo1.jpg",
+			"height": 1080,
+			"target": [
+				1289.36022067231,
+				1.22,
+				-1766.79701821752
+			],
+			"vertical_fov_deg": 44.0,
+			"width": 1920
+		},
+		{
+			"eye": [
+				1314.38926890535,
+				1.62,
+				-1512.23290021649
+			],
+			"file": "lesmo2.jpg",
+			"height": 1080,
+			"target": [
+				1262.66301618454,
+				1.22,
+				-1462.83533179229
+			],
+			"vertical_fov_deg": 44.0,
+			"width": 1920
+		},
+		{
+			"eye": [
+				743.234432545475,
+				1.62,
+				-1104.95075887514
+			],
+			"file": "approach-oval.jpg",
+			"height": 1080,
+			"target": [
+				685.975645494963,
+				1.22,
+				-1055.01224942892
+			],
+			"vertical_fov_deg": 44.0,
+			"width": 1920
+		},
+		{
+			"eye": [
+				684.46879435441,
+				1.62,
+				-1053.69812508349
+			],
+			"file": "exit-oval.jpg",
+			"height": 1080,
+			"target": [
+				627.208515452519,
+				1.22,
+				-1003.76132606736
+			],
+			"vertical_fov_deg": 44.0,
+			"width": 1920
+		},
+		{
+			"eye": [
+				482.553375003466,
+				1.62,
+				-877.60244319421
+			],
+			"file": "ascari.jpg",
+			"height": 1080,
+			"target": [
+				461.608675250306,
+				1.22,
+				-797.75160817639
+			],
+			"vertical_fov_deg": 44.0,
+			"width": 1920
+		},
+		{
+			"eye": [
+				91.6131023992276,
+				1.62,
+				-441.682311581634
+			],
+			"file": "start.jpg",
+			"height": 1080,
+			"target": [
+				101.883944146517,
+				1.22,
+				-531.058681710175
+			],
+			"vertical_fov_deg": 44.0,
+			"width": 1920
+		},
+		{
+			"eye": [
+				93.8267763431699,
+				1.62,
+				-282.767865368589
+			],
+			"file": "pit.jpg",
+			"height": 1080,
+			"target": [
+				100.526014743619,
+				1.22,
+				-348.383311988619
+			],
+			"vertical_fov_deg": 44.0,
+			"width": 1920
+		}
+	],
+	"car_sha256": "2737cac8ae0c62b28aa5b3872169d5939ee6727c2a8644ccffe332b50bc7084f",
+	"complete": true,
+	"device": "Apple M3 (Apple9)",
+	"generator_owner": "monza_2026",
+	"glb_sha256": "f372a31e3223d0a5dea8cc7ecffb18fd5707fabc9cf301f46471f9b99f312adf",
+	"godot_version": "4.7.2-stable (official)",
+	"manifest_sha256": "a768e1be3d1c9db5c9a9d6bbf99e6c727840bde3c09122854c29fbd2ebc9ea3a",
+	"owned_files": [
+		"lesmo1.jpg",
+		"lesmo2.jpg",
+		"approach-oval.jpg",
+		"exit-oval.jpg",
+		"ascari.jpg",
+		"start.jpg",
+		"pit.jpg"
+	],
+	"renderer": "mobile",
+	"setup": "fixed trackside cameras; game HUD and vehicle hidden",
+	"track_id": "monza-2026"
+}

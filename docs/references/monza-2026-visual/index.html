@@ -30,6 +30,7 @@
     .views a:hover span, .views a:focus-visible span { text-decoration: underline; }
     img { display: block; width: 100%; height: clamp(195px, 27vw, 300px); object-fit: contain; }
     .views img { height: auto; aspect-ratio: 16 / 10; margin-top: auto; }
+    #terrain .views img { aspect-ratio: 16 / 9; }
     figcaption { padding: .8rem .95rem .95rem; }
     .credit { font-size: .82rem; color: #43524b; margin-top: .55rem; }
     .date { display: inline-block; font-size: .8rem; color: #46574f; font-weight: 700; margin-bottom: .35rem; }
@@ -41,6 +42,7 @@
     footer { border-top: 1px solid #b8c5bb; margin-top: 2rem; padding-top: 1rem; font-size: .88rem; }
     @media (max-width: 520px) { th, td { padding: .45em .25em; font-size: .88rem; } }
     @media (max-width: 760px) { .views { grid-auto-flow: row; } }
+    @media (min-width: 540px) { #terrain .views { grid-auto-flow: column; } }
     @media print { main { padding: 0; } nav { display: none; } figure, tr { break-inside: avoid; } img { height: 5cm; } }
   </style>
 </head>
@@ -51,10 +53,11 @@
     <h1>Монца: что видно с трассы</h1>
     <p>Фотоатлас для детализации окружения. Начните со встречных видов стартовой прямой:
       по ходу движения слева находится центральная трибуна, справа — пит-лейн и здания.
-      Затем пройдите круг по <a href="#lap">таймкодам онборда</a>. Щёлкните по фотографии или игровому кадру, чтобы открыть его крупнее.</p>
+      <a href="#terrain">Сравните новый рельеф и лесопарк</a>, затем пройдите круг по
+      <a href="#lap">таймкодам онборда</a>. Щёлкните по фотографии или игровому кадру, чтобы открыть его крупнее.</p>
     <nav aria-label="Разделы атласа">
       <a href="#straight">Стартовая прямая</a><a href="#cockpit">До и после из кокпита</a><a href="#buildings">Здания и паддок</a><a href="#works">Когда менялась крыша боксов</a>
-      <a href="#park">Парк, трибуны и овал</a><a href="#lap">Круг из машины</a><a href="#sources">Схемы и привязка</a>
+      <a href="#park">Парк, трибуны и овал</a><a href="#terrain">Рельеф и лесопарк: до / после</a><a href="#lap">Круг из машины</a><a href="#sources">Схемы и привязка</a>
     </nav>
   </header>
 
@@ -213,6 +216,82 @@
     </div>
   </section>
 
+  <section id="terrain">
+    <h2>Рельеф и лесопарк · семь игровых сравнений</h2>
+    <p>Godot, 1920×1080. Горизонтальные координаты камеры и точки прицеливания совпадают
+      в каждой паре. По вертикали обе точки перенесены вслед за полотном; угол обзора сохранён.
+      Протоколы и хэши ресурсов:
+      <a href="game/terrain/before/capture_manifest.json">до</a> /
+      <a href="game/terrain/after/capture_manifest.json">после</a>.
+      Координаты камер: <a href="game/terrain/before/cameras.json">до</a> /
+      <a href="game/terrain/after/cameras.json">после</a>.</p>
+    <div class="grid">
+      <figure class="comparison" id="terrain-lesmo1">
+        <div class="views">
+          <a href="game/terrain/before/lesmo1.jpg"><span>До · Lesmo 1</span><img loading="lazy" src="game/terrain/before/lesmo1.jpg" alt="Правый Lesmo 1 на плоской дороге; группы деревьев с одинаковыми высокими кронами"></a>
+          <a href="game/terrain/after/lesmo1.jpg"><span>После · Lesmo 1</span><img loading="lazy" src="game/terrain/after/lesmo1.jpg" alt="У правой кромки видны собранные в пучки травинки, за ограждением — деревья с развилками"></a>
+        </div>
+        <figcaption><h3>Lesmo 1 · кромка леса у ограждения</h3>
+          Трава остаётся за поребриком, разветвлённые стволы и кроны видны рядом с поворотом.
+          <a href="#onboard-lesmo">Онборд: 0:40</a>.</figcaption>
+      </figure>
+      <figure class="comparison" id="terrain-lesmo2">
+        <div class="views">
+          <a href="game/terrain/before/lesmo2.jpg"><span>До · Lesmo 2</span><img loading="lazy" src="game/terrain/before/lesmo2.jpg" alt="Повторяющиеся группы деревьев видны близко к поребрику с внутренней стороны Lesmo 2"></a>
+          <a href="game/terrain/after/lesmo2.jpg"><span>После · Lesmo 2</span><img loading="lazy" src="game/terrain/after/lesmo2.jpg" alt="За внутренним поребриком открывается широкий газон с низкой травой, деревья остаются в глубине"></a>
+        </div>
+        <figcaption><h3>Lesmo 2 · открытый газон</h3>
+          Внутри правого поворота оставлена широкая поляна. Дальняя линия деревьев видна за открытым участком.
+          <a href="#onboard-lesmo">Онборд: 0:46</a>.</figcaption>
+      </figure>
+      <figure class="comparison" id="terrain-approach-oval">
+        <div class="views">
+          <a href="game/terrain/before/approach-oval.jpg"><span>До · подъезд под овал</span><img loading="lazy" src="game/terrain/before/approach-oval.jpg" alt="Плоская дорога у въезда, прямой настил овала над ней"></a>
+          <a href="game/terrain/after/approach-oval.jpg"><span>После · подъезд под овал</span><img loading="lazy" src="game/terrain/after/approach-oval.jpg" alt="Травяные откосы и бетонные устои обрамляют проём; дорога и выход видны в просвете"></a>
+        </div>
+        <figcaption><h3>Serraglio · въезд в проезд</h3>
+          С дороги читаются устои, тень настила и освещённый участок впереди.
+          <a href="#onboard-serraglio">Онборд: 0:52–0:55</a>.</figcaption>
+      </figure>
+      <figure class="comparison" id="terrain-exit-oval">
+        <div class="views">
+          <a href="game/terrain/before/exit-oval.jpg"><span>До · выход из проезда</span><img loading="lazy" src="game/terrain/before/exit-oval.jpg" alt="За проездом прямая на плоском поле, по сторонам повторяющиеся группы деревьев"></a>
+          <a href="game/terrain/after/exit-oval.jpg"><span>После · выход из проезда</span><img loading="lazy" src="game/terrain/after/exit-oval.jpg" alt="Дорога поднимается между откосами, над ограждениями видны широколиственные деревья"></a>
+        </div>
+        <figcaption><h3>Serraglio · выход к Ascari</h3>
+          За настилом видны подъём дороги, трава вдоль отбойников и деревья на откосах.
+          <a href="#onboard-serraglio">Онборд: 0:56</a>.</figcaption>
+      </figure>
+      <figure class="comparison" id="terrain-ascari">
+        <div class="views">
+          <a href="game/terrain/before/ascari.jpg"><span>До · Ascari</span><img loading="lazy" src="game/terrain/before/ascari.jpg" alt="Шикана с плоской зелёной площадкой и трибунами в глубине"></a>
+          <a href="game/terrain/after/ascari.jpg"><span>После · Ascari</span><img loading="lazy" src="game/terrain/after/ascari.jpg" alt="Левая сторона шиканы остаётся открытой; за поребриком виден неоднородный газон"></a>
+        </div>
+        <figcaption><h3>Ascari · открытая шикана</h3>
+          Перед трибунами видны поребрик и свободная зона вылета, лес остаётся дальше от полотна.
+          <a href="#onboard-ascari">Онборд: 0:59–1:05</a>.</figcaption>
+      </figure>
+      <figure class="comparison" id="terrain-start">
+        <div class="views">
+          <a href="game/terrain/before/start.jpg"><span>До · стартовая прямая</span><img loading="lazy" src="game/terrain/before/start.jpg" alt="Вид вдоль плоской прямой, трибуны слева и край Race Club справа"></a>
+          <a href="game/terrain/after/start.jpg"><span>После · стартовая прямая</span><img loading="lazy" src="game/terrain/after/start.jpg" alt="Тот же коридор между трибунами и пит-комплексом; справа виден новый газон, впереди — подъём"></a>
+        </div>
+        <figcaption><h3>Стартовая прямая · вдоль трибун</h3>
+          Силуэты трибун и край балконов Race Club сохраняются; полотно постепенно поднимается.
+          <a href="#onboard-start">Онборд: 0:05</a>.</figcaption>
+      </figure>
+      <figure class="comparison" id="terrain-pit">
+        <div class="views">
+          <a href="game/terrain/before/pit.jpg"><span>До · пит-лейн</span><img loading="lazy" src="game/terrain/before/pit.jpg" alt="Пит-лейн до изменения высот, бетонная площадка и наклонное стекло гаражей справа"></a>
+          <a href="game/terrain/after/pit.jpg"><span>После · пит-лейн</span><img loading="lazy" src="game/terrain/after/pit.jpg" alt="Бетонная площадка от ворот до белой линии; перед Race Club полотно поднимается"></a>
+        </div>
+        <figcaption><h3>Пит-лейн · вдоль гаражей</h3>
+          Бетонная площадка доходит до кромки пит-лейна на новом профиле.
+          <a href="#pit-lane">Фото вдоль боксов</a>.</figcaption>
+      </figure>
+    </div>
+  </section>
+
   <section id="lap">
     <h2>Один круг из машины · 5 сентября 2026</h2>
     <p><a href="https://www.formula1.com/en/video/onboard-pierre-gaslys-2026-pirelli-pole-position-award-lap-at-the-italian-grand-prix.1875512176880711836"><strong>Открыть онборд Пьера Гасли на Formula 1</strong></a>
@@ -232,13 +311,13 @@
     <table>
       <thead><tr><th scope="col">Видео</th><th scope="col">Участок</th><th scope="col">Что видно с высоты машины</th></tr></thead>
       <tbody>
-        <tr><td>0:05</td><td>Стартовая прямая</td><td>Трибуны слева и фасады справа образуют коридор; поперечная ферма выделяется на светлом небе.</td></tr>
+        <tr id="onboard-start"><td>0:05</td><td>Стартовая прямая</td><td>Трибуны слева и фасады справа образуют коридор; поперечная ферма выделяется на светлом небе.</td></tr>
         <tr><td>0:12–0:17</td><td>Rettifilo · T1–2</td><td>На торможении вдоль дороги тянется высокая сетка; в самой шикане раскрываются трибуны по обе стороны.</td></tr>
         <tr><td>0:22–0:28</td><td>Biassono · T3</td><td>Длинная правая дуга: вдоль внутренней кромки видны трава, низкий барьер и просветы между деревьями.</td></tr>
         <tr><td>0:31–0:34</td><td>Roggia · T4–5</td><td>Ряд зрителей за сеткой на подходе, асфальт и цветные полосы в зоне шиканы. Старое расположение гравия у T5 здесь вводит в заблуждение.</td></tr>
-        <tr><td>0:40 / 0:46</td><td>Lesmo 1 и 2 · T6–7</td><td>У первого правого поворота зрители и сетка близко к внутренней кромке; у второго перед машиной открываются газон и более дальняя линия деревьев.</td></tr>
-        <tr><td>0:52–0:56</td><td>Serraglio, мост овала</td><td>0:52 — зрители справа; 0:54 — портал впереди; 0:55 — резкая тень; 0:56 — свет и продолжение прямой за мостом.</td></tr>
-        <tr><td>0:59–1:05</td><td>Ascari · T8–10</td><td>В первой смене направления в поле зрения входят трибуны. На выходе они сменяются длинной прямой с параллельными ограждениями.</td></tr>
+        <tr id="onboard-lesmo"><td>0:40 / 0:46</td><td>Lesmo 1 и 2 · T6–7</td><td>У первого правого поворота зрители и сетка близко к внутренней кромке; у второго перед машиной открываются газон и более дальняя линия деревьев.</td></tr>
+        <tr id="onboard-serraglio"><td>0:52–0:56</td><td>Serraglio, мост овала</td><td>0:52 — зрители справа; 0:54 — портал впереди; 0:55 — резкая тень; 0:56 — свет и продолжение прямой за мостом.</td></tr>
+        <tr id="onboard-ascari"><td>0:59–1:05</td><td>Ascari · T8–10</td><td>В первой смене направления в поле зрения входят трибуны. На выходе они сменяются длинной прямой с параллельными ограждениями.</td></tr>
         <tr><td>1:14–1:20</td><td>Alboreto · T11</td><td>На входе слева открывается широкая полоса за пределами асфальта; на выходе справа появляются зрительские ряды, впереди — пит-комплекс.</td></tr>
         <tr><td>1:25</td><td>Снова вдоль боксов</td><td>Хорошая проверка силуэтов обеих сторон прямой на скорости. Детали фасадов лучше различимы на встречных фотографиях выше.</td></tr>
       </tbody>
@@ -272,9 +351,10 @@
       Новая дирекция гонки рядом с ним относится к <a href="#works">следующему этапу стройки</a>.</p>
   </section>
   <footer>
-    <p>Фотоатлас от 12 декабря 2026; исходные игровые виды — 17 декабря, кадры после детализации — 19 декабря.
+    <p>Фотоатлас от 12 декабря 2026; игровые виды прямой — 17 и 19 декабря, сравнения рельефа и лесопарка — 27 декабря.
       Фотографии Wikimedia Commons уменьшены без дополнительного кадрирования; автор и лицензия указаны под снимком.
-      Игровые виды используют данные © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
+       Игровые виды используют данные © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>;
+       высоты — <a href="https://doi.org/10.5281/zenodo.24009736">HR-DTM-5m v1.3, Panza и др.</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
       В кадре из кокпита — адаптированная модель <a href="https://sketchfab.com/3d-models/mclaren-mp45-formula-1-3059d4532ecd48ca8da41e1cac971f22">McLaren MP4/5, dark_igorek</a>,
       <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Видео Formula 1 и документы FIA и автодрома — источники для визуальной сверки.</p>
   </footer>

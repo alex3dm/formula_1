@@ -40,7 +40,18 @@ def road_volume(sections, low, high, *, closed=False):
     return BVHTree.FromPolygons(vertices, faces)
 
 
+def remove_scene_meshes(scene):
+    for obj in list(scene.objects):
+        mesh = obj.data if obj.type == "MESH" else None
+        bpy.data.objects.remove(obj, do_unlink=True)
+        if mesh is not None and not mesh.users:
+            bpy.data.meshes.remove(mesh)
+    bpy.data.scenes.remove(scene)
+
+
 class MonzaEnvironmentTests(unittest.TestCase):
+    _unplanted_geometry = None
+
     def setUp(self):
         self.module = require_module("tools.blender.monza_environment")
         self.materials = require_module("tools.blender.materials")
@@ -48,27 +59,31 @@ class MonzaEnvironmentTests(unittest.TestCase):
         self.scene["generator_owner"] = "monza_2026"
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
+        self.addCleanup(remove_scene_meshes, self.scene)
         self.track = load_track(ROOT / "data/monza_2026/track.json")
         self.landmarks = load_landmarks(ROOT / "data/monza_2026/landmarks.json", circuit_id="monza-2026")
         self.layout = self.module.load_layout(ROOT)
         self.layout["tree_count"] = 360
         self.layout["bridge_clearance_m"] = 4
-        def cleanup():
-            for obj in list(self.scene.objects):
-                mesh = obj.data if obj.type == "MESH" else None
-                bpy.data.objects.remove(obj, do_unlink=True)
-                if mesh and mesh.users == 0:
-                    bpy.data.meshes.remove(mesh)
-            bpy.data.scenes.remove(self.scene)
-        self.addCleanup(cleanup)
 
     def build(self):
         return self.module.build_monza_environment(self.scene, self.track, self.landmarks, self.layout)
 
+    def unplanted_geometry(self):
+        """Share one generated park mesh between tests that only inspect geometry."""
+        cls = type(self)
+        if cls._unplanted_geometry is None:
+            scene = bpy.data.scenes.new("MONZA_GEOMETRY_TEST")
+            scene["generator_owner"] = "monza_2026"
+            cls.addClassCleanup(remove_scene_meshes, scene)
+            layout = {**self.layout, "tree_count": 0}
+            cls._unplanted_geometry = self.module.build_monza_environment(
+                scene, self.track, self.landmarks, layout)
+            cls.addClassCleanup(setattr, cls, "_unplanted_geometry", None)
+        return cls._unplanted_geometry
+
     def building_mesh(self, landmark_id):
-        self.layout["tree_count"] = 0
-        objects = self.build()
-        return next(obj for obj in objects if obj.get("landmark_id") == landmark_id)
+        return next(obj for obj in self.unplanted_geometry() if obj.get("landmark_id") == landmark_id)
 
     def test_pit_front_has_sloped_glass_and_paved_apron(self):
         obj = self.building_mesh("monza_pit_building")
@@ -245,8 +260,7 @@ class MonzaEnvironmentTests(unittest.TestCase):
             self.assertEqual(tree.overlap(corridor), [], "No tree, pier or oval wall in the driving volume")
 
     def test_monza_terrain_keeps_surfaces_clear(self):
-        self.layout["tree_count"] = 0
-        objects = self.build()
+        objects = self.unplanted_geometry()
         tiles = [o for o in objects if o.get("terrain_tile") and not o.name.endswith("-colonly")]
         shoulders = [o for o in objects if o.get("surface") == "offtrack_ground"]
         self.assertTrue(tiles and shoulders, "The sloped park and physical shoulders must be built")
@@ -269,8 +283,7 @@ class MonzaEnvironmentTests(unittest.TestCase):
                                          f"No support near open road at {distance}, {sign}")
 
     def test_overhead_clearance_follows_sloped_road(self):
-        self.layout["tree_count"] = 0
-        objects = self.build()
+        objects = self.unplanted_geometry()
         cases = (
             ("monza_underpass", self.track.main, 3456, 15, 4),
             ("monza_building_219396377", self.track.pit, 282, 13, 5),
@@ -291,8 +304,7 @@ class MonzaEnvironmentTests(unittest.TestCase):
                 self.assertGreaterEqual(min(hits), required - .01, f"{landmark}, offset {side}")
 
     def test_oval_segments_close_the_bridge_joints(self):
-        self.layout["tree_count"] = 0
-        objects = self.build()
+        objects = self.unplanted_geometry()
 
         def world_points(way_id):
             obj = next(o for o in objects if o.get("osm_way_id") == way_id)
@@ -343,8 +355,7 @@ class MonzaEnvironmentTests(unittest.TestCase):
             self.assertFalse(image.get("uri", "").startswith(("/", "file:")))
 
     def test_grandstand_seats_face_up_on_both_sides_of_the_track(self):
-        self.layout["tree_count"] = 0
-        objects = self.build()
+        objects = self.unplanted_geometry()
         for item in self.landmarks:
             if item.kind != "grandstand":
                 continue
