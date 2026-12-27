@@ -1,7 +1,7 @@
 """Original Monza shells/dressing on accepted OSM, with estimated dimensions.
 
-Only the environment layer is replaced. Historic oval ribbons are visual:
-they never become a second race route or a ground-level collision wall.
+Only the environment layer is replaced. The historic oval deck remains
+decorative; its two retaining walls protect the rideable verge at the portal.
 """
 import json
 import math
@@ -14,7 +14,7 @@ from mathutils.kdtree import KDTree
 from tools.blender.environment import _frame
 from tools.blender.infrastructure import load_infrastructure
 from tools.blender import monza_straight
-from tools.blender.monza_mesh import Batch as _Batch, ESTIMATES
+from tools.blender.monza_mesh import Batch as _Batch, ESTIMATES, collision_mesh
 from tools.blender.monza_terrain import build_monza_ground
 from tools.blender.monza_vegetation import plant_monza
 from tools.blender.scene_helpers import replace_generated, scene_owner
@@ -43,7 +43,7 @@ def load_layout(root: Path = ROOT) -> dict:
     return layout
 
 
-def _building(scene, item, roads, pit, garage):
+def _building(scene, item, roads, pit, garage, ground):
     batch = _Batch()
     points = [Vector(p) for p in item.footprint_enu]
     if sum(a.x*b.y-b.x*a.y for a,b in zip(points,points[1:]+points[:1]))<0:
@@ -51,13 +51,13 @@ def _building(scene, item, roads, pit, garage):
     center,u,v = _frame(points)
     height = item.height_m
     if item.id == 'monza_pit_building':
-        monza_straight.pit_building(batch, item, pit)
+        monza_straight.pit_building(batch, item, pit, ground)
     elif item.id == 'monza_building_194458105':
-        monza_straight.race_club(batch, item, pit)
+        monza_straight.race_club(batch, item, pit, ground)
     elif item.id == 'monza_building_219396377':
-        monza_straight.podium(batch, item, pit, garage)
+        monza_straight.podium(batch, item, pit, garage, ground)
     elif item.id == 'monza_main_grandstand':
-        monza_straight.centrale(batch, item, roads)
+        monza_straight.centrale(batch, item, roads, ground)
     elif item.kind == 'grandstand':
         xs = [(p-center).dot(u) for p in points]
         ys = [(p-center).dot(v) for p in points]
@@ -66,6 +66,7 @@ def _building(scene, item, roads, pit, garage):
         sign = 1 if (Vector(front.center)-center).dot(v)>0 else -1
         near,far = (max(ys),min(ys)) if sign==1 else (min(ys),max(ys))
         # The source footprint foundation stays exact; only its shell is authored.
+        batch.foundation(points, ground.height_m)
         batch.add('BarrierConcrete',points,[tuple(range(len(points)))])
         def p(x,y,z):
             return center+u*x+v*y+Vector((0,0,z))
@@ -85,6 +86,7 @@ def _building(scene, item, roads, pit, garage):
                 batch.bar('FenceSteel',p(x,y,0),p(x+.08,y,0),.22,height-.3)
         batch.quad('PitFacade',p(lo,far,0),p(hi,far,0),p(hi,far,height*.73),p(lo,far,height*.73))
     else:
+        batch.foundation(points, ground.height_m)
         for a,b in zip(points,points[1:]+points[:1]):
             count = max(1,math.ceil((b-a).length/5.5))
             for j in range(count):
@@ -175,6 +177,7 @@ def _oval(scene, paths, layout, roads, ground):
                                 supports.bar('BarrierConcrete',base,base+Vector((.3,0,0)),.4,side.z-.35-base.z)
         lid = 'monza_underpass' if path['way_id']==34404729 else 'monza_old_oval_'+path['region']
         if lid == 'monza_underpass':
+            walls = _Batch()
             crossing = ground.crossing
             center = Vector(crossing.center)
             forward, left = Vector(crossing.tangent), Vector(crossing.left)
@@ -183,7 +186,10 @@ def _oval(scene, paths, layout, roads, ground):
                 a, b = [outer + forward * station for station in (-7.0, 7.0)]
                 a.z = ground.height_m(a.x, a.y) - .10
                 b.z = ground.height_m(b.x, b.y) - .10
-                supports.bar('OvalConcrete', a, b, .48, center.z + 4.12 - min(a.z, b.z))
+                walls.bar('OvalConcrete', a, b, .48, center.z + 4.12 - min(a.z, b.z))
+            supports.append(walls, walls.vertices)
+            objects.append(collision_mesh(scene, 'MonzaPortalWalls', walls.vertices, walls.faces,
+                                          group='BARRIERS_COLLISION'))
         obj = batch.finish(scene,'Oval_'+str(path['way_id']),landmark=lid,
                            sources=['monza-osm-environment-2026',*ESTIMATES])
         if obj:
@@ -195,7 +201,7 @@ def _oval(scene, paths, layout, roads, ground):
     return objects
 
 
-def _dressing(scene, track, layout):
+def _dressing(scene, track, layout, ground):
     objects = []
     main = sample_sections(track.main,1)
     for path,sections in (('Main',sample_sections(track.main, SURFACE_SPACING_M)),
@@ -208,9 +214,12 @@ def _dressing(scene, track, layout):
                 for sign in (-1,1):
                     row = []
                     for s in (a,b):
-                        c,left = Vector(s.center)+Vector((0,0,.009)),Vector(s.left)*sign
+                        c,left = Vector(s.center),Vector(s.left)*sign
                         w = s.left_width_m if sign==1 else s.right_width_m
-                        row.append((c+left*(w-.22),c+left*(w-.08)))
+                        edges = (c+left*(w-.22), c+left*(w-.08))
+                        for point in edges:
+                            point.z = ground.road_height_m(point) + .009
+                        row.append(edges)
                     batch.quad('RoadWhite',row[0][0],row[1][0],row[1][1],row[0][1])
             objects.append(batch.finish(scene,f'Monza{path}Edges_{start:05d}','TRACK_VISUAL'))
     length = track.main.length_m
@@ -282,10 +291,19 @@ def build_monza_environment(scene, track, landmarks, layout: dict, infrastructur
     pit = sample_sections(track.pit, SURFACE_SPACING_M)
     garage = next((item for item in landmarks if item.id == 'monza_pit_building'), None)
     ground, objects = build_monza_ground(scene, track, landmarks, layout, infrastructure)
-    objects.extend(_building(scene,item,main if item.id == 'monza_main_grandstand' else roads,pit,garage)
+    objects.extend(_building(scene,item,main if item.id == 'monza_main_grandstand' else roads,pit,garage,ground)
                    for item in landmarks)
+    if garage is not None:
+        apron = _Batch()
+        monza_straight.pit_apron(apron, garage, pit)
+        if apron.faces:
+            objects.append(collision_mesh(scene, 'MonzaGarageApron', apron.vertices, apron.faces))
     objects.extend(_oval(scene,layout['oval_paths'],layout,roads,ground))
     objects.extend(plant_monza(scene,track,layout,ground))
-    objects.extend(_dressing(scene,track,layout))
-    scene.view_layers[0].update()
+    objects.extend(_dressing(scene,track,layout,ground))
+    view_layer = scene.view_layers[0]
+    view_layer.update()
+    for obj in objects:
+        if obj is not None and obj.name.endswith('-colonly'):
+            obj.hide_set(True, view_layer=view_layer)
     return [o for o in objects if o]

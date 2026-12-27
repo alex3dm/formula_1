@@ -104,19 +104,23 @@ def pit_apron_rows(item, pit):
     return [_apron_rows(*edges[i], pit_edge) for i in front_edges]
 
 
-def pit_building(batch, item, pit):
+def pit_apron(batch, item, pit):
+    for rows in pit_apron_rows(item, pit):
+        for (p, q), (r, s) in zip(rows, rows[1:]):
+            batch.add('BarrierConcrete', _ccw([p, q, s, r]), [(0, 1, 2, 3)])
+
+
+def pit_building(batch, item, pit, ground):
     ring, frame, front_edges = _pit_front(item, pit)
     front_corners = {j for i in front_edges for j in (i, (i+1) % len(ring))}
     shifted = [p-frame.back if i in front_corners else p for i, p in enumerate(ring)]
-    pit_edge = [Vector(edge_points(s)[1]) for s in pit]
+    batch.foundation(ring, ground.height_m)
+    pit_apron(batch, item, pit)
     for i, ((a, b), (upper_a, upper_b)) in enumerate(zip(_edges(ring), _edges(shifted))):
         if i not in front_edges:
             _wall(batch, 'PitFacade', a, b, b+UP*4.2, a+UP*4.2)
             _wall(batch, 'PitFacade', a+UP*4.2, b+UP*4.2, upper_b+UP*9, upper_a+UP*9)
             continue
-        rows = _apron_rows(a, b, pit_edge)
-        for (p, q), (r, s) in zip(rows, rows[1:]):
-            batch.add('BarrierConcrete', _ccw([p, q, s, r]), [(0, 1, 2, 3)])
         _door_bays(batch, a, b, 3.8)
         _wall(batch, 'RoofMetal', a+UP*3.8, b+UP*3.8, b+UP*4.2, a+UP*4.2)
         panels = max(1, round((b-a).length/2.7))
@@ -161,10 +165,12 @@ def _glazed_walls(batch, ring, height):
             _wall(batch, 'PitGlass', jamb, q, q+UP*height, jamb+UP*height)
 
 
-def race_club(batch, item, pit):
+def race_club(batch, item, pit, ground):
     points = [Vector(p) for p in item.footprint_enu]
     frame = _Front(points, pit)
-    for a, b in _edges(_club_outline(frame, 1.3, 0)):
+    lower_walls = _club_outline(frame, 1.3, 0)
+    batch.foundation(lower_walls, ground.height_m)
+    for a, b in _edges(lower_walls):
         _door_bays(batch, a, b, 3.65)
     for floor in (4.0, 7.8, 11.6):
         _slab(batch, _club_outline(frame, 0, floor-.35), .35, 'PitFacade', 'RoofMetal')
@@ -183,7 +189,7 @@ def race_club(batch, item, pit):
     _slab(batch, _club_outline(frame, -.85, roof_base), .30, 'RoofMetal', underside='FenceSteel')
 
 
-def podium(batch, item, pit, garage):
+def podium(batch, item, pit, garage, ground):
     center = Vector(item.position_enu)
     pit_axis = [Vector(s.center) for s in pit]
     station, _ = _projection(center, pit_axis)
@@ -193,6 +199,7 @@ def podium(batch, item, pit, garage):
     deck_z = max(s.center[2] for s in pit if (Vector(s.center)-center).xy.length < 20) + 5.025
     shaft = [pier + Vector((.5*math.cos(i*math.tau/24), .5*math.sin(i*math.tau/24), -.20))
              for i in range(24)]
+    batch.foundation(shaft, ground.height_m)
     _slab(batch, shaft, deck_z - shaft[0].z, 'FenceSteel')
 
     deck = _ccw([Vector((p[0], p[1], deck_z)) for p in item.footprint_enu])
@@ -250,7 +257,7 @@ def _chairs(batch, frame, start, end, depth, z):
         batch.add('PitFacade', back, [tuple(range(6))])
 
 
-def centrale(batch, item, main):
+def centrale(batch, item, main, ground):
     frame = _Front([Vector(p) for p in item.footprint_enu], main)
     length, middle = frame.length, frame.length/2
     front_row, run, rise = 2.2, 1.10, .34
@@ -275,14 +282,18 @@ def centrale(batch, item, main):
     for direction in (-1,1):
         for step in range(13):
             x = middle + direction*(2.3+(12-step)*.36)
-            _slab(batch, _rectangle(frame,x-.18,x+.18,-.9,.65,.195*step),
-                  .195, 'BarrierConcrete')
+            tread = _rectangle(frame,x-.18,x+.18,-.9,.65,.195*step)
+            if not step:
+                batch.foundation(tread, ground.height_m)
+            _slab(batch, tread, .195, 'BarrierConcrete')
     _slab(batch, _rectangle(frame,middle-2.48,middle+2.48,-.9,.65,2.14), .39, 'PitFacade')
     for i in range(9):
         x = .5 + (length-1)*i/8
         p = frame.point(x,1.8,0)
+        batch.foundation(_rectangle(frame,x,x+.40,1.525,2.075,0), ground.height_m)
         batch.bar('PitFacade', p, p+frame.along*.40, .55, 2.14)
     gallery = _rectangle(frame,0,length,15.4,frame.depth,0)
+    batch.foundation(gallery, ground.height_m)
     _slab(batch, gallery, 7.25, 'PitFacade')
     _glazed_walls(batch, [p+UP*7.25 for p in gallery], 1.86)
     _slab(batch, _rectangle(frame,0,length,.8,frame.depth,9.11), .39, 'RoofMetal', 'PitFacade')

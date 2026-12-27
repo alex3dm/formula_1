@@ -118,7 +118,7 @@
 	"complete": true,
 	"device": "Apple M3 (Apple9)",
 	"generator_owner": "monza_2026",
-	"glb_sha256": "e45a143024a10403b2c38cd65b851e62c911e3b7658b9a2707e4a654de6d5960",
+	"glb_sha256": "7a6e069d59f8219ee64d373c3546bf358c64d7d08e401dd2f1ecdce8e531032f",
 	"godot_version": "4.7.2-stable (official)",
 	"manifest_sha256": "a91fe72f253444bcd4ecc9711db8d2eb43f4a96b804c6f32a000c285befe8b12",
 	"owned_files": [

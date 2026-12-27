@@ -1,11 +1,19 @@
 """Material-indexed mesh accumulation for the original Monza geometry."""
 
+import math
+
 from tools.blender.infrastructure import _wall_box
 from tools.blender.materials import MONZA_PALETTE
 from tools.blender.scene_helpers import mesh_object, owned_material
 
 
 ESTIMATES = ["monza-environment-estimates-2026"]
+
+
+def collision_mesh(scene, name, vertices, faces, *, group="TRACK_COLLISION"):
+    obj = mesh_object(scene, group, name + "-colonly", vertices, faces, "environment")
+    obj.hide_render = True
+    return obj
 
 
 class Batch:
@@ -41,6 +49,17 @@ class Batch:
     def bar(self, material, a,b,width,height):
         if (b-a).length > 1e-7:
             self.add(material,*_wall_box(a,b,width,height))
+
+    def foundation(self, perimeter, height_m):
+        """Join a fixed façade base to the finished ground with a concrete skirt."""
+        for a, b in zip(perimeter, perimeter[1:] + perimeter[:1]):
+            count = max(1, math.ceil((b-a).length / 1.25))
+            top = [a.lerp(b, i / count) for i in range(count + 1)]
+            bottom = [point.copy() for point in top]
+            for point in bottom:
+                point.z = min(point.z, height_m(point.x, point.y)) - .08
+            for p, q, r, s in zip(bottom, bottom[1:], top[1:], top):
+                self.quad('BarrierConcrete', p, q, r, s)
 
     def finish(self, scene, name, group='ENVIRONMENT_NEAR', landmark=None, sources=None):
         if not self.faces:

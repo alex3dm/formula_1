@@ -42,11 +42,11 @@ func _audit(tree: SceneTree, car: TestVehicle, manifest: Dictionary) -> MotionAu
 	tree.root.add_child(audit)
 	return audit
 
-func _deck_height(loader: Node, road: Vector3) -> float:
-	var height := INF
+func _landmark_hit(loader: TrackLoader, landmark: String, start: Vector3, end: Vector3) -> Variant:
+	var nearest: Variant = null
 	for node in loader.find_children("*","MeshInstance3D",true,false):
 		var mesh := node as MeshInstance3D
-		if mesh.get_meta("extras",{}).get("landmark_id") != "monza_underpass" or mesh.mesh == null:
+		if mesh.get_meta("extras",{}).get("landmark_id") != landmark or mesh.mesh == null:
 			continue
 		for surface in range(mesh.mesh.get_surface_count()):
 			var arrays := mesh.mesh.surface_get_arrays(surface)
@@ -55,13 +55,13 @@ func _deck_height(loader: Node, road: Vector3) -> float:
 			if indices.is_empty():
 				indices = PackedInt32Array(range(vertices.size()))
 			for index in range(0,indices.size(),3):
-				var hit: Variant = Geometry3D.segment_intersects_triangle(road+Vector3.UP*0.15,road+Vector3.UP*9.0,
+				var hit: Variant = Geometry3D.segment_intersects_triangle(start,end,
 					mesh.to_global(vertices[indices[index]]),mesh.to_global(vertices[indices[index+1]]),mesh.to_global(vertices[indices[index+2]]))
-				if hit != null:
-					height = minf(height,(hit as Vector3).y)
-	return height
+				if hit != null and (nearest == null or start.distance_squared_to(hit) < start.distance_squared_to(nearest)):
+					nearest = hit
+	return nearest
 
-func _check_underpass_clearance(loader: TrackLoader, manifest: Dictionary, t: RefCounted) -> void:
+func _underpass_section(manifest: Dictionary) -> Dictionary:
 	var sample: Dictionary = manifest.route_samples[0]
 	var distance := INF
 	for row in manifest.route_samples:
@@ -70,6 +70,10 @@ func _check_underpass_clearance(loader: TrackLoader, manifest: Dictionary, t: Re
 		if current < distance:
 			distance = current
 			sample = row
+	return sample
+
+func _check_underpass_clearance(loader: TrackLoader, manifest: Dictionary, t: RefCounted) -> void:
+	var sample := _underpass_section(manifest)
 	var center := Helpers.vector(sample.position)
 	var left := Helpers.vector(sample.left)
 	var space := loader.get_world_3d().direct_space_state
@@ -81,13 +85,47 @@ func _check_underpass_clearance(loader: TrackLoader, manifest: Dictionary, t: Re
 		t.expect(not road.is_empty(),"imported road exists under the oval at offset %.2f" % lateral)
 		if road.is_empty():
 			continue
-		var underside := _deck_height(loader,road.position)
-		t.expect(is_finite(underside),"imported oval spans the road at offset %.2f" % lateral)
-		if is_finite(underside):
-			var clearance := underside-float(road.position.y)
+		var underside: Variant = _landmark_hit(loader,"monza_underpass",road.position+Vector3.UP*0.15,road.position+Vector3.UP*9.0)
+		t.expect(underside != null,"imported oval spans the road at offset %.2f" % lateral)
+		if underside != null:
+			var clearance := float(underside.y)-float(road.position.y)
 			minimum_clearance = minf(minimum_clearance,clearance)
 			t.expect(clearance >= 3.99,"actual deck clearance at offset %.2f: %.3f m" % [lateral,clearance])
 	print("QA OVAL CLEARANCE: ",minimum_clearance)
+
+func _check_apron_collision(loader: TrackLoader, manifest: Dictionary, t: RefCounted) -> void:
+	var space := loader.get_world_3d().direct_space_state
+	for station in [400.0, 467.71]:
+		var sample: Dictionary = manifest.pit_samples[0]
+		for row in manifest.pit_samples:
+			if absf(float(row.s_m)-station) < absf(float(sample.s_m)-station):
+				sample = row
+		var right := -Helpers.vector(sample.left)
+		for offset in [1.0, 3.0]:
+			var point := Helpers.vector(sample.position) + right * (float(sample.right_width_m)+float(offset))
+			var start := point+Vector3.UP
+			var end := point-Vector3.UP
+			var visible: Variant = _landmark_hit(loader,"monza_pit_building",start,end)
+			var support := space.intersect_ray(PhysicsRayQueryParameters3D.create(start,end,1))
+			t.expect(visible != null and not support.is_empty(),"concrete apron and physical support at %.2f m, offset %.1f" % [station,offset])
+			if visible != null and not support.is_empty():
+				t.expect(absf(float(visible.y)-float(support.position.y)) < .02,
+					"garage apron collision follows concrete at %.2f m, offset %.1f" % [station,offset])
+
+func _check_retaining_walls(loader: TrackLoader, manifest: Dictionary, t: RefCounted) -> void:
+	var sample := _underpass_section(manifest)
+	var center := Helpers.vector(sample.position) + Vector3.UP*.5
+	var space := loader.get_world_3d().direct_space_state
+	for side in [-1, 1]:
+		var outward := Helpers.vector(sample.left) * float(side)
+		var width := float(sample.left_width_m if side > 0 else sample.right_width_m)
+		var start := center + outward * (width+.8)
+		var end := center + outward * (width+4.5)
+		var wall: Variant = _landmark_hit(loader,"monza_underpass",start,end)
+		var collision := space.intersect_ray(PhysicsRayQueryParameters3D.create(start,end,1))
+		t.expect(wall != null,"visible portal wall at side %d" % side)
+		t.expect(wall != null and not collision.is_empty() and (wall as Vector3).distance_to(collision.position) < .02,
+			"physical portal wall matches the visible face at side %d" % side)
 
 func _check(report: Dictionary, audit: MotionAudit, car: TestVehicle, resets: int, rescues: int, t: RefCounted, label: String) -> void:
 	t.expect(report.completed and report.failures.is_empty(),label+" physically completes: "+str(report.failures))
@@ -138,6 +176,8 @@ func test_pit_control_line_and_underpass_route(tree: SceneTree, t: RefCounted) -
 	loader.add_child(car)
 	await _place(tree,car,{"position":manifest.spawn_position,"forward":manifest.spawn_forward})
 	_check_underpass_clearance(loader, manifest, t)
+	_check_apron_collision(loader, manifest, t)
+	_check_retaining_walls(loader, manifest, t)
 	var driver := Driver.new()
 	var audit := _audit(tree,car,manifest)
 	var resets := car.get_reset_count()

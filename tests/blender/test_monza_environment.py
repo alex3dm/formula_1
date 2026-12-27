@@ -11,6 +11,7 @@ from mathutils.bvhtree import BVHTree
 
 from tests.blender.test_export import glb_document
 from tests.support import require_module
+from tools.blender.build_track import build_road
 from tools.blender.environment import load_landmarks
 from tools.track.model import RoadPath, load_track, sample_sections, edge_points
 
@@ -281,6 +282,59 @@ class MonzaEnvironmentTests(unittest.TestCase):
                     shoulder = center + left * (sign * (width + 6))
                     self.assertIsNotNone(support.ray_cast(shoulder + up * 15, -up, 30)[0],
                                          f"No support near open road at {distance}, {sign}")
+
+    def test_editable_terrain_does_not_show_its_collider_duplicates(self):
+        shoulders = [obj for obj in self.unplanted_geometry() if obj.get("surface") == "offtrack_ground"]
+        self.assertTrue(shoulders)
+        scene = next(scene for scene in bpy.data.scenes if shoulders[0].name in scene.objects)
+        self.assertTrue(all(obj.hide_get(view_layer=scene.view_layers[0]) for obj in shoulders),
+                        "Overlapping untextured collision copies must not obscure the authored terrain")
+
+    def test_foundations_close_gaps_at_the_race_club_and_grandstand(self):
+        objects = self.unplanted_geometry()
+        ground = mesh_tree([obj for obj in objects if obj.get("terrain_tile")])
+        up = Vector((0, 0, 1))
+
+        def verify_contact(building, point, outward):
+            floor = ground.ray_cast(point + up * 5, -up, 10)[0]
+            self.assertIsNotNone(floor)
+            origin = floor + up * .045 + outward * .18
+            hit = building.ray_cast(origin, -outward, .36)[0]
+            self.assertIsNotNone(hit, f"Floating wall at E {point.x:.3f}, N {point.y:.3f}")
+
+        club = mesh_tree([obj for obj in objects if obj.get("landmark_id") == "monza_building_194458105"])
+        with self.subTest(building="Race Club"):
+            verify_contact(club, Vector((112.214, 383.342, 0)), Vector((-1, 0, 0)))
+
+        stand_id = "monza_building_34404645"
+        stand = mesh_tree([obj for obj in objects if obj.get("landmark_id") == stand_id])
+        item = next(landmark for landmark in self.landmarks if landmark.id == stand_id)
+        corners = [Vector(point) for point in item.footprint_enu]
+        center = Vector(item.position_enu)
+        for a, b in zip(corners, corners[1:] + corners[:1]):
+            outward = (b-a).cross(up).normalized()
+            if (center-a).dot(outward) > 0:
+                outward.negate()
+            for fraction in (.12, .5, .88):
+                point = a.lerp(b, fraction)
+                with self.subTest(building=stand_id, east=point.x, north=point.y):
+                    floor = ground.ray_cast(point + up * 2, -up, 5)[0]
+                    self.assertIsNotNone(floor)
+                    if floor.z < point.z - .06:
+                        verify_contact(stand, point, outward)
+
+    def test_pit_exit_stripe_is_above_the_main_road_at_the_overlap(self):
+        pavement = mesh_tree([obj for obj in build_road(self.scene, self.track)
+                               if not obj.name.endswith("-colonly")])
+        stripes = mesh_tree([obj for obj in self.unplanted_geometry()
+                             if obj.name.startswith("MonzaPitEdges_")])
+        up = Vector((0, 0, 1))
+        origin = Vector((113.584, 598.712, 4))
+        road = pavement.ray_cast(origin, -up, 10)[0]
+        stripe = stripes.ray_cast(origin, -up, 10)[0]
+        self.assertIsNotNone(road, "The pit-exit line lies in the shared paved area here")
+        self.assertIsNotNone(stripe, "Keep the exact horizontal alignment of the pit-exit line")
+        self.assertGreaterEqual(stripe.z - road.z, .003)
 
     def test_overhead_clearance_follows_sloped_road(self):
         objects = self.unplanted_geometry()

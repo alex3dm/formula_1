@@ -7,6 +7,7 @@ from mathutils.bvhtree import BVHTree
 
 from tools.blender.infrastructure import span_sections, surface_rows
 from tools.blender.materials import MONZA_PALETTE
+from tools.blender.monza_mesh import collision_mesh
 from tools.blender.monza_straight import pit_apron_rows
 from tools.blender.scene_helpers import mesh_object, owned_material
 from tools.track.model import SURFACE_SPACING_M, edge_points, sample_sections
@@ -17,6 +18,7 @@ TILE_M = 40
 NEAR_STEP_M = 2.5
 FAR_STEP_M = 10
 GRADE_RADIUS_M = 23
+UP = Vector((0, 0, 1))
 
 
 def _strip(rows, vertices, faces, *, closed=False):
@@ -36,10 +38,7 @@ def _planar_tree(vertices, faces):
     return BVHTree.FromPolygons([(x, y, 0) for x, y, _ in vertices], faces)
 
 
-def _paving(track, sections, infrastructure, landmarks):
-    vertices, faces = [], []
-    _strip([edge_points(s) for s in sections["main"]], vertices, faces, closed=True)
-    _strip([edge_points(s) for s in sections["pit"]], vertices, faces)
+def _append_roadside_paving(vertices, faces, track, sections, infrastructure, landmarks):
     for span in infrastructure.elements:
         if span.kind != "barrier":
             rows = span_sections(sections[span.path], span, track)
@@ -48,7 +47,6 @@ def _paving(track, sections, infrastructure, landmarks):
     if garage is not None:
         for rows in pit_apron_rows(garage, sections["pit"]):
             _strip(rows, vertices, faces)
-    return vertices, faces
 
 
 def _pads(landmarks, *, plant):
@@ -102,7 +100,11 @@ class MonzaGround:
         self.rows = int((self.grid.rows - 1) * self.grid.step_m / TILE_M)
         sections = {name: sample_sections(path, SURFACE_SPACING_M)
                     for name, path in (("main", track.main), ("pit", track.pit))}
-        vertices, faces = _paving(track, sections, infrastructure, landmarks)
+        vertices, faces = [], []
+        _strip([edge_points(s) for s in sections["main"]], vertices, faces, closed=True)
+        _strip([edge_points(s) for s in sections["pit"]], vertices, faces)
+        self.road_surface = BVHTree.FromPolygons(vertices, faces)
+        _append_roadside_paving(vertices, faces, track, sections, infrastructure, landmarks)
         self.paving = _planar_tree(vertices, faces)
         self.triangles = [tuple(vertices[i] for i in f) for f in faces]
         self.pads, self.pad_heights = _pads(landmarks, plant=False)
@@ -193,6 +195,11 @@ class MonzaGround:
         return all(tree.find_nearest(point, radius_m + .02)[0] is None
                    for tree in (self.paving, *self.exclusions))
 
+    def road_height_m(self, point):
+        """Find the upper slab under a road marking, including at the pit merges."""
+        hit = self.road_surface.ray_cast(point + UP, -UP, 2)[0]
+        return max(hit.z, point.z) if hit is not None else point.z
+
 
 def build_monza_ground(scene, track, landmarks, layout: dict, infrastructure):
     ground = MonzaGround(track, landmarks, layout, infrastructure)
@@ -226,10 +233,8 @@ def build_monza_ground(scene, track, landmarks, layout: dict, infrastructure):
         obj["terrain_tile"], obj["source_ids"] = True, [HEIGHT_SOURCE_ID, "monza-environment-estimates-2026"]
         objects.append(obj)
         if support_faces:
-            support = mesh_object(scene, "TRACK_COLLISION", name + "-colonly",
-                                  support_vertices, support_faces, "environment")
+            support = collision_mesh(scene, name, support_vertices, support_faces)
             support["surface"] = "offtrack_ground"
-            support.hide_render = True
             objects.append(support)
     for obj in objects:
         for polygon in obj.data.polygons:
