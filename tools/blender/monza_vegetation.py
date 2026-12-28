@@ -230,9 +230,10 @@ def _trees(scene, layout, ground, sections, turn_distances, bridge):
     return objects, occupied
 
 
-def _tuft(batch, rng, x, y, z, height, material):
+def _tuft(batch: Batch, wind_uv: list[tuple[float, float]], rng, x, y, z, height, material) -> None:
     vertices, faces = [], []
     heading = rng.uniform(0, math.tau)
+    middle_weight = .59
     for i in range(5):
         angle = heading + i*math.tau/5 + rng.uniform(-.32, .32)
         dx, dy = math.cos(angle), math.sin(angle)
@@ -243,11 +244,14 @@ def _tuft(batch, rng, x, y, z, height, material):
         tip = height*rng.uniform(.68, 1.13)
         base = len(vertices)
         middle_x, middle_y = root_x+dx*reach*.35, root_y+dy*reach*.35
+        middle_z = z + tip*middle_weight
         vertices.extend(((root_x-dy*width, root_y+dx*width, z), (root_x+dy*width, root_y-dx*width, z),
-                         (middle_x-dy*width*.55, middle_y+dx*width*.55, z+tip*.59),
-                         (middle_x+dy*width*.55, middle_y-dx*width*.55, z+tip*.59),
+                         (middle_x-dy*width*.55, middle_y+dx*width*.55, middle_z),
+                         (middle_x+dy*width*.55, middle_y-dx*width*.55, middle_z),
                          (root_x+dx*reach, root_y+dy*reach, z+tip)))
         faces.extend(((base, base+1, base+3, base+2), (base+2, base+3, base+4)))
+        # Store weights in U so the UV origin convention cannot reverse them.
+        wind_uv.extend(((0, 0), (0, 0), (middle_weight, 0), (middle_weight, 0), (1, 0)))
     batch.add(material, vertices, faces)
 
 
@@ -273,13 +277,19 @@ def _grass(scene, track, ground, layout, occupied, turn_distances, bridge):
                         continue
                     height = rng.uniform(.045, .10) if offset < 1.7 else rng.triangular(.07, .19, .11)
                     material = "ForestLeaf" if shaded else ("ForestLeafLight" if rng.random() < .25 else "ParkGrass")
-                    patch = groups.setdefault((path, int(section.s_m // 100)), Batch())
-                    _tuft(patch, rng, x, y, ground.height_m(x, y) + .004, height, material)
+                    patch, wind_uv = groups.setdefault((path, int(section.s_m // 100)), (Batch(), []))
+                    _tuft(patch, wind_uv, rng, x, y, ground.height_m(x, y) + .004, height, material)
     objects = []
-    for (path, tile), batch in sorted(groups.items()):
+    for (path, tile), (batch, wind_uv) in sorted(groups.items()):
         if len(batch.faces) > 20:
             obj = batch.finish(scene, f"MonzaGrass{path}_{tile:03d}", sources=SOURCES)
+            mesh = obj.data
+            layer = mesh.uv_layers.new(name="WindWeights", do_init=False)
+            for loop in mesh.loops:
+                layer.data[loop.index].uv = wind_uv[loop.vertex_index]
+            mesh.uv_layers[0].active_render = True
             obj["grass_patch"] = True
+            obj["grass_wind_uv"] = True
             objects.append(obj)
     return objects
 

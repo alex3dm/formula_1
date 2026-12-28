@@ -1,6 +1,7 @@
 """Use the placed geometry and the actual road/park meshes as independent witnesses."""
 
 import hashlib
+import math
 import struct
 from pathlib import Path
 import unittest
@@ -18,6 +19,8 @@ from tools.track.model import edge_points, load_track, sample_sections
 
 ROOT = Path(__file__).resolve().parents[2]
 UP = Vector((0, 0, 1))
+WIND_OFFSETS = tuple(Vector((.04 * math.cos(angle), .04 * math.sin(angle), 0))
+                     for angle in (i * math.tau / 8 for i in range(8)))
 
 
 class MonzaVegetationTests(unittest.TestCase):
@@ -71,6 +74,25 @@ class MonzaVegetationTests(unittest.TestCase):
                 self.assertGreaterEqual(p.z - floor.z, -.04)
                 self.assertLessEqual(p.z - floor.z, .34)
                 self.assertIsNone(paved.ray_cast(p + UP * 2, -UP, 5)[0], obj.name)
+                for offset in WIND_OFFSETS:
+                    self.assertIsNone(paved.ray_cast(p + offset + UP * 2, -UP, 5)[0], obj.name)
+
+    def test_grass_wind_uv_pins_roots_and_preserves_placement(self):
+        patches = [obj for obj in self.build() if obj.get("grass_patch")]
+        self.assertTrue(patches)
+        for obj in patches:
+            mesh = obj.data
+            self.assertEqual(len(mesh.uv_layers), 2, obj.name)
+            self.assertTrue(obj.get("grass_wind_uv"), obj.name)
+            self.assertEqual(mesh.uv_layers[0].name, "UVMap")
+            self.assertTrue(mesh.uv_layers[0].active_render)
+            wind = mesh.uv_layers["WindWeights"]
+            weights = {loop.vertex_index: wind.data[loop.index].uv.x for loop in mesh.loops}
+            for start in range(0, len(mesh.vertices), 50):
+                blade = sorted((mesh.vertices[i].co.z, round(weights[i], 5))
+                               for i in range(start, start + 5))
+                self.assertGreater(blade[-1][0], blade[0][0])
+                self.assertEqual(tuple(weight for _, weight in blade), (0, 0, .59, .59, 1), obj.name)
 
     def test_near_trees_and_grass_are_batched_and_repeatable(self):
         hashes = []
