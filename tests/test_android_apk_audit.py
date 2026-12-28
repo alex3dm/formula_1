@@ -295,6 +295,14 @@ class AndroidApkAuditTests(unittest.TestCase):
             self.assertFalse(module._approved_payload_entry(path), path)
             self.assertTrue(module.payload_entry_errors(names+['assets/'+path]))
 
+    def test_inventory_allows_only_the_two_monza_grass_shaders(self):
+        check = self.module().payload_entry_errors
+        names = list(miniature_entries())
+        approved = ['assets/shaders/monza_grass_ground.gdshader',
+                    'assets/shaders/monza_grass_wind.gdshader']
+        self.assertEqual(check(names+approved), [])
+        self.assertTrue(check(names+approved+['assets/shaders/unlisted_grass.gdshader']))
+
     def test_extract_rejects_traversal_duplicates_and_nonempty_destination(self):
         extract = self.module().extract_payload
         with tempfile.TemporaryDirectory() as directory:

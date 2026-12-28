@@ -153,6 +153,84 @@ func test_explicit_monza_failure_never_falls_back(tree: SceneTree, t: RefCounted
 	unknown.queue_free()
 	await tree.process_frame
 
+func _wind_uv_spans_blade(mesh: Mesh, surface: int) -> bool:
+	var arrays := mesh.surface_get_arrays(surface)
+	var coordinates: Variant = arrays[Mesh.ARRAY_TEX_UV2]
+	if not coordinates is PackedVector2Array or coordinates.size() != arrays[Mesh.ARRAY_VERTEX].size():
+		return false
+	var minimum := INF
+	var maximum := -INF
+	for uv in coordinates:
+		minimum = minf(minimum, uv.x)
+		maximum = maxf(maximum, uv.x)
+	return is_zero_approx(minimum) and is_equal_approx(maximum, 1.0)
+
+func test_monza_grass_materials_are_scoped(t: RefCounted) -> void:
+	var loader := Loader.new()
+	t.expect(loader.configure_track("monza-2026").ok, "configure actual Monza model")
+	var model := loader.instantiate_track()
+	t.expect(model != null, "Monza loads with its grass resources")
+	if model == null:
+		loader.free()
+		return
+	var ground_count := 0
+	var grass_count := 0
+	var failures: Array[String] = []
+	var blade_mesh: Mesh
+	for node in _walk(model):
+		var visual := node as MeshInstance3D
+		if visual == null or visual.mesh == null:
+			continue
+		var extras: Dictionary = visual.get_meta("extras", {})
+		var ground := bool(extras.get("terrain_tile", false))
+		var grass := bool(extras.get("grass_patch", false))
+		if ground:
+			ground_count += 1
+		if grass:
+			grass_count += 1
+			blade_mesh = visual.mesh
+			if not extras.get("grass_wind_uv", false):
+				failures.append("%s has no imported wind metadata" % visual.name)
+		for surface in visual.mesh.get_surface_count():
+			var override := visual.get_surface_override_material(surface)
+			if not ground and not grass:
+				if override != null:
+					failures.append("unrelated material changed on %s" % visual.name)
+				continue
+			var material := override as ShaderMaterial
+			var path := "res://shaders/monza_grass_ground.gdshader" if ground else "res://shaders/monza_grass_wind.gdshader"
+			if material == null or material.shader == null or material.shader.resource_path != path:
+				failures.append("wrong material on %s" % visual.name)
+				continue
+			var original := visual.mesh.surface_get_material(surface) as StandardMaterial3D
+			if original == null or material.get_shader_parameter("base_texture") != original.albedo_texture:
+				failures.append("original texture lost on %s" % visual.name)
+			if grass and (not _wind_uv_spans_blade(visual.mesh, surface)
+					or not is_equal_approx(float(material.get_shader_parameter("wind_amplitude_m")), .04)):
+				failures.append("incorrect root, tip or wind bound on %s" % visual.name)
+	t.expect(ground_count > 0 and grass_count > 0, "actual terrain tiles and grass patches were inspected")
+	t.expect(failures.is_empty(), "only intended nodes use grass shaders: %s (%d deviations)" % [str(failures.slice(0, 5)), failures.size()])
+	if blade_mesh != null and loader.has_method("_apply_monza_grass"):
+		var legacy_model := Node3D.new()
+		var legacy := MeshInstance3D.new()
+		legacy.mesh = blade_mesh
+		legacy.set_meta("extras", {"grass_patch":true})
+		legacy_model.add_child(legacy)
+		loader.call("_apply_monza_grass", legacy_model)
+		t.expect(legacy.get_surface_override_material(0) == null, "old grass without wind metadata stays visible and static")
+		legacy_model.free()
+	loader.free()
+
+	var sochi := Loader.new()
+	var sochi_model := sochi.instantiate_track()
+	t.expect(sochi_model != null, "default Sochi model still loads")
+	if sochi_model != null:
+		t.expect(_walk(sochi_model).all(func(node: Node):
+			var visual := node as MeshInstance3D
+			return visual == null or visual.mesh == null or visual.get_surface_override_material(0) == null),
+			"Sochi kept its imported materials")
+	sochi.free()
+
 func run(tree: SceneTree, t: RefCounted) -> void:
 	var probe := Loader.new()
 	var runtime := RuntimeScene.instantiate()
@@ -167,5 +245,6 @@ func run(tree: SceneTree, t: RefCounted) -> void:
 		return
 	var tracks := load("res://scripts/race_tracks.gd") as Script
 	test_tracks_match_metric_manifests(tracks,t)
+	test_monza_grass_materials_are_scoped(t)
 	await test_configure_before_tree_avoids_default_sochi_instance(tree,t)
 	await test_explicit_monza_failure_never_falls_back(tree,t)

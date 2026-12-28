@@ -6,6 +6,8 @@ const ASSET_PATH := "res://assets/track/sochi_2021.glb"
 const MANIFEST_PATH := "res://assets/track/track_manifest.json"
 const Tracks = preload("res://scripts/race_tracks.gd")
 const Route = preload("res://scripts/race_route.gd")
+const GRASS_GROUND = preload("res://shaders/monza_grass_ground.gdshader")
+const GRASS_WIND = preload("res://shaders/monza_grass_wind.gdshader")
 
 var _track: Node3D
 var _manifest: Dictionary = {}
@@ -135,6 +137,37 @@ func _model_identity(node: Node) -> Dictionary:
 		pending.append_array(current.get_children())
 	return {"ok":road}
 
+func _apply_monza_grass(model: Node3D) -> void:
+	var materials := {GRASS_GROUND:{}, GRASS_WIND:{}}
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var visual := node as MeshInstance3D
+		if visual.mesh == null:
+			continue
+		var extras: Dictionary = visual.get_meta("extras", {})
+		var shader: Shader
+		if extras.get("terrain_tile", false):
+			shader = GRASS_GROUND
+		elif extras.get("grass_patch", false) and extras.get("grass_wind_uv", false):
+			shader = GRASS_WIND
+		else:
+			continue
+		var overrides: Dictionary = materials[shader]
+		for surface in visual.mesh.get_surface_count():
+			var source := visual.mesh.surface_get_material(surface) as StandardMaterial3D
+			if source == null or source.albedo_texture == null:
+				continue
+			var material: ShaderMaterial = overrides.get(source)
+			if material == null:
+				material = ShaderMaterial.new()
+				material.shader = shader
+				material.set_shader_parameter("base_texture", source.albedo_texture)
+				material.set_shader_parameter("base_color", source.albedo_color)
+				material.set_shader_parameter("roughness", source.roughness)
+				if shader == GRASS_WIND:
+					material.set_shader_parameter("wind_amplitude_m", .04)
+				overrides[source] = material
+			visual.set_surface_override_material(surface, material)
+
 func instantiate_track() -> Node3D:
 	if is_instance_valid(_track):
 		return _track
@@ -152,6 +185,8 @@ func instantiate_track() -> Node3D:
 		return null
 	_track = node as Node3D
 	_track.name = "ImportedTrack"
+	if _track_id == "monza-2026":
+		_apply_monza_grass(_track)
 	# Standard Blender GLB already maps (E,N,U) to (E,U,-N).
 	add_child(_track)
 	return _track

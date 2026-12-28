@@ -14,6 +14,8 @@ from tools.verify import check_process
 
 ROOT = Path(__file__).resolve().parents[1]
 NAMES = ("Android TV", "Android", "macOS", "Windows Desktop", "Linux")
+MONZA_SHADERS = ("res://shaders/monza_grass_ground.gdshader",
+                 "res://shaders/monza_grass_wind.gdshader")
 
 
 def multiplatform_errors(config: dict) -> list[str]:
@@ -26,7 +28,7 @@ def multiplatform_errors(config: dict) -> list[str]:
     runtime = set(config.get("preset.0", {}).get("export_files", []))
     required = {"res://scenes/race_app.tscn", "res://scripts/race_tracks.gd",
                 "res://assets/track/sochi_2021.glb", "res://assets/track/monza_2026/monza_2026.glb",
-                "res://assets/cars/mclaren_mp45.glb"}
+                "res://assets/cars/mclaren_mp45.glb", *MONZA_SHADERS}
     for name in NAMES:
         if name not in by_name:
             errors.append("missing preset " + name)
@@ -122,6 +124,11 @@ func _initialize() -> void:
 \t\tif helper == null or not helper.can_instantiate():
 \t\t\tquit(1)
 \t\t\treturn
+\tfor path in ["res://shaders/monza_grass_ground.gdshader","res://shaders/monza_grass_wind.gdshader"]:
+\t\tif not load(path) is Shader:
+\t\t\tprint("PAYLOAD: missing Monza shader " + path)
+\t\t\tquit(1)
+\t\t\treturn
 \tfor path in ["res://assets/track/track_manifest.json","res://assets/legal/third_party_notices.txt"]:
 \t\tif FileAccess.get_file_as_string(path).is_empty():
 \t\t\tquit(1)
@@ -146,7 +153,7 @@ class MultiplatformExportTests(unittest.TestCase):
     def test_export_closure_contains_both_tracks(self):
         config = self.read_config()
         required = {"res://scripts/race_tracks.gd", "res://assets/track/sochi_2021.glb",
-                    "res://assets/track/monza_2026/monza_2026.glb"}
+                    "res://assets/track/monza_2026/monza_2026.glb", *MONZA_SHADERS}
         for index in range(5):
             section = f"preset.{index}"
             with self.subTest(preset=config[section]["name"]):
@@ -237,6 +244,11 @@ class MultiplatformExportTests(unittest.TestCase):
                     mutations = {"monza_import_map": [monza_map], "monza_import_target": [monza_target],
                                  "monza_manifest": [payload / "assets/track/monza_2026/track_manifest.json"],
                                  "track_catalog": catalog}
+                    for shader in MONZA_SHADERS:
+                        shader_name = Path(shader).name
+                        targets = list((payload / "shaders").glob(shader_name + "*"))
+                        self.assertTrue(targets, f"{shader} missing in exported payload")
+                        mutations[shader_name] = targets
                     for dependency, targets in mutations.items():
                         with self.subTest(preset=name, dependency=dependency):
                             originals = {target: target.read_bytes() for target in targets}

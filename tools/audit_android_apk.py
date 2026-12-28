@@ -32,6 +32,7 @@ RUNTIME_SCRIPTS = frozenset(('race_app', 'race_menu', 'main', 'test_vehicle', 'c
     'race_touch_state', 'race_touch_controls',
     'race_records', 'race_store', 'race_file_io', 'race_route', 'race_session', 'race_tracks',
     'time_attack_controller', 'track_loader'))
+RUNTIME_SHADERS = frozenset(('shaders/monza_grass_ground.gdshader', 'shaders/monza_grass_wind.gdshader'))
 TRACK_TEXTURES = ('fencesteel_color', 'barrierconcrete_color', 'concrete_normal', 'roadwhite_color',
     'fencemesh_color', 'kerbred_color', 'facadeglass_color', 'facadesilver_color', 'roofwhite_color',
     'parkgrass_color', 'facadeblue_color', 'facadepaleblue_color', 'seatblue_color', 'parkpavinglight_color',
@@ -69,6 +70,8 @@ def _approved_payload_entry(path):
     if path in {p+suffix for p in RUNTIME_ASSETS for suffix in ('', '.import', '.remap')}:
         return True
     if path in {'scripts/'+name+suffix for name in RUNTIME_SCRIPTS for suffix in ('.gd', '.gdc', '.gd.remap')}:
+        return True
+    if path in RUNTIME_SHADERS:
         return True
     if path in {'scenes/'+name+suffix for name in RUNTIME_SCENES for suffix in ('.tscn', '.tscn.remap')}:
         return True
