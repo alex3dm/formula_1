@@ -30,7 +30,7 @@
     .views a:hover span, .views a:focus-visible span { text-decoration: underline; }
     img { display: block; width: 100%; height: clamp(195px, 27vw, 300px); object-fit: contain; }
     .views img { height: auto; aspect-ratio: 16 / 10; margin-top: auto; }
-    #terrain .views img { aspect-ratio: 16 / 9; }
+    #terrain .views img, #grass .comparison .views img { aspect-ratio: 16 / 9; }
     figcaption { padding: .8rem .95rem .95rem; }
     .credit { font-size: .82rem; color: #43524b; margin-top: .55rem; }
     .date { display: inline-block; font-size: .8rem; color: #46574f; font-weight: 700; margin-bottom: .35rem; }
@@ -42,7 +42,7 @@
     footer { border-top: 1px solid #b8c5bb; margin-top: 2rem; padding-top: 1rem; font-size: .88rem; }
     @media (max-width: 520px) { th, td { padding: .45em .25em; font-size: .88rem; } }
     @media (max-width: 760px) { .views { grid-auto-flow: row; } }
-    @media (min-width: 540px) { #terrain .views { grid-auto-flow: column; } }
+    @media (min-width: 540px) { #terrain .views, #grass .views { grid-auto-flow: column; } }
     @media print { main { padding: 0; } nav { display: none; } figure, tr { break-inside: avoid; } img { height: 5cm; } }
   </style>
 </head>
@@ -57,7 +57,7 @@
       <a href="#lap">таймкодам онборда</a>. Щёлкните по фотографии или игровому кадру, чтобы открыть его крупнее.</p>
     <nav aria-label="Разделы атласа">
       <a href="#straight">Стартовая прямая</a><a href="#cockpit">До и после из кокпита</a><a href="#buildings">Здания и паддок</a><a href="#works">Когда менялась крыша боксов</a>
-      <a href="#park">Парк, трибуны и овал</a><a href="#terrain">Рельеф и лесопарк: до / после</a><a href="#lap">Круг из машины</a><a href="#sources">Схемы и привязка</a>
+      <a href="#park">Парк, трибуны и овал</a><a href="#terrain">Рельеф и лесопарк: до / после</a><a href="#grass">Газон и ветер</a><a href="#lap">Круг из машины</a><a href="#sources">Схемы и привязка</a>
     </nav>
   </header>
 
@@ -288,6 +288,49 @@
         <figcaption><h3>Пит-лейн · вдоль гаражей</h3>
           Бетонная площадка доходит до кромки пит-лейна на новом профиле.
           <a href="#pit-lane">Фото вдоль боксов</a>.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="grass">
+    <h2>Газон и ветер · Lesmo 2 и Serraglio</h2>
+    <p>В каждой паре высота камеры, её положение и угол обзора совпадают.
+      Слева — рельеф и лесопарк из <code>ea38e6d</code>, справа — газон с новой фактурой и лёгким ветром.
+      <a href="game/grass/cameras.json">Камеры</a> ·
+      <a href="game/grass/capture_manifest.json">Протокол и хэши ресурсов</a>.</p>
+    <div class="grid">
+      <figure class="comparison">
+        <div class="views">
+          <a href="game/terrain/after/lesmo2.jpg"><span>Lesmo 2 · до</span><img loading="lazy" src="game/terrain/after/lesmo2.jpg" alt="Исходный газон внутри правого поворота"></a>
+          <a href="game/grass/lesmo2.jpg"><span>Lesmo 2 · после</span><img loading="lazy" src="game/grass/lesmo2.jpg" alt="Вариация оттенков на открытой поляне и отдельные пучки за поребриком"></a>
+        </div>
+        <figcaption><h3>Lesmo 2 · открытый газон</h3>
+          Фактура продолжается через границы тайлов. Пучки остаются за внутренним поребриком.</figcaption>
+      </figure>
+      <figure class="comparison">
+        <div class="views">
+          <a href="game/terrain/after/approach-oval.jpg"><span>Serraglio, въезд · до</span><img loading="lazy" src="game/terrain/after/approach-oval.jpg" alt="Исходный вид с дороги под настилом овала"></a>
+          <a href="game/grass/approach-oval.jpg"><span>Serraglio, въезд · после</span><img loading="lazy" src="game/grass/approach-oval.jpg" alt="Газон на освещённых и затенённых откосах по обе стороны проезда"></a>
+        </div>
+        <figcaption><h3>Serraglio · въезд под овал</h3>
+          Фактура читается на откосах, в тени настила и на свету перед выходом.</figcaption>
+      </figure>
+      <figure class="comparison">
+        <div class="views">
+          <a href="game/terrain/after/exit-oval.jpg"><span>Serraglio, выход · до</span><img loading="lazy" src="game/terrain/after/exit-oval.jpg" alt="Исходный вид из проезда в сторону Ascari"></a>
+          <a href="game/grass/exit-oval.jpg"><span>Serraglio, выход · после</span><img loading="lazy" src="game/grass/exit-oval.jpg" alt="Трава вдоль белой линии и тени от ограждений на газоне"></a>
+        </div>
+        <figcaption><h3>Serraglio · выход к Ascari</h3>
+          У кромки виден силуэт пучков; тени от ограждений и деревьев сохраняются.</figcaption>
+      </figure>
+      <figure class="comparison">
+        <div class="views">
+          <a href="game/grass/lesmo2-wind-1.png"><span>Фаза 1</span><img loading="lazy" src="game/grass/lesmo2-wind-1.png" alt="Пучок у поребрика, первая фаза порыва"></a>
+          <a href="game/grass/lesmo2-wind-2.png"><span>Фаза 2</span><img loading="lazy" src="game/grass/lesmo2-wind-2.png" alt="Верхушки немного наклонены, основание на прежнем месте"></a>
+          <a href="game/grass/lesmo2-wind-3.png"><span>Фаза 3</span><img loading="lazy" src="game/grass/lesmo2-wind-3.png" alt="Верхушки отклонены дальше от своего первого положения"></a>
+        </div>
+        <figcaption><h3>Тот же пучок в Lesmo 2 · увеличение ×4</h3>
+          Верхушки меняют наклон, корни и поребрик остаются на месте.</figcaption>
       </figure>
     </div>
   </section>

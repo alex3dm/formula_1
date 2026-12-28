@@ -1,0 +1,117 @@
+{
+  "cameras_sha256": "c7527cb9c71ebd443b7c9e3389aafc0cfb95ad6e86482ade0071970b0ce3f114",
+  "captures": [
+    {
+      "eye": [
+        1314.38926890535,
+        6.85848224716203,
+        -1512.23290021649
+      ],
+      "file": "lesmo2.jpg",
+      "height": 1080,
+      "target": [
+        1262.66301618454,
+        6.30104999024857,
+        -1462.83533179229
+      ],
+      "vertical_fov_deg": 44.0,
+      "width": 1920
+    },
+    {
+      "eye": [
+        743.234432545475,
+        1.4862454944317,
+        -1104.95075887514
+      ],
+      "file": "approach-oval.jpg",
+      "height": 1080,
+      "target": [
+        685.975645494963,
+        1.24571238273958,
+        -1055.01224942892
+      ],
+      "vertical_fov_deg": 44.0,
+      "width": 1920
+    },
+    {
+      "eye": [
+        684.46879435441,
+        1.67167456074939,
+        -1053.69812508349
+      ],
+      "file": "exit-oval.jpg",
+      "height": 1080,
+      "target": [
+        627.208515452519,
+        2.55726489595487,
+        -1003.76132606736
+      ],
+      "vertical_fov_deg": 44.0,
+      "width": 1920
+    }
+  ],
+  "car_sha256": "2737cac8ae0c62b28aa5b3872169d5939ee6727c2a8644ccffe332b50bc7084f",
+  "complete": true,
+  "device": "Apple M3 (Apple9)",
+  "generator_owner": "monza_2026",
+  "glb_sha256": "d47b537f3556d21b4b662412944d4713d04f7744e7bb2a31475d4ab240b5cb0c",
+  "godot_version": "4.7.2-stable (official)",
+  "manifest_sha256": "a91fe72f253444bcd4ecc9711db8d2eb43f4a96b804c6f32a000c285befe8b12",
+  "owned_files": [
+    "lesmo2.jpg",
+    "approach-oval.jpg",
+    "exit-oval.jpg"
+  ],
+  "renderer": "mobile",
+  "setup": "fixed trackside cameras; game HUD and vehicle hidden",
+  "track_id": "monza-2026",
+  "game_revision": "8bd1d2f1d8c68ebeec77fb5404d75924c0e24225",
+  "shader_sha256": {
+    "res://shaders/monza_grass_ground.gdshader": "3cd592f90e06364ac622805677a8d9e920c0a76350c3320fd7d85ef8c2ebbb04",
+    "res://shaders/monza_grass_wind.gdshader": "a6373a9354352ff0e9aaec4dde71519f05292efd82b6b1a703da623974edeaa8"
+  },
+  "frame_sha256": {
+    "lesmo2.jpg": "97122ad798d7a3f68739fe6bf0169d2e55e02ae661a7a3a2ca8ab5278841ddb9",
+    "approach-oval.jpg": "67a0bfc395e558517c7f569c042a95c809f22d67ac630601d608e721948c6074",
+    "exit-oval.jpg": "12c4a1b9170f098cd475b1434c7fd99a8bedcd5a8e461946ba806a8db75b3c78"
+  },
+  "comparison": {
+    "game_revision": "ea38e6db4dbc3d7e35af537233431b6009a69022",
+    "capture_manifest": "../terrain/after/capture_manifest.json",
+    "capture_manifest_sha256": "4ef403123ffa3d59e6baaebba584c61d656873578287883b675831abafddc454",
+    "glb_sha256": "7a6e069d59f8219ee64d373c3546bf358c64d7d08e401dd2f1ecdce8e531032f",
+    "frame_sha256": {
+      "lesmo2.jpg": "9f47cb334c58dda4f7e868561dce8e0de28049a3195a58bf8ad016d0272d3c93",
+      "approach-oval.jpg": "cac4ede9fbdd48b3a340202f027b690ead9577131a341ed452f5252267bd5229",
+      "exit-oval.jpg": "85d4a99d689e6966d9e2ee024715d857697ebd3d239ddbc658d7ede91dd35777"
+    }
+  },
+  "wind_detail": {
+    "camera": "lesmo2.jpg",
+    "fixed_fps_for_sampling": 8,
+    "crop_px": {
+      "x": 1670,
+      "y": 820,
+      "width": 110,
+      "height": 86
+    },
+    "magnification": 4,
+    "phases": [
+      {
+        "file": "lesmo2-wind-1.png",
+        "sha256": "00cffb5ac7f8c89606c38ab0553baab80ff7226581fafc6313440bc23b5a5d36",
+        "source_frame_sha256": "d258fabc80fffc76209e4538db4f9375de0cb2b9df9926bb68473aa8d8dc2d61"
+      },
+      {
+        "file": "lesmo2-wind-2.png",
+        "sha256": "3f30ac7c68200084ff0c01b2158761db5d816cfc7846b34cd226504f1d2b3cd6",
+        "source_frame_sha256": "14ba99ecb00f07c308c8a5d0c2e1ea8fcea32427d5889293317e7e6fd75184a3"
+      },
+      {
+        "file": "lesmo2-wind-3.png",
+        "sha256": "2299602d1ab023ae20189841f2e7e1bdc7481086353a03faa1909a45df915c1a",
+        "source_frame_sha256": "6fd24d3cc55301e2f5b19f9800fbea05789571ebb068f63cc6de3d2fdb00fbb7"
+      }
+    ]
+  }
+}
