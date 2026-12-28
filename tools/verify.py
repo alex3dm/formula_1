@@ -146,8 +146,9 @@ def main(argv=None):
         return 1
     log_dir=root/'.verification'/datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     log_dir.mkdir(parents=True)
-    steps=[('python',[sys.executable,'-m','unittest',*modules,'-v'],180),
-           ('blender',[blender,'--background','--factory-startup','--python-exit-code','1','--python','tools/blender/run_tests.py'],180),
+    # Cold exports reopen the full Monza payload, and Blender tests rebuild its dense verges.
+    steps=[('python',[sys.executable,'-m','unittest',*modules,'-v'],360),
+           ('blender',[blender,'--background','--factory-startup','--python-exit-code','1','--python','tools/blender/run_tests.py'],360),
            ('import',[godot,'--headless','--path','godot','--import'],120),
            ('godot',[godot,'--headless','--fixed-fps','60','--path','godot','--script','res://tests/run_all.gd','--','--suite','all'],600)]
     for name,command,timeout in steps:

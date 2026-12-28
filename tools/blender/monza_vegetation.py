@@ -1,5 +1,6 @@
 """Seeded broadleaf canopy and close-cut grass for the Monza park."""
 
+from itertools import groupby
 import math
 import random
 
@@ -15,6 +16,7 @@ from tools.track.monza_profile import HEIGHT_SOURCE_ID, UNDERPASS_XY
 
 UP = Vector((0, 0, 1))
 SOURCES = [*ESTIMATES, HEIGHT_SOURCE_ID]
+GRASS_DENSITY_MULTIPLIER = 10
 # Crown proportions of wide, upright and spreading broadleaf trees, in units of height.
 ARCHETYPES = ((.24, .20, .19), (.15, .16, .26), (.20, .25, .17))
 
@@ -256,33 +258,61 @@ def _tuft(batch: Batch, wind_uv: list[tuple[float, float]], rng, x, y, z, height
 
 
 def _grass(scene, track, ground, layout, occupied, turn_distances, bridge):
-    rng = random.Random(layout["planting_seed"] + 20)
-    groups = {}
+    seed = layout["planting_seed"]
+    original_rng = random.Random(seed + 20)
+    infill_rng = random.Random(seed + 21)
+    dense_rng = random.Random(seed + 22)
+
+    def try_plant(site, rng, batch, wind_uv, spacing):
+        section, sign, featured = site
+        width = section.left_width_m if sign == 1 else section.right_width_m
+        offset = rng.uniform(.42, 8.6 if featured else 5.2)
+        across = sign*(width+offset)
+        ahead = rng.uniform(-spacing*.49, spacing*.49)
+        x = section.center[0]+section.left[0]*across+section.tangent[0]*ahead
+        y = section.center[1]+section.left[1]*across+section.tangent[1]*ahead
+        if not ground.can_plant(x, y, .23):
+            return False
+        shaded = (math.floor(x / 4.3), math.floor(y / 4.3)) in occupied
+        if shaded and rng.random() < .6:
+            return False
+        height = rng.uniform(.045, .10) if offset < 1.7 else rng.triangular(.07, .19, .11)
+        material = "ForestLeaf" if shaded else ("ForestLeafLight" if rng.random() < .25 else "ParkGrass")
+        _tuft(batch, wind_uv, rng, x, y, ground.height_m(x, y) + .004, height, material)
+        return True
+
+    objects = []
     for path, spacing in (("Main", 3.2), ("Pit", 5)):
         road = track.main if path == "Main" else track.pit
-        for section in sample_sections(road, spacing):
-            featured = path == "Main" and bool(_zone(section.s_m, turn_distances, bridge))
-            for sign in (-1, 1):
-                width = section.left_width_m if sign == 1 else section.right_width_m
-                for _ in range(7 if featured else 4):
-                    offset = rng.uniform(.42, 8.6 if featured else 5.2)
-                    across = sign*(width+offset)
-                    ahead = rng.uniform(-spacing*.49, spacing*.49)
-                    x = section.center[0]+section.left[0]*across+section.tangent[0]*ahead
-                    y = section.center[1]+section.left[1]*across+section.tangent[1]*ahead
-                    if not ground.can_plant(x, y, .23):
-                        continue
-                    shaded = (math.floor(x / 4.3), math.floor(y / 4.3)) in occupied
-                    if shaded and rng.random() < .6:
-                        continue
-                    height = rng.uniform(.045, .10) if offset < 1.7 else rng.triangular(.07, .19, .11)
-                    material = "ForestLeaf" if shaded else ("ForestLeafLight" if rng.random() < .25 else "ParkGrass")
-                    patch, wind_uv = groups.setdefault((path, int(section.s_m // 100)), (Batch(), []))
-                    _tuft(patch, wind_uv, rng, x, y, ground.height_m(x, y) + .004, height, material)
-    objects = []
-    for (path, tile), (batch, wind_uv) in sorted(groups.items()):
-        if len(batch.faces) > 20:
-            obj = batch.finish(scene, f"MonzaGrass{path}_{tile:03d}", sources=SOURCES)
+        tiles = groupby(sample_sections(road, spacing), key=lambda section: int(section.s_m // 100))
+        for tile, sections in tiles:
+            batch, wind_uv = Batch(), []
+            original_sites = []
+            infill_count = 0
+            for section in sections:
+                featured = path == "Main" and bool(_zone(section.s_m, turn_distances, bridge))
+                for sign in (-1, 1):
+                    site = (section, sign, featured)
+                    for _ in range(7 if featured else 4):
+                        if try_plant(site, original_rng, batch, wind_uv, spacing):
+                            original_sites.append(site)
+                    for _ in range(3 if featured else 2):
+                        infill_count += try_plant(site, infill_rng, batch, wind_uv, spacing)
+
+            name = f"MonzaGrass{path}_{tile:03d}"
+            # Count accepted tufts, so paving exclusions do not reduce the requested multiplier.
+            missing = (GRASS_DENSITY_MULTIPLIER - 1) * len(original_sites) - infill_count
+            for _ in range(16 * missing):
+                site = dense_rng.choice(original_sites)
+                if try_plant(site, dense_rng, batch, wind_uv, spacing):
+                    missing -= 1
+                    if missing == 0:
+                        break
+            if missing > 0:
+                raise ValueError(f"{name}: {missing} grass tufts could not be placed safely")
+            if len(batch.faces) <= 20:
+                continue
+            obj = batch.finish(scene, name, sources=SOURCES)
             mesh = obj.data
             layer = mesh.uv_layers.new(name="WindWeights", do_init=False)
             for loop in mesh.loops:

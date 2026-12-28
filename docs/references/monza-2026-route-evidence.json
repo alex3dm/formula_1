@@ -4,7 +4,7 @@
   "method": "actual TestVehicle controls and physics, --headless --fixed-fps 60; not a GPU benchmark",
   "axis_length_m": 5798.369533505934,
   "official_length_m": 5793.0,
-  "glb_sha256": "d47b537f3556d21b4b662412944d4713d04f7744e7bb2a31475d4ab240b5cb0c",
+  "glb_sha256": "eff1585e15271ddd72ca24e679718e99b119c8883ff52ca0df2c5513d9d6f004",
   "manifest_sha256": "a91fe72f253444bcd4ecc9711db8d2eb43f4a96b804c6f32a000c285befe8b12",
   "car_sha256": "2737cac8ae0c62b28aa5b3872169d5939ee6727c2a8644ccffe332b50bc7084f",
   "routes": {
