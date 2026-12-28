@@ -1,6 +1,8 @@
 """SDK-free export contracts, not evidence of native platform builds."""
 import copy
 import fnmatch
+import hashlib
+import json
 import re
 from pathlib import Path
 import subprocess
@@ -106,7 +108,8 @@ func _initialize() -> void:
 \t\tprint("PAYLOAD: platform mode missing")
 \t\tquit(1)
 \t\treturn
-\tvar wanted := OS.get_cmdline_user_args()[0]
+\tvar args := OS.get_cmdline_user_args()
+\tvar wanted := args[0]
 \tif platform.is_tv() != (wanted == "tv") or platform.is_touch() != (wanted == "touch"):
 \t\tprint("PAYLOAD: wrong input mode")
 \t\tquit(1)
@@ -124,9 +127,10 @@ func _initialize() -> void:
 \t\tif helper == null or not helper.can_instantiate():
 \t\t\tquit(1)
 \t\t\treturn
-\tfor path in ["res://shaders/monza_grass_ground.gdshader","res://shaders/monza_grass_wind.gdshader"]:
-\t\tif not load(path) is Shader:
-\t\t\tprint("PAYLOAD: missing Monza shader " + path)
+\tvar shader_hashes: Dictionary = JSON.parse_string(args[1])
+\tfor path in shader_hashes:
+\t\tif FileAccess.get_sha256(path) != shader_hashes[path] or not load(path) is Shader:
+\t\t\tprint("PAYLOAD: missing or changed Monza shader " + path)
 \t\t\tquit(1)
 \t\t\treturn
 \tfor path in ["res://assets/track/track_manifest.json","res://assets/legal/third_party_notices.txt"]:
@@ -215,6 +219,10 @@ class MultiplatformExportTests(unittest.TestCase):
 
     def test_cold_resource_payload_modes_and_dependency_mutations(self):
         godot = tv_export.AndroidTvExportTests().godot()
+        shader_hashes = {
+            path: hashlib.sha256((ROOT / "godot" / path.removeprefix("res://")).read_bytes()).hexdigest()
+            for path in MONZA_SHADERS
+        }
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             script = base / "probe.gd"
@@ -232,7 +240,8 @@ class MultiplatformExportTests(unittest.TestCase):
                         package.extractall(payload)  # Trusted, self-produced resource fixture.
                     mode = {"Android TV": "tv", "Android": "touch"}.get(name, "desktop")
                     command = [godot, "--headless", "--rendering-method", "gl_compatibility",
-                               "--path", str(payload), "--script", str(script), "--quit-after", "30", "--", mode]
+                               "--path", str(payload), "--script", str(script), "--quit-after", "30", "--",
+                               mode, json.dumps(shader_hashes)]
                     loaded = subprocess.run(command, cwd=payload, capture_output=True, text=True, timeout=25)
                     self.assertEqual(check_process(loaded.returncode, loaded.stdout, loaded.stderr), [])
                     self.assertIn("PAYLOAD: PASSED", loaded.stdout)
@@ -261,6 +270,18 @@ class MultiplatformExportTests(unittest.TestCase):
                             self.assertNotIn("PAYLOAD: PASSED", broken.stdout)
                             for target, data in originals.items():
                                 target.write_bytes(data)
+                    for shader in MONZA_SHADERS:
+                        with self.subTest(preset=name, replaced_shader=shader):
+                            target = payload / shader.removeprefix("res://")
+                            original = target.read_bytes()
+                            target.write_bytes(b"shader_type spatial;\n".ljust(len(original)))
+                            try:
+                                swapped = subprocess.run(command, cwd=payload, capture_output=True,
+                                                         text=True, timeout=25)
+                            finally:
+                                target.write_bytes(original)
+                            self.assertNotIn("PAYLOAD: PASSED", swapped.stdout)
+                            self.assertTrue(check_process(swapped.returncode, swapped.stdout, swapped.stderr))
                     self.assertFalse((payload / "project.godot").exists(), "no editor import/source fallback")
                     if name in ("Android TV", "Android"):
                         for helper in ("race_platform", "race_touch_state", "race_touch_controls"):

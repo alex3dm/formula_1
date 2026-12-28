@@ -190,7 +190,8 @@ def payload_entry_errors(names: list[str]) -> list[str]:
     for name in ('assets/project.binary', 'assets/assets.sparsepck', 'assets/_cl_',
                  'assets/assets/track/track_manifest.json',
                  'assets/assets/track/monza_2026/track_manifest.json',
-                 'assets/assets/legal/third_party_notices.txt'):
+                 'assets/assets/legal/third_party_notices.txt',
+                 *('assets/'+path for path in sorted(RUNTIME_SHADERS))):
         if name not in entries:
             errors.append('Payload: missing '+name)
     for resource in ('scenes/race_app.tscn', 'assets/track/sochi_2021.glb',
@@ -326,6 +327,15 @@ def audit(apk: Path, *, sdk: Path, godot: Path, out: Path) -> dict:
                     errors.append('APK has no nonempty '+name)
             if errors:
                 raise ValueError('; '.join(errors))
+            project = Path(__file__).resolve().parents[1]/'godot'
+            shader_hashes = {}
+            for path in sorted(RUNTIME_SHADERS):
+                entry = archive.getinfo('assets/'+path)
+                expected = (project/path).read_bytes()
+                if entry.file_size != len(expected) or archive.read(entry) != expected:
+                    raise ValueError('Payload: '+entry.filename+' differs from the checkout shader')
+                shader_hashes[path] = hashlib.sha256(expected).hexdigest()
+            report['shader_sha256'] = shader_hashes
             report['abis'] = list(ABIS)
             report['command_line'] = _command_line(archive.read('assets/_cl_'))
             banner = archive.read('res/drawable/tv_banner.png')

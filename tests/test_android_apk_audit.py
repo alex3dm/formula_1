@@ -18,6 +18,7 @@ from tests.support import require_module
 
 ROOT = Path(__file__).resolve().parents[1]
 CERTIFICATE = 'a1'*32
+MONZA_SHADERS = ('shaders/monza_grass_ground.gdshader', 'shaders/monza_grass_wind.gdshader')
 BADGING = """package: name='com.race.timeattack.tv' versionCode='1' versionName='0.1.0-tv1'
 sdkVersion:'24'
 targetSdkVersion:'36'
@@ -84,8 +85,9 @@ def miniature_entries():
             'assets/project.binary': b'ECFG-fixture', 'assets/assets.sparsepck': b'sparse-index-fixture',
             'assets/_cl_': command_line('--fullscreen', '--xr_mode_regular'),
             'assets/assets/track/track_manifest.json': b'{"circuit_id":"sochi-2021"}',
-            'assets/assets/track/monza_2026/track_manifest.json': b'{"circuit_id":"monza-2026"}',
-            'assets/assets/legal/third_party_notices.txt': b'legal-fixture',
+             'assets/assets/track/monza_2026/track_manifest.json': b'{"circuit_id":"monza-2026"}',
+             'assets/assets/legal/third_party_notices.txt': b'legal-fixture',
+             **{'assets/'+name: (ROOT/'godot'/name).read_bytes() for name in MONZA_SHADERS},
             'assets/scenes/race_app.tscn.remap': b'[remap]\npath="res://.godot/exported/1/export-11111111111111111111111111111111-race_app.scn"',
             'assets/assets/track/sochi_2021.glb.import': b'[remap]\npath="res://.godot/imported/sochi_2021.glb-22222222222222222222222222222222.scn"',
             'assets/assets/track/monza_2026/monza_2026.glb.import': b'[remap]\npath="res://.godot/imported/monza_2026.glb-44444444444444444444444444444444.scn"',
@@ -298,10 +300,33 @@ class AndroidApkAuditTests(unittest.TestCase):
     def test_inventory_allows_only_the_two_monza_grass_shaders(self):
         check = self.module().payload_entry_errors
         names = list(miniature_entries())
-        approved = ['assets/shaders/monza_grass_ground.gdshader',
-                    'assets/shaders/monza_grass_wind.gdshader']
-        self.assertEqual(check(names+approved), [])
-        self.assertTrue(check(names+approved+['assets/shaders/unlisted_grass.gdshader']))
+        self.assertEqual(check(names), [])
+        self.assertTrue(check(names+['assets/shaders/unlisted_grass.gdshader']))
+        for shader in MONZA_SHADERS:
+            missing = 'assets/'+shader
+            with self.subTest(missing=missing):
+                self.assertIn('Payload: missing '+missing, check([name for name in names if name != missing]))
+
+    def test_audit_rejects_a_missing_or_replaced_monza_grass_shader(self):
+        module = self.module()
+        for shader in MONZA_SHADERS:
+            for change in ('missing', 'replaced'):
+                with self.subTest(shader=shader, change=change), tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    sdk, godot = self.fixture_tools(root)
+                    entries = miniature_entries()
+                    name = 'assets/'+shader
+                    if change == 'missing':
+                        del entries[name]
+                    else:
+                        entries[name] = b'shader_type spatial;\n'.ljust(len(entries[name]))
+                    apk = root/'fixture.apk'
+                    self.make_apk(apk, entries)
+                    with patch.object(module.subprocess, 'run', side_effect=self.external_tools()):
+                        report = module.audit(apk, sdk=sdk, godot=godot, out=root/'audit')
+                    self.assertEqual(report['status'], 'failed', report)
+                    self.assertFalse(report['payload_loaded'])
+                    self.assertIn(name, '\n'.join(report['errors']))
 
     def test_extract_rejects_traversal_duplicates_and_nonempty_destination(self):
         extract = self.module().extract_payload
@@ -365,6 +390,8 @@ class AndroidApkAuditTests(unittest.TestCase):
             self.assertEqual(report['status'], 'passed', report)
             self.assertEqual(report['apk_sha256'], hashlib.sha256(before).hexdigest())
             self.assertEqual(report['certificate_sha256'], CERTIFICATE)
+            self.assertEqual(report['shader_sha256'], {
+                name: hashlib.sha256((ROOT/'godot'/name).read_bytes()).hexdigest() for name in MONZA_SHADERS})
             self.assertEqual(report['abis'], ['armeabi-v7a', 'arm64-v8a'])
             self.assertEqual(report['android_runtime'], 'not_run')
             self.assertEqual(apk.read_bytes(), before)

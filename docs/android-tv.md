@@ -170,6 +170,9 @@ Godot 4.7.2 Android payload — loose `assets/` + `assets/assets.sparsepck`,
 Inventory ограничен утверждёнными runtime scripts/scenes, конкретными моделями
 и текстурами и их штатными import/export remaps. Лишние raw-модели, screenshots,
 QA-код и неутверждённые imported-файлы отклоняются даже если игра их не загружает.
+Оба шейдера газона Монцы обязательны. Аудитор сравнивает их байты с файлами
+текущей рабочей копии и записывает SHA-256 в `shader_sha256` отчёта.
+Запускайте аудит из той же версии проекта, из которой собран APK.
 
 Внешний `tools/android_payload_probe.gd` загружает actual binary project,
 штатный sparse index и remaps matching Godot, проверяет `android_tv` без
