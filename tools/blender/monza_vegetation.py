@@ -17,7 +17,7 @@ from tools.track.monza_profile import HEIGHT_SOURCE_ID, UNDERPASS_XY
 UP = Vector((0, 0, 1))
 SOURCES = [*ESTIMATES, HEIGHT_SOURCE_ID]
 GRASS_DENSITY_MULTIPLIER = 10
-GRASS_HEIGHT_M = .05
+GRASS_HEIGHT_RANGE_M = (.08, .12)
 # Crown proportions of wide, upright and spreading broadleaf trees, in units of height.
 ARCHETYPES = ((.24, .20, .19), (.15, .16, .26), (.20, .25, .17))
 
@@ -237,8 +237,6 @@ def _tuft(batch: Batch, wind_uv: list[tuple[float, float]], rng, x, y, z, materi
     vertices, faces = [], []
     heading = rng.uniform(0, math.tau)
     middle_weight = .59
-    middle_z = z + GRASS_HEIGHT_M*middle_weight
-    tip_z = z + GRASS_HEIGHT_M
     for i in range(5):
         angle = heading + i*math.tau/5 + rng.uniform(-.32, .32)
         dx, dy = math.cos(angle), math.sin(angle)
@@ -247,9 +245,11 @@ def _tuft(batch: Batch, wind_uv: list[tuple[float, float]], rng, x, y, z, materi
         # Half-widths give each leaf a 2.25–5.25 mm base and a tapered tip.
         width = rng.uniform(.001125, .002625)
         reach = rng.uniform(.009, .027)
-        rng.random()  # Former blade-height draw; preserve the next blade's seeded position.
+        height = rng.uniform(*GRASS_HEIGHT_RANGE_M)
         base = len(vertices)
         middle_x, middle_y = root_x+dx*reach*.35, root_y+dy*reach*.35
+        middle_z = z + height*middle_weight
+        tip_z = z + height
         vertices.extend(((root_x-dy*width, root_y+dx*width, z), (root_x+dy*width, root_y-dx*width, z),
                          (middle_x-dy*width*.55, middle_y+dx*width*.55, middle_z),
                          (middle_x+dy*width*.55, middle_y-dx*width*.55, middle_z),

@@ -5,7 +5,8 @@ uniform sampler2D base_texture : source_color, repeat_enable, filter_linear_mipm
 uniform vec4 base_color : source_color = vec4(1.0);
 uniform float roughness = 1.0;
 
-const float TURF_HEIGHT_M = 0.05;
+const float MIN_BLADE_HEIGHT_M = 0.08;
+const float MAX_BLADE_HEIGHT_M = 0.12;
 const float BLADE_SPACING_M = 0.016;
 const vec2 FIELD_AXIS = vec2(0.8, 0.6);
 const vec2 CROSS_AXIS = vec2(-0.6, 0.8);
@@ -41,8 +42,8 @@ vec3 grass_canopy(vec2 cells, vec2 ray, vec2 lean, float feather) {
 	float remaining = 1.0;
 
 	// Visit the blades front to back so nearby leaves hide the roots and leaves behind them.
-	// The grazing-angle clamp bounds the warped ray to at most 20 crossed cells.
-	for (int index = 0; index < 20; index++) {
+	// The grazing-angle clamp and field warp bound a 12 cm canopy ray to 45 cells.
+	for (int index = 0; index < 45; index++) {
 		vec3 variation = blade_variation(origin + cell);
 		vec2 across = normalize(vec2(variation.x - 0.5, max(abs(variation.z - 0.5), 0.05)));
 		float curvature = (variation.y - 0.5) * 1.12;
@@ -51,7 +52,7 @@ vec3 grass_canopy(vec2 cells, vec2 ray, vec2 lean, float feather) {
 		vec2 plane_normal = vec2(-across.y, across.x);
 		float alignment = dot(blade_ray, plane_normal);
 		float height = dot(root - ground, plane_normal) * sign(alignment) / max(abs(alignment), 0.0001);
-		float tip_height = mix(0.59, 1.0, variation.z);
+		float tip_height = mix(MIN_BLADE_HEIGHT_M, MAX_BLADE_HEIGHT_M, variation.z) / MAX_BLADE_HEIGHT_M;
 		if (height > 0.0 && height < tip_height) {
 			float blade_height = height / tip_height;
 			float curve = curvature * blade_height * blade_height;
@@ -96,7 +97,7 @@ void fragment() {
 	if (close_detail > 0.0) {
 		vec3 eye_direction = to_eye / max(eye_distance, 0.001);
 		vec2 eye_xz = vec2(dot(eye_direction.xz, FIELD_AXIS), dot(eye_direction.xz, CROSS_AXIS));
-		vec2 top_offset = eye_xz * (TURF_HEIGHT_M / max(eye_direction.y, 0.33));
+		vec2 top_offset = eye_xz * (MAX_BLADE_HEIGHT_M / max(eye_direction.y, 0.33));
 		vec2 warp = field_warp(detail_xz);
 		vec2 ray = top_offset / BLADE_SPACING_M + field_warp(detail_xz + top_offset) - warp;
 		float breeze = sin(dot(world_xz, vec2(0.39, 0.22)) + TIME * 1.0472);
