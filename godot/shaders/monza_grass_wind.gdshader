@@ -18,6 +18,13 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = base_color.rgb * texture(base_texture, UV).rgb;
-	ROUGHNESS = roughness;
+	float tip = clamp(UV2.x, 0.0, 1.0);
+	vec3 blade_color = base_color.rgb * texture(base_texture, UV).rgb;
+	// Match the surrounding turf's albedo in each renderer's working color space.
+	vec3 turf_color = OUTPUT_IS_SRGB ? vec3(0.36, 0.47, 0.17) : vec3(0.15, 0.22, 0.045);
+	ALBEDO = mix(blade_color, turf_color, 0.82) * mix(0.78, 1.15, tip);
+	// Thin blades share the turf's skylight instead of showing up as dark upright cards.
+	NORMAL = normalize(mix(VIEW_MATRIX[1].xyz, NORMAL, 0.17));
+	SPECULAR = 0.18;
+	ROUGHNESS = mix(roughness, 0.75, tip);
 }

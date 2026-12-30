@@ -17,6 +17,7 @@ from tools.track.monza_profile import HEIGHT_SOURCE_ID, UNDERPASS_XY
 UP = Vector((0, 0, 1))
 SOURCES = [*ESTIMATES, HEIGHT_SOURCE_ID]
 GRASS_DENSITY_MULTIPLIER = 10
+GRASS_HEIGHT_M = .05
 # Crown proportions of wide, upright and spreading broadleaf trees, in units of height.
 ARCHETYPES = ((.24, .20, .19), (.15, .16, .26), (.20, .25, .17))
 
@@ -232,25 +233,27 @@ def _trees(scene, layout, ground, sections, turn_distances, bridge):
     return objects, occupied
 
 
-def _tuft(batch: Batch, wind_uv: list[tuple[float, float]], rng, x, y, z, height, material) -> None:
+def _tuft(batch: Batch, wind_uv: list[tuple[float, float]], rng, x, y, z, material) -> None:
     vertices, faces = [], []
     heading = rng.uniform(0, math.tau)
     middle_weight = .59
+    middle_z = z + GRASS_HEIGHT_M*middle_weight
+    tip_z = z + GRASS_HEIGHT_M
     for i in range(5):
         angle = heading + i*math.tau/5 + rng.uniform(-.32, .32)
         dx, dy = math.cos(angle), math.sin(angle)
         spread = rng.uniform(.005, .07)
         root_x, root_y = x + dx*spread, y + dy*spread
-        width = rng.uniform(.009, .021)
-        reach = rng.uniform(.025, .09)
-        tip = height*rng.uniform(.68, 1.13)
+        # Half-widths give each leaf a 2.25–5.25 mm base and a tapered tip.
+        width = rng.uniform(.001125, .002625)
+        reach = rng.uniform(.009, .027)
+        rng.random()  # Former blade-height draw; preserve the next blade's seeded position.
         base = len(vertices)
         middle_x, middle_y = root_x+dx*reach*.35, root_y+dy*reach*.35
-        middle_z = z + tip*middle_weight
         vertices.extend(((root_x-dy*width, root_y+dx*width, z), (root_x+dy*width, root_y-dx*width, z),
                          (middle_x-dy*width*.55, middle_y+dx*width*.55, middle_z),
                          (middle_x+dy*width*.55, middle_y-dx*width*.55, middle_z),
-                         (root_x+dx*reach, root_y+dy*reach, z+tip)))
+                         (root_x+dx*reach, root_y+dy*reach, tip_z)))
         faces.extend(((base, base+1, base+3, base+2), (base+2, base+3, base+4)))
         # Store weights in U so the UV origin convention cannot reverse them.
         wind_uv.extend(((0, 0), (0, 0), (middle_weight, 0), (middle_weight, 0), (1, 0)))
@@ -276,9 +279,9 @@ def _grass(scene, track, ground, layout, occupied, turn_distances, bridge):
         shaded = (math.floor(x / 4.3), math.floor(y / 4.3)) in occupied
         if shaded and rng.random() < .6:
             return False
-        height = rng.uniform(.045, .10) if offset < 1.7 else rng.triangular(.07, .19, .11)
+        rng.random()  # Former tuft-height draw; preserve the seeded planting and material pattern.
         material = "ForestLeaf" if shaded else ("ForestLeafLight" if rng.random() < .25 else "ParkGrass")
-        _tuft(batch, wind_uv, rng, x, y, ground.height_m(x, y) + .004, height, material)
+        _tuft(batch, wind_uv, rng, x, y, ground.height_m(x, y) + .004, material)
         return True
 
     objects = []
